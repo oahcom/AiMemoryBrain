@@ -1,0 +1,404 @@
+"""Unit tests for autodev/scripts/verify_dispatch_contract.py."""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import unittest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SCRIPTS_DIR = REPO_ROOT / "autodev" / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import verify_dispatch_contract as vdc  # noqa: E402
+
+VALID_SPEC_SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+VALID_BASE_SHA = "c4277be0123456789abcdef0123456789abcdef0"
+VALID_COMMIT_SHA = "9876543210fedcba9876543210fedcba98765432"
+VALID_STDOUT_SHA256 = "0123456789abcdef" * 4
+
+
+def make_valid_worker_envelope() -> dict:
+    return {
+        "schema_version": "1.0.0",
+        "envelope_id": "env-wave01-t02",
+        "role": "worker_crate_impl",
+        "engine": "gemini",
+        "wave_id": "wave-01",
+        "task_id": "task-pillar2-impl",
+        "repo": "oahcom/AiMemoryBrain",
+        "base_commit_sha": VALID_BASE_SHA,
+        "spec_sha": VALID_SPEC_SHA,
+        "branch_name": "feat/autodev-wave01-t02",
+        "worktree_path": "/home/ubuntu/.worktrees/amb-wave01-t02",
+        "clause_ids": ["SPEC-MEM-001", "SPEC-MEM-002"],
+        "context_allowlist": [
+            "docs/spec/memory_core.md",
+            "crates/amb-core/src/lib.rs",
+        ],
+        "context_denylist": [
+            "**/draft/**",
+            "**/superseded/**",
+            "**/phase2/**",
+        ],
+        "allowed_write_globs": [
+            "crates/amb-core/src/**/*.rs",
+        ],
+        "forbidden_paths": [
+            "governance/decisions/DEC-RD-2026-11-20-001.md",
+            "Cargo.toml",
+            "Cargo.lock",
+        ],
+        "mutex_resources": ["crates/amb-core/src/lib.rs"],
+        "required_commands": [
+            "cargo test -p amb-core",
+            "git diff --check",
+        ],
+        "created_at": "2026-12-09T00:00:00Z",
+    }
+
+
+def make_valid_reviewer_envelope() -> dict:
+    env = make_valid_worker_envelope()
+    env["envelope_id"] = "env-wave01-rev01"
+    env["role"] = "reviewer_cold_start"
+    env["engine"] = "chatgpt"
+    env["allowed_write_globs"] = []
+    env["double_blind"] = {
+        "enabled": True,
+        "strip_worker_reasoning": True,
+        "allowed_inputs": [
+            "SPEC_LOCK",
+            "CLAUSE_IDS",
+            "WRITE_BOUNDARIES",
+            "GIT_DIFF",
+            "COMMAND_RESULTS",
+        ],
+    }
+    return env
+
+
+def make_valid_evidence() -> dict:
+    return {
+        "schema_version": "1.0.0",
+        "evidence_id": "evi-wave01-t02-01",
+        "envelope_id": "env-wave01-t02",
+        "role": "worker_crate_impl",
+        "engine": "gemini",
+        "wave_id": "wave-01",
+        "task_id": "task-pillar2-impl",
+        "spec_sha": VALID_SPEC_SHA,
+        "commit_sha": VALID_COMMIT_SHA,
+        "clause_ids": ["SPEC-MEM-001", "SPEC-MEM-002"],
+        "changed_files": [
+            "crates/amb-core/src/memory.rs",
+            "crates/amb-core/src/store/index.rs",
+        ],
+        "command_results": [
+            {
+                "command": "cargo test -p amb-core",
+                "exit_code": 0,
+                "duration_ms": 1450,
+                "required": True,
+                "stdout_sha256": VALID_STDOUT_SHA256,
+                "summary": "12 passed; 0 failed",
+            },
+            {
+                "command": "git diff --check",
+                "exit_code": 0,
+                "duration_ms": 25,
+                "required": True,
+                "stdout_sha256": VALID_STDOUT_SHA256,
+                "summary": "clean",
+            },
+        ],
+        "public_api_changes": [
+            {
+                "symbol": "amb_core::MemoryStore::put",
+                "kind": "added",
+                "file": "crates/amb-core/src/memory.rs",
+                "clause_id": "SPEC-MEM-001",
+                "breaking": False,
+            }
+        ],
+        "clause_verification": [
+            {
+                "clause_id": "SPEC-MEM-001",
+                "status": "SATISFIED",
+                "test_refs": ["amb_core::tests::test_mem_001"],
+            },
+            {
+                "clause_id": "SPEC-MEM-002",
+                "status": "SATISFIED",
+                "test_refs": ["amb_core::tests::test_mem_002"],
+            },
+        ],
+        "verdict": "PASS",
+        "spec_gap_report": None,
+        "generated_at": "2026-12-09T00:05:00Z",
+    }
+
+
+class TestTemplateSelfCheck(unittest.TestCase):
+    def test_real_repo_templates_pass(self) -> None:
+        report = vdc.self_check_templates(REPO_ROOT)
+        self.assertTrue(report.ok, f"Expected template self-check to pass, errors={report.errors}")
+        self.assertEqual(len(report.checked_items), 6)
+
+    def test_missing_contract_block_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            shutil.copytree(REPO_ROOT / "autodev" / "prompts", tmp_root / "autodev" / "prompts")
+            shutil.copytree(REPO_ROOT / "autodev" / "schemas", tmp_root / "autodev" / "schemas")
+            target = tmp_root / "autodev" / "prompts" / "worker_crate_impl.md"
+            text = target.read_text(encoding="utf-8").replace(
+                vdc.MANDATORY_CONTRACT_BLOCKS[4], "## 5. Altered Heading"
+            )
+            target.write_text(text, encoding="utf-8")
+
+            report = vdc.self_check_templates(tmp_root)
+            self.assertFalse(report.ok)
+            self.assertTrue(any("MISSING_CONTRACT_BLOCK" in e for e in report.errors))
+
+    def test_undeclared_placeholder_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            shutil.copytree(REPO_ROOT / "autodev" / "prompts", tmp_root / "autodev" / "prompts")
+            shutil.copytree(REPO_ROOT / "autodev" / "schemas", tmp_root / "autodev" / "schemas")
+            target = tmp_root / "autodev" / "prompts" / "worker_conformance_test.md"
+            target.write_text(
+                target.read_text(encoding="utf-8") + "\nExtra {{UNDECLARED_SECRET_VAR}}\n",
+                encoding="utf-8",
+            )
+
+            report = vdc.self_check_templates(tmp_root)
+            self.assertFalse(report.ok)
+            self.assertTrue(any("UNDECLARED_VARS" in e for e in report.errors))
+
+
+class TestEnvelopeValidation(unittest.TestCase):
+    def test_valid_worker_and_reviewer_envelopes_pass(self) -> None:
+        worker_report = vdc.validate_envelope_data(make_valid_worker_envelope())
+        self.assertTrue(worker_report.ok, f"Errors: {worker_report.errors}")
+
+        reviewer_report = vdc.validate_envelope_data(make_valid_reviewer_envelope())
+        self.assertTrue(reviewer_report.ok, f"Errors: {reviewer_report.errors}")
+
+    def test_missing_or_short_spec_sha_rejected(self) -> None:
+        env = make_valid_worker_envelope()
+        del env["spec_sha"]
+        rep_missing = vdc.validate_envelope_data(env)
+        self.assertFalse(rep_missing.ok)
+        self.assertTrue(any("MISSING_REQUIRED_FIELD" in e for e in rep_missing.errors))
+
+        env2 = make_valid_worker_envelope()
+        env2["spec_sha"] = "deadbeef"
+        rep_short = vdc.validate_envelope_data(env2)
+        self.assertFalse(rep_short.ok)
+        self.assertTrue(any("INVALID_SPEC_SHA" in e for e in rep_short.errors))
+
+    def test_missing_or_empty_clause_ids_rejected(self) -> None:
+        env = make_valid_worker_envelope()
+        env["clause_ids"] = []
+        rep = vdc.validate_envelope_data(env)
+        self.assertFalse(rep.ok)
+        self.assertTrue(any("INVALID_CLAUSE_IDS" in e for e in rep.errors))
+
+    def test_allowed_write_glob_touching_forbidden_path_rejected(self) -> None:
+        env = make_valid_worker_envelope()
+        env["allowed_write_globs"] = ["Cargo.toml"]
+        rep = vdc.validate_envelope_data(env)
+        self.assertFalse(rep.ok)
+        self.assertTrue(
+            any("FORBIDDEN_PATH_OVERLAP" in e or "IMMUTABLE_PATH_VIOLATION" in e for e in rep.errors)
+        )
+
+    def test_allowed_write_glob_wildcard_touching_dec_redline_rejected(self) -> None:
+        env = make_valid_worker_envelope()
+        env["allowed_write_globs"] = ["governance/decisions/**"]
+        rep = vdc.validate_envelope_data(env)
+        self.assertFalse(rep.ok)
+        self.assertTrue(any("IMMUTABLE_PATH_VIOLATION" in e for e in rep.errors))
+
+    def test_context_allowlist_draft_contamination_rejected(self) -> None:
+        env = make_valid_worker_envelope()
+        env["context_allowlist"].append("docs/draft/future_phase2_idea.md")
+        rep = vdc.validate_envelope_data(env)
+        self.assertFalse(rep.ok)
+        self.assertTrue(any("CONTEXT_CONTAMINATION" in e for e in rep.errors))
+
+    def test_reviewer_non_empty_write_globs_or_reasoning_leak_rejected(self) -> None:
+        env = make_valid_reviewer_envelope()
+        env["allowed_write_globs"] = ["crates/amb-core/src/lib.rs"]
+        env["double_blind"]["strip_worker_reasoning"] = False
+        rep = vdc.validate_envelope_data(env)
+        self.assertFalse(rep.ok)
+        self.assertTrue(any("REVIEWER_NOT_READONLY" in e for e in rep.errors))
+        self.assertTrue(any("WORKER_REASONING_LEAK" in e for e in rep.errors))
+
+
+class TestEvidenceValidation(unittest.TestCase):
+    def test_valid_evidence_and_cross_check_pass(self) -> None:
+        env = make_valid_worker_envelope()
+        evi = make_valid_evidence()
+        rep = vdc.validate_evidence_data(evi, envelope=env)
+        self.assertTrue(rep.ok, f"Errors: {rep.errors}")
+
+    def test_out_of_bounds_changed_file_rejected(self) -> None:
+        env = make_valid_worker_envelope()
+        evi = make_valid_evidence()
+        evi["changed_files"].append("crates/amb-other/src/hack.rs")
+        rep = vdc.validate_evidence_data(evi, envelope=env)
+        self.assertFalse(rep.ok)
+        self.assertTrue(any("OUT_OF_BOUNDS_WRITE" in e for e in rep.errors))
+
+    def test_forbidden_or_traversal_changed_file_rejected(self) -> None:
+        env = make_valid_worker_envelope()
+        evi = make_valid_evidence()
+        evi["changed_files"] = [
+            "governance/decisions/DEC-RD-2026-11-20-001.md",
+            "../AiMemoryBrainArchitecture/README.md",
+        ]
+        rep = vdc.validate_evidence_data(evi, envelope=env)
+        self.assertFalse(rep.ok)
+        self.assertTrue(any("IMMUTABLE_FILE_MODIFIED" in e for e in rep.errors))
+        self.assertTrue(any("UNSAFE_CHANGED_FILE" in e for e in rep.errors))
+
+    def test_forged_pass_with_nonzero_exit_code_rejected(self) -> None:
+        env = make_valid_worker_envelope()
+        evi = make_valid_evidence()
+        evi["command_results"][0]["exit_code"] = 101
+        evi["verdict"] = "PASS"
+        rep = vdc.validate_evidence_data(evi, envelope=env)
+        self.assertFalse(rep.ok)
+        self.assertTrue(any("FORGED_PASS_NONZERO_EXIT" in e for e in rep.errors))
+
+    def test_missing_spec_sha_and_clause_ids_in_evidence_rejected(self) -> None:
+        evi = make_valid_evidence()
+        del evi["spec_sha"]
+        evi["clause_ids"] = []
+        rep = vdc.validate_evidence_data(evi)
+        self.assertFalse(rep.ok)
+        self.assertTrue(any("MISSING_REQUIRED_FIELD" in e for e in rep.errors))
+        self.assertTrue(any("INVALID_CLAUSE_IDS" in e for e in rep.errors))
+
+    def test_valid_spec_gap_report_verdict_passes(self) -> None:
+        env = make_valid_worker_envelope()
+        evi = copy.deepcopy(make_valid_evidence())
+        evi["changed_files"] = []
+        evi["public_api_changes"] = []
+        evi["clause_verification"] = [
+            {"clause_id": "SPEC-MEM-001", "status": "GAP", "test_refs": []},
+            {"clause_id": "SPEC-MEM-002", "status": "UNVERIFIED", "test_refs": []},
+        ]
+        evi["verdict"] = "SPEC_GAP_REPORT"
+        evi["spec_gap_report"] = {
+            "gap_id": "gap-mem-001-conflict",
+            "conflicting_clauses": ["SPEC-MEM-001", "SPEC-MEM-002"],
+            "summary": "Error code conflict on empty key insertion.",
+            "blocking_reason": "SPEC-MEM-001 requires InvalidKey while SPEC-MEM-002 requires EmptyInput.",
+            "proposed_resolutions": ["Unify on InvalidKey in next spec revision."],
+        }
+        rep = vdc.validate_evidence_data(evi, envelope=env)
+        self.assertTrue(rep.ok, f"Errors: {rep.errors}")
+
+    def test_reviewer_forged_pass_with_p0_finding_rejected(self) -> None:
+        env = make_valid_reviewer_envelope()
+        evi = make_valid_evidence()
+        evi["envelope_id"] = env["envelope_id"]
+        evi["role"] = "reviewer_cold_start"
+        evi["engine"] = "chatgpt"
+        evi["changed_files"] = []
+        evi["public_api_changes"] = []
+        evi["review_findings"] = [
+            {
+                "severity": "P0",
+                "clause_id": "SPEC-MEM-001",
+                "file": "crates/amb-core/src/memory.rs",
+                "summary": "Unchecked unwrap panics on malformed header.",
+            }
+        ]
+        rep = vdc.validate_evidence_data(evi, envelope=env)
+        self.assertFalse(rep.ok)
+        self.assertTrue(any("FORGED_PASS_BLOCKING_FINDINGS" in e for e in rep.errors))
+
+
+    def test_anti_reward_hacking_blocks_worker_impl_acceptance_baseline_edits(self) -> None:
+        env = make_valid_worker_envelope()
+        evi = make_valid_evidence()
+        evi["changed_files"] = [
+            "crates/amb-core/src/memory.rs",
+            "tests/contracts/mem_clause_001.rs",
+            "spec-lock/lock.json",
+            "tests/snapshots/public-api.txt",
+        ]
+        rep = vdc.validate_evidence_data(evi, envelope=env)
+        self.assertFalse(rep.ok)
+        self.assertTrue(any("ANTI_REWARD_HACKING_VIOLATION" in e for e in rep.errors))
+
+        # Even if envelope illegally tries to grant allow_contract_test_edit to worker_crate_impl
+        bad_env = make_valid_worker_envelope()
+        bad_env["allow_contract_test_edit"] = True
+        bad_env["allowed_write_globs"].append("tests/contracts/**")
+        env_rep = vdc.validate_envelope_data(bad_env)
+        self.assertFalse(env_rep.ok)
+        self.assertTrue(any("CONTRACT_TEST_EDIT_ROLE_FORBIDDEN" in e for e in env_rep.errors))
+
+        # Authorized worker_conformance_test with allow_contract_test_edit=True passes
+        conf_env = make_valid_worker_envelope()
+        conf_env["role"] = "worker_conformance_test"
+        conf_env["allow_contract_test_edit"] = True
+        conf_env["allowed_write_globs"] = ["tests/contracts/**/*.rs"]
+        self.assertTrue(vdc.validate_envelope_data(conf_env).ok)
+
+        conf_evi = make_valid_evidence()
+        conf_evi["role"] = "worker_conformance_test"
+        conf_evi["changed_files"] = ["tests/contracts/mem_clause_001.rs"]
+        conf_evi["public_api_changes"] = []
+        conf_rep = vdc.validate_evidence_data(conf_evi, envelope=conf_env)
+        self.assertTrue(conf_rep.ok, f"Expected authorized conformance test edit to pass: {conf_rep.errors}")
+
+
+class TestCliIntegration(unittest.TestCase):
+    def test_cli_self_check_and_file_validation(self) -> None:
+        rc = vdc.main(["--repo-root", str(REPO_ROOT), "--self-check-templates", "--json"])
+        self.assertEqual(rc, 0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            env_path = tmp_dir / "envelope.json"
+            evi_path = tmp_dir / "evidence.json"
+            env_path.write_text(json.dumps(make_valid_worker_envelope()), encoding="utf-8")
+            evi_path.write_text(json.dumps(make_valid_evidence()), encoding="utf-8")
+
+            rc_ok = vdc.main(
+                [
+                    "--validate-envelope",
+                    str(env_path),
+                    "--validate-evidence",
+                    str(evi_path),
+                ]
+            )
+            self.assertEqual(rc_ok, 0)
+
+            bad_evi = make_valid_evidence()
+            bad_evi["command_results"][0]["exit_code"] = 1
+            evi_path.write_text(json.dumps(bad_evi), encoding="utf-8")
+            rc_fail = vdc.main(
+                [
+                    "--validate-evidence",
+                    str(evi_path),
+                    "--envelope",
+                    str(env_path),
+                ]
+            )
+            self.assertEqual(rc_fail, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oahcom.local/AiMemoryBrain/autodev/schemas/spec_gap_report.schema.json",
+  "title": "AiMemoryBrain SPEC_GAP_REPORT Schema",
+  "description": "Fail-closed structured escalation report emitted when downstream implementation encounters specification contradictions, missing schema contracts, or ambiguous clauses.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "report_id",
+    "created_at_utc",
+    "spec_lock_commit_sha",
+    "spec_lock_tag",
+    "clause_ids",
+    "gap_type",
+    "severity",
+    "fail_closed_action",
+    "summary",
+    "conflicting_sources",
+    "downstream_impact",
+    "proposed_upstream_resolution",
+    "prohibited_workarounds",
+    "status"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "report_id": {
+      "type": "string",
+      "pattern": "^SPEC-GAP-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{3}$"
+    },
+    "created_at_utc": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "spec_lock_commit_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "spec_lock_tag": {
+      "type": "string",
+      "minLength": 1
+    },
+    "clause_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z0-9]+(?:-[A-Z0-9]+)+$"
+      }
+    },
+    "gap_type": {
+      "type": "string",
+      "enum": [
+        "SPEC_CONTRADICTION",
+        "MISSING_SCHEMA_CONTRACT",
+        "AMBIGUOUS_NORMATIVE_CLAUSE",
+        "UNPINNED_UPSTREAM_REF",
+        "PHASE_BOUNDARY_CONFLICT",
+        "TEST_VECTOR_MISMATCH"
+      ]
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "P0_BLOCKER",
+        "P1_HIGH",
+        "P2_MEDIUM"
+      ]
+    },
+    "fail_closed_action": {
+      "type": "string",
+      "enum": [
+        "HALT_IMPLEMENTATION",
+        "BLOCK_PR_MERGE",
+        "ESCALATE_TO_UPSTREAM_ARCH"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 10
+    },
+    "conflicting_sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "repo",
+          "path",
+          "clause_or_section",
+          "excerpt_or_hash"
+        ],
+        "properties": {
+          "repo": {
+            "type": "string",
+            "enum": [
+              "oahcom/AiMemoryBrainArchitecture",
+              "oahcom/AiMemoryBrain"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*\\.\\.).+$"
+          },
+          "clause_or_section": {
+            "type": "string",
+            "minLength": 1
+          },
+          "excerpt_or_hash": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "downstream_impact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "affected_paths",
+        "blocked_task_or_pr"
+      ],
+      "properties": {
+        "affected_paths": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*\\.\\.).+$"
+          }
+        },
+        "blocked_task_or_pr": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "proposed_upstream_resolution": {
+      "type": "string",
+      "minLength": 10
+    },
+    "prohibited_workarounds": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 5
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "OPEN",
+        "SUBMITTED_UPSTREAM",
+        "RESOLVED_IN_SPEC_BUMP",
+        "WONTFIX_CONFIRMED"
+      ]
+    }
+  }
+}

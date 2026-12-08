@@ -1,0 +1,416 @@
+{
+  "schema_version": "1.0.0",
+  "repo": "oahcom/AiMemoryBrain",
+  "pillar": "pillar-4-alignment-gates-and-circuit-breakers",
+  "fail_closed_policy": {
+    "on_invalid_config": "REJECT_AND_EXIT_NONZERO",
+    "on_missing_state_field": "REJECT_AND_EXIT_NONZERO",
+    "on_ambiguous_transition": "ENTER_ALIGNMENT",
+    "on_breaker_and_alignment_conflict": "TRIP_CIRCUIT_BREAKER"
+  },
+  "state_machine": {
+    "initial_state": "CONCURRENT_EXECUTION",
+    "states": [
+      "CONCURRENT_EXECUTION",
+      "ALIGNMENT_FREEZE",
+      "SPEC_BUMP_WINDOW",
+      "CIRCUIT_BREAKER_HALT"
+    ],
+    "decisions": [
+      "ALLOW_CONCURRENT",
+      "ENTER_ALIGNMENT",
+      "TRIP_CIRCUIT_BREAKER"
+    ],
+    "forbidden_direct_transitions": [
+      {
+        "from": "CIRCUIT_BREAKER_HALT",
+        "to": "CONCURRENT_EXECUTION",
+        "reason": "Circuit breaker recovery must pass through ALIGNMENT_FREEZE or SPEC_BUMP_WINDOW with full reconciliation and explicit sign-off."
+      }
+    ],
+    "transitions": [
+      {
+        "from": "CONCURRENT_EXECUTION",
+        "to": "ALIGNMENT_FREEZE",
+        "trigger": "WAVE_EXIT_OR_VERTICAL_SLICE_DUE",
+        "guard": "wave_exit_pending == true OR overdue_vertical_slice_exists",
+        "requires_human_approval": false
+      },
+      {
+        "from": "ALIGNMENT_FREEZE",
+        "to": "CONCURRENT_EXECUTION",
+        "trigger": "ALIGNMENT_RECONCILIATION_PASSED",
+        "guard": "all_reconciliation_checks_green AND active_breaker_count == 0",
+        "requires_human_approval": false
+      },
+      {
+        "from": "CONCURRENT_EXECUTION",
+        "to": "SPEC_BUMP_WINDOW",
+        "trigger": "UPSTREAM_ARCH_SPEC_TAG_PUBLISHED",
+        "guard": "spec_bump_pending == true",
+        "requires_human_approval": false
+      },
+      {
+        "from": "ALIGNMENT_FREEZE",
+        "to": "SPEC_BUMP_WINDOW",
+        "trigger": "UPSTREAM_ARCH_SPEC_TAG_DURING_FREEZE",
+        "guard": "spec_bump_pending == true",
+        "requires_human_approval": false
+      },
+      {
+        "from": "SPEC_BUMP_WINDOW",
+        "to": "ALIGNMENT_FREEZE",
+        "trigger": "SPEC_BUMP_DIFF_REQUIRES_CROSS_CRATE_RECONCILIATION",
+        "guard": "spec_lock_repinned == true AND affected_slices_pending == true",
+        "requires_human_approval": false
+      },
+      {
+        "from": "SPEC_BUMP_WINDOW",
+        "to": "CONCURRENT_EXECUTION",
+        "trigger": "SPEC_BUMP_NON_BREAKING_VERIFIED",
+        "guard": "spec_lock_repinned == true AND impact_tier == PATCH_NON_BREAKING AND regression_count == 0",
+        "requires_human_approval": false
+      },
+      {
+        "from": "CONCURRENT_EXECUTION",
+        "to": "CIRCUIT_BREAKER_HALT",
+        "trigger": "DRIFT_CIRCUIT_BREAKER_TRIPPED",
+        "guard": "any_circuit_breaker_threshold_exceeded",
+        "requires_human_approval": false
+      },
+      {
+        "from": "ALIGNMENT_FREEZE",
+        "to": "CIRCUIT_BREAKER_HALT",
+        "trigger": "DRIFT_DETECTED_DURING_ALIGNMENT",
+        "guard": "any_circuit_breaker_threshold_exceeded",
+        "requires_human_approval": false
+      },
+      {
+        "from": "SPEC_BUMP_WINDOW",
+        "to": "CIRCUIT_BREAKER_HALT",
+        "trigger": "SPEC_BUMP_CONTRACT_BREAKAGE",
+        "guard": "any_circuit_breaker_threshold_exceeded",
+        "requires_human_approval": false
+      },
+      {
+        "from": "CIRCUIT_BREAKER_HALT",
+        "to": "ALIGNMENT_FREEZE",
+        "trigger": "ROOT_CAUSE_RESOLVED_AND_RECOVERY_APPROVED",
+        "guard": "postmortem_recorded == true AND recovery_approved == true",
+        "requires_human_approval": true
+      },
+      {
+        "from": "CIRCUIT_BREAKER_HALT",
+        "to": "SPEC_BUMP_WINDOW",
+        "trigger": "UPSTREAM_SPEC_FIX_TAG_APPROVED",
+        "guard": "spec_gap_fix_tag_published == true AND recovery_approved == true",
+        "requires_human_approval": true
+      }
+    ]
+  },
+  "gates": {
+    "wave_exit_alignment": {
+      "id": "GATE-WAVE-EXIT",
+      "name": "Wave Exit Alignment",
+      "target_state": "ALIGNMENT_FREEZE",
+      "decision": "ENTER_ALIGNMENT",
+      "trigger_conditions": [
+        "All scheduled work items in the active Wave (0..4) have reached merge-ready or merged state.",
+        "Scheduler sets wave_exit_pending == true before opening the next Wave."
+      ],
+      "freeze_scope": [
+        "Pause dispatch of next-Wave concurrent tasks.",
+        "Freeze public trait signatures and cross-crate schemas for the closing Wave.",
+        "Allow only targeted reconciliation fixes bound to the Wave exit checklist."
+      ],
+      "reconciliation_checklist": [
+        "Verify spec_lock alignment against pinned oahcom/AiMemoryBrainArchitecture tag.",
+        "Verify crate layering and zero prohibited cross-layer imports.",
+        "Run workspace unit, integration, and conformance suites on exact integration HEAD.",
+        "Verify the closing Wave's mandatory Vertical Slice (if applicable) passes end-to-end.",
+        "Execute periodic entropy-reduction GC (Doc-Gardening / Orphan-Clause & Dead-Code Sweep) to remove stale docs, orphan spec clauses, and dead code."
+      ],
+      "exit_criteria": [
+        "100% of Wave-specific reconciliation items pass with 0 P0/P1 findings.",
+        "Public traits introduced in the Wave are marked frozen for downstream Waves.",
+        "Conformance regression count is 0.",
+        "Periodic entropy-reduction GC (Doc-Gardening / Orphan-Clause & Dead-Code Sweep) completed with zero unresolved orphan clauses or dead-code warnings."
+      ],
+      "waves": {
+        "wave_0": {
+          "wave": 0,
+          "name": "Wave 0: Foundation, Spec Lock & Governance Baseline",
+          "mandatory_vertical_slice": null,
+          "reconciliation_checklist": [
+            "Pinned architecture spec tag and SHA verified by verify_spec_lock.py.",
+            "Core error taxonomy, canonical IDs, epoch types, and workspace crate layering frozen.",
+            "Governance gates, autodev-gate.yml, and baseline build-and-test checks green.",
+            "Periodic entropy-reduction GC (Doc-Gardening / Orphan-Clause & Dead-Code Sweep) baseline clean."
+          ],
+          "exit_criteria": [
+            "Zero spec drift against pinned architecture baseline.",
+            "All Wave 0 foundational traits and workspace boundaries locked."
+          ]
+        },
+        "wave_1": {
+          "wave": 1,
+          "name": "Wave 1: Local-First Storage & UCD Normalization",
+          "mandatory_vertical_slice": "VS-1",
+          "reconciliation_checklist": [
+            "Local-first persistence write/read durability and crash-safe WAL/journal invariants verified.",
+            "UCD normalization produces deterministic canonical byte representations and digests.",
+            "VS-1 end-to-end vertical slice passes with deterministic replay.",
+            "Periodic entropy-reduction GC (Doc-Gardening / Orphan-Clause & Dead-Code Sweep) completed for Wave 1 crates and docs."
+          ],
+          "exit_criteria": [
+            "VS-1 signed off and green on integration HEAD.",
+            "Storage and UCD public traits frozen for Wave 2 consumers."
+          ]
+        },
+        "wave_2": {
+          "wave": 2,
+          "name": "Wave 2: Context Compilation & MVCC ReadFence",
+          "mandatory_vertical_slice": "VS-2",
+          "reconciliation_checklist": [
+            "Context compiler output is deterministic under identical snapshot and budget constraints.",
+            "MVCC ReadFence enforces monotonic snapshot visibility without phantom reads.",
+            "VS-2 end-to-end vertical slice passes without breaking VS-1 invariants.",
+            "Periodic entropy-reduction GC (Doc-Gardening / Orphan-Clause & Dead-Code Sweep) completed for Wave 2 crates and docs."
+          ],
+          "exit_criteria": [
+            "VS-1 and VS-2 both green on integration HEAD.",
+            "Context compiler and MVCC ReadFence public traits frozen for Wave 3."
+          ]
+        },
+        "wave_3": {
+          "wave": 3,
+          "name": "Wave 3: BMCP Delivery & AppliedAttestation",
+          "mandatory_vertical_slice": "VS-3",
+          "reconciliation_checklist": [
+            "BMCP wire framing, idempotency keys, and replay protection pass conformance suite.",
+            "AppliedAttestation receipts bind exact payload digest, epoch, and target state.",
+            "VS-3 end-to-end vertical slice passes while preserving VS-1 and VS-2.",
+            "Periodic entropy-reduction GC (Doc-Gardening / Orphan-Clause & Dead-Code Sweep) completed for Wave 3 crates and docs."
+          ],
+          "exit_criteria": [
+            "VS-1, VS-2, and VS-3 all green on integration HEAD.",
+            "BMCP transport and attestation traits frozen for Wave 4."
+          ]
+        },
+        "wave_4": {
+          "wave": 4,
+          "name": "Wave 4: Forget Fence, PermissionEpoch & Safe Recovery",
+          "mandatory_vertical_slice": "VS-4",
+          "reconciliation_checklist": [
+            "Forget Fence guarantees revoked or forgotten records never resurrect across cache, index, or replay.",
+            "PermissionEpoch monotonic revocation invalidates stale read/delivery handles immediately.",
+            "Crash and restart safe recovery preserves Forget Fence and AppliedAttestation integrity.",
+            "Full cross-crate conformance matrix and VS-1..VS-4 regression suite green.",
+            "Periodic entropy-reduction GC (Doc-Gardening / Orphan-Clause & Dead-Code Sweep) completed across full workspace prior to release sign-off."
+          ],
+          "exit_criteria": [
+            "VS-1, VS-2, VS-3, and VS-4 all green on release candidate HEAD.",
+            "Zero open P0/P1 findings from independent cold-start review."
+          ]
+        }
+      }
+    },
+    "vertical_slice_alignment": {
+      "id": "GATE-VERTICAL-SLICE",
+      "name": "Vertical Slice Alignment",
+      "target_state": "ALIGNMENT_FREEZE",
+      "decision": "ENTER_ALIGNMENT",
+      "trigger_conditions": [
+        "A vertical slice from an earlier Wave (slice.wave < current_wave) remains uncompleted in pending_slices.",
+        "Current Wave's mandatory vertical slice is due at Wave exit or explicitly marked vertical_slice_ready == true."
+      ],
+      "freeze_scope": [
+        "Freeze concurrent feature expansion across crates participating in the target vertical slice.",
+        "Permit only cross-boundary glue, contract reconciliation, and slice verification test fixes."
+      ],
+      "reconciliation_checklist": [
+        "Execute end-to-end integration path across real crate boundaries without mocked core contracts.",
+        "Verify all prerequisite slices (VS-1..VS-k-1) remain non-regressed.",
+        "Record deterministic test artifacts and conformance evidence on integration HEAD."
+      ],
+      "exit_criteria": [
+        "Target vertical slice passes deterministic end-to-end verification.",
+        "All prior slices pass regression checks with 0 failures."
+      ]
+    },
+    "spec_bump_alignment": {
+      "id": "GATE-SPEC-BUMP",
+      "name": "Spec-Bump Alignment",
+      "target_state": "SPEC_BUMP_WINDOW",
+      "decision": "ENTER_ALIGNMENT",
+      "trigger_conditions": [
+        "Upstream architecture repository oahcom/AiMemoryBrainArchitecture publishes a new pinned release tag.",
+        "Scheduler detects spec_bump_pending == true."
+      ],
+      "freeze_scope": [
+        "Halt new task dispatches touching crates within the differential impact surface.",
+        "Escalate to full workspace freeze if impact tier is MAJOR_CONTRACT_CHANGE."
+      ],
+      "reconciliation_checklist": [
+        "Compute exact diff between old pinned tag and new architecture tag.",
+        "Classify blast radius into PATCH_NON_BREAKING, MINOR_ADDITIVE, or MAJOR_CONTRACT_CHANGE.",
+        "Update spec_lock pin and verify via verify_spec_lock.py.",
+        "Re-run conformance tests and affected vertical slices across impacted crates."
+      ],
+      "exit_criteria": [
+        "spec_lock points to the new immutable architecture tag and commit SHA.",
+        "Impact surface matrix is reconciled with 0 unresolved SPEC_GAP_REPORT items.",
+        "All impacted vertical slices and conformance suites pass."
+      ],
+      "impact_tiers": {
+        "PATCH_NON_BREAKING": {
+          "freeze_level": "LOCALIZED_METADATA_ONLY",
+          "requires_full_slice_rerun": false
+        },
+        "MINOR_ADDITIVE": {
+          "freeze_level": "IMPACTED_CRATES_ONLY",
+          "requires_full_slice_rerun": true
+        },
+        "MAJOR_CONTRACT_CHANGE": {
+          "freeze_level": "GLOBAL_WORKSPACE_FREEZE",
+          "requires_full_slice_rerun": true
+        }
+      }
+    },
+    "drift_circuit_breaker": {
+      "id": "GATE-CIRCUIT-BREAKER",
+      "name": "Drift Circuit-Breaker",
+      "target_state": "CIRCUIT_BREAKER_HALT",
+      "decision": "TRIP_CIRCUIT_BREAKER",
+      "trigger_conditions": [
+        "Same-category SPEC_GAP_REPORT streak reaches or exceeds max_spec_gap_streak.",
+        "Any frozen public trait is modified or forced to roll back (frozen_trait_modified == true or count > 0).",
+        "Cross-module conformance regression count exceeds max_conformance_regressions (0).",
+        "Independent cold-start review records consecutive P0/P1 rounds reaching max_cold_start_p0_p1_streak.",
+        "Coder-Reviewer ping-pong rounds exceed max_review_pingpong_rounds (review_pingpong_rounds > 3).",
+        "Deterministic gate hook consecutive intercept streak reaches or exceeds max_hook_intercept_streak (hook_intercept_streak >= 2)."
+      ],
+      "freeze_scope": [
+        "Immediate global halt of all automated prompt dispatches and merge queues.",
+        "Lock all active worker worktrees against further mutation.",
+        "Preserve raw evidence snapshots, diffs, and review logs for root-cause audit."
+      ],
+      "reconciliation_checklist": [
+        "Classify root cause: implementation drift vs. upstream specification ambiguity.",
+        "If upstream specification gap, file/resolve architecture change in oahcom/AiMemoryBrainArchitecture first.",
+        "Revert or reconcile unauthorized frozen-trait changes and conformance regressions.",
+        "Obtain explicit L0 / human operator recovery sign-off before transitioning to ALIGNMENT_FREEZE."
+      ],
+      "exit_criteria": [
+        "Root-cause postmortem recorded and linked to evidence.",
+        "All tripped breaker counters reset only after verified green reconciliation in ALIGNMENT_FREEZE.",
+        "Explicit recovery_approved == true recorded by operator/L0 brake."
+      ]
+    }
+  },
+  "vertical_slices": [
+    {
+      "id": "VS-1",
+      "name": "Local-first Write/Read & UCD Normalization",
+      "wave": 1,
+      "depends_on": [],
+      "scope": [
+        "Local-first storage engine write/read durability path",
+        "UCD normalization, canonical encoding, and content digesting"
+      ],
+      "invariants": [
+        "Equivalent Unicode inputs normalize to identical canonical bytes and digests.",
+        "Committed local writes are durably readable across restart without remote coordination."
+      ],
+      "verification_probes": [
+        "Round-trip local write/read with non-normalized Unicode payloads",
+        "Crash-restart durability replay probe"
+      ],
+      "exit_criteria": [
+        "100% deterministic UCD digest match across repeated runs.",
+        "Zero data loss on simulated crash recovery."
+      ]
+    },
+    {
+      "id": "VS-2",
+      "name": "Context Compilation & MVCC ReadFence",
+      "wave": 2,
+      "depends_on": [
+        "VS-1"
+      ],
+      "scope": [
+        "Context compiler pipeline over local-first normalized records",
+        "MVCC snapshot isolation and monotonic ReadFence enforcement"
+      ],
+      "invariants": [
+        "Compiled context at a fixed ReadFence is invariant to concurrent newer writes.",
+        "ReadFence epochs advance monotonically and reject stale regression reads."
+      ],
+      "verification_probes": [
+        "Concurrent writer vs. pinned ReadFence snapshot determinism test",
+        "Budget-bounded context compilation golden snapshot test"
+      ],
+      "exit_criteria": [
+        "Zero phantom or dirty reads under concurrent write stress.",
+        "VS-1 regression probes remain green."
+      ]
+    },
+    {
+      "id": "VS-3",
+      "name": "BMCP Delivery & AppliedAttestation",
+      "wave": 3,
+      "depends_on": [
+        "VS-2"
+      ],
+      "scope": [
+        "BMCP message framing, delivery state machine, and idempotency",
+        "AppliedAttestation generation, signature/digest binding, and verification"
+      ],
+      "invariants": [
+        "Duplicate BMCP deliveries are idempotent and produce consistent AppliedAttestation.",
+        "Tampered or mismatched epoch attestations are rejected fail-closed."
+      ],
+      "verification_probes": [
+        "End-to-end compile -> BMCP deliver -> verify AppliedAttestation test",
+        "Duplicate delivery replay and tampered attestation rejection tests"
+      ],
+      "exit_criteria": [
+        "BMCP conformance suite passes 100% with 0 regressions.",
+        "VS-1 and VS-2 regression probes remain green."
+      ]
+    },
+    {
+      "id": "VS-4",
+      "name": "Forget Fence / PermissionEpoch Revocation & Safe Recovery",
+      "wave": 4,
+      "depends_on": [
+        "VS-3"
+      ],
+      "scope": [
+        "Forget Fence tombstone propagation and non-resurrection guarantees",
+        "PermissionEpoch monotonic revocation across read, compile, and delivery paths",
+        "Safe crash/restart recovery preserving revocation and attestation state"
+      ],
+      "invariants": [
+        "Forgotten records never reappear in context compilation, BMCP delivery, or post-crash replay.",
+        "Any handle bound to a revoked PermissionEpoch is rejected fail-closed."
+      ],
+      "verification_probes": [
+        "Write -> compile -> deliver -> forget -> restart -> verify non-resurrection test",
+        "PermissionEpoch bump invalidates in-flight ReadFence and BMCP delivery handles"
+      ],
+      "exit_criteria": [
+        "Zero resurrection leaks across storage, cache, and recovery logs.",
+        "VS-1, VS-2, VS-3, and VS-4 full matrix green."
+      ]
+    }
+  ],
+  "circuit_breaker_thresholds": {
+    "max_spec_gap_streak": 3,
+    "max_frozen_trait_modifications": 0,
+    "max_conformance_regressions": 0,
+    "max_cold_start_p0_p1_streak": 2,
+    "max_review_pingpong_rounds": 3,
+    "max_hook_intercept_streak": 2
+  }
+}

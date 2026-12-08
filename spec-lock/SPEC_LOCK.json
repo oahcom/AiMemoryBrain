@@ -1,0 +1,137 @@
+{
+  "schema_version": "1.0.0",
+  "lock_id": "SPECLOCK-2026-12-08-001",
+  "generated_at_utc": "2026-12-08T18:30:00Z",
+  "upstream_repo": {
+    "owner": "oahcom",
+    "name": "AiMemoryBrainArchitecture",
+    "branch": "origin/main",
+    "commit_sha": "b8a19a0b06ae1704bb2fb061dcde3bf07daa7159",
+    "tag": "v2026.12.08"
+  },
+  "downstream_repo": {
+    "owner": "oahcom",
+    "name": "AiMemoryBrain",
+    "base_commit_sha": "c4277be"
+  },
+  "authority_policy": {
+    "unidirectional_flow": true,
+    "fail_closed": true,
+    "allow_implicit_spec_bump": false,
+    "spec_bump_protocol_version": "1.0.0",
+    "protected_paths": [
+      "spec-lock/SPEC_LOCK.json",
+      "spec-lock/spec_lock.schema.json"
+    ]
+  },
+  "pinned_files": [
+    {
+      "path": "ARCHITECTURE_ROADMAP.md",
+      "sha256": "b24a0750ae897f7525d1d7f273385df89d06569d852f7e1d999dbb4108ba03a8",
+      "category": "roadmap",
+      "authority_level": "NORMATIVE_REQUIRED",
+      "required": true,
+      "notes": "Upstream architecture phase boundary and frozen Phase-1 roadmap."
+    },
+    {
+      "path": "Cargo.toml",
+      "sha256": "6792d4356abb5662ffc65766a507a8075d036915923599ab30daecd9c79b6370",
+      "category": "workspace_manifest",
+      "authority_level": "GOVERNANCE_INDEX",
+      "required": true,
+      "notes": "Upstream workspace crate topology and layering manifest."
+    },
+    {
+      "path": ".governance/GOV-DOC-001-inheritance.json",
+      "sha256": "c6ddc7ae822fc7dd9ea373e57d94a1e928e3494f2afe8cd483e8ebed83c5371d",
+      "category": "governance",
+      "authority_level": "GOVERNANCE_INDEX",
+      "required": true,
+      "notes": "Normative document inheritance graph under GOV-DOC-001."
+    },
+    {
+      "path": ".governance/supersession-index.json",
+      "sha256": "1c41b3def1d2b052ec2d2ea9bfd58b3fd1e3c972945433c48ee68e88d8742872",
+      "category": "governance",
+      "authority_level": "GOVERNANCE_INDEX",
+      "required": true,
+      "notes": "Supersession ledger preventing stale or superseded clause usage."
+    },
+    {
+      "path": "08-bmcp-protocol/schemas/bmcp.applied-ack-1.1.1-jf10-prepared-gid.schema.json",
+      "sha256": "9508f2a2d7674c17ca09a62a208504ddf93a2b4b17fc101dbc7de24079c6c828",
+      "category": "bmcp_schema",
+      "authority_level": "SCHEMA_CONTRACT",
+      "required": true,
+      "notes": "BMCP applied-ack v1.1.1 JF10 prepared GID wire contract."
+    },
+    {
+      "path": "08-bmcp-protocol/schemas/bmcp.applied-delivery-evidence-1.0.0.schema.json",
+      "sha256": "9af5f1cc1f75b681cdf75a1b9e7ac8294b3701ae7da4e3eae1bd48748eca4c6c",
+      "category": "bmcp_schema",
+      "authority_level": "SCHEMA_CONTRACT",
+      "required": true,
+      "notes": "BMCP applied delivery evidence v1.0.0 wire contract."
+    },
+    {
+      "path": "08-bmcp-protocol/schemas/bmcp.coc-jf10-unified-1.2.17.schema.json",
+      "sha256": "61f5f659f98e6e77d8a3335fb57104e0668f1aec9e19d378b0e12171bf018381",
+      "category": "bmcp_schema",
+      "authority_level": "SCHEMA_CONTRACT",
+      "required": true,
+      "notes": "BMCP unified Chain-of-Custody JF10 v1.2.17 contract."
+    },
+    {
+      "path": "08-bmcp-protocol/schemas/bmcp.i-owner-snapshot-attestation-1.0.0.schema.json",
+      "sha256": "24f9456eefba77cc592c8993c6a9043b1efc1b6f73248466348e0b48fc715d93",
+      "category": "bmcp_schema",
+      "authority_level": "SCHEMA_CONTRACT",
+      "required": true,
+      "notes": "BMCP I-owner snapshot attestation v1.0.0 contract."
+    },
+    {
+      "path": "08-bmcp-protocol/schemas/bmcp.recovery-cutoff-1.0.5.schema.json",
+      "sha256": "15149589b1f0e1650fed33850a8450e787ae77727a85c271cffc2681942a94e7",
+      "category": "bmcp_schema",
+      "authority_level": "SCHEMA_CONTRACT",
+      "required": true,
+      "notes": "BMCP recovery cutoff v1.0.5 contract."
+    },
+    {
+      "path": "08-bmcp-protocol/schemas/bmcp.recovery-join-1.0.2.schema.json",
+      "sha256": "1577fe65f3259b85938aa1273882b598b15ed4fce56eb9abd40c3948d2ce0fbd",
+      "category": "bmcp_schema",
+      "authority_level": "SCHEMA_CONTRACT",
+      "required": true,
+      "notes": "BMCP recovery join v1.0.2 contract."
+    },
+    {
+      "path": "08-bmcp-protocol/schemas/bmcp.storage-prepared-participant-proof-1.0.0.schema.json",
+      "sha256": "f7317f7e6f195ca0a6c87963ec8f8a4acaede258cfa2a237e438c8f9bc0414af",
+      "category": "bmcp_schema",
+      "authority_level": "SCHEMA_CONTRACT",
+      "required": true,
+      "notes": "BMCP storage prepared participant proof v1.0.0 contract."
+    }
+  ],
+  "clause_registry_ref": {
+    "path": "spec-lock/clause_registry.json",
+    "authority_statuses": [
+      "FROZEN_PHASE1",
+      "OPEN",
+      "CANDIDATE",
+      "PHASE2_FORBIDDEN"
+    ]
+  },
+  "spec_bump_history": [
+    {
+      "bump_id": "SPEC-BUMP-2026-12-08-001",
+      "date_utc": "2026-12-08T18:30:00Z",
+      "from_commit_sha": null,
+      "to_commit_sha": "b8a19a0b06ae1704bb2fb061dcde3bf07daa7159",
+      "tag": "v2026.12.08",
+      "pr_or_change_ref": "feat/autodev-prep-t1",
+      "summary": "Initial Spec-Lock pinning against oahcom/AiMemoryBrainArchitecture v2026.12.08 with core governance manifests and 7 BMCP schemas."
+    }
+  ]
+}

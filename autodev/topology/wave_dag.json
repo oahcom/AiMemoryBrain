@@ -1,0 +1,418 @@
+{
+  "schema_version": "1.0.0",
+  "repository": "oahcom/AiMemoryBrain",
+  "upstream_reference": {
+    "repository": "oahcom/AiMemoryBrainArchitecture",
+    "baseline_commit": "c4277bea9ea63f03f9bb1588f73ea55b390b2daf",
+    "crate_count": 14,
+    "legacy_anchor_count": 1,
+    "total_units": 15
+  },
+  "waves": [
+    {
+      "wave": 0,
+      "name": "Foundation Contracts & Protocol Primitives",
+      "description": "Zero-internal-dependency domain types, BMCP wire protocol, and preserved D-contract Unicode 15.1.0 validator.",
+      "max_safe_concurrency": 3,
+      "entry_criteria": [
+        "Baseline main commit c4277be verified green on existing build-and-test.yml (--locked) and governance-gate.yml",
+        "DEC-RD-2026-11-20-001.md immutability verified",
+        "Wave 0 crate scaffolding paths registered without modifying AiMemoryBrain/Cargo.toml or AiMemoryBrain/Cargo.lock"
+      ],
+      "freeze_artifacts": [
+        "crates/memory-domain public domain types, error taxonomy, and core traits",
+        "crates/bmcp-protocol wire envelope, codec, and conformance vectors",
+        "AiMemoryBrain (d_unicode_validator) SHA-256 evidence digest and --locked test pass"
+      ],
+      "exit_criteria": [
+        "All Wave 0 crates pass cargo test --locked with zero warnings",
+        "Public trait surface tagged as wave-0-api-freeze",
+        "verify_wave_topology.py --check-dag exits 0"
+      ]
+    },
+    {
+      "wave": 1,
+      "name": "Core Subsystems & Trait Boundaries",
+      "description": "Authorization, storage abstraction, event-store abstraction, and context modeling depending strictly on memory-domain.",
+      "max_safe_concurrency": 4,
+      "entry_criteria": [
+        "Wave 0 API freeze artifact published and verified",
+        "No active L1 public trait writer on memory-domain"
+      ],
+      "freeze_artifacts": [
+        "crates/memory-authorization capability & PermissionEpoch traits",
+        "crates/memory-storage repository & MVCC snapshot traits",
+        "crates/memory-event-store append-only log & attestation traits",
+        "crates/memory-context context window & provenance graph types"
+      ],
+      "exit_criteria": [
+        "All 4 Wave 1 crates pass unit and contract tests independently",
+        "Cross-cutting invariants (PermissionEpoch, ReadFence, AppliedAttestation) trait contracts frozen",
+        "Zero reverse or same-wave dependencies"
+      ]
+    },
+    {
+      "wave": 2,
+      "name": "Composite Store, SQLite Backend & Agent Integration",
+      "description": "Unified memory-store orchestration, SQLite storage adapter, and agent integration layer.",
+      "max_safe_concurrency": 3,
+      "entry_criteria": [
+        "Wave 0 and Wave 1 frozen with green contract test suites",
+        "No active L3 invariant mainline lock conflict across storage/event-store/auth"
+      ],
+      "freeze_artifacts": [
+        "crates/memory-store transactional write/read/forget orchestration API",
+        "crates/memory-storage-sqlite deterministic SQLite schema, migrations, and MVCC adapter",
+        "crates/agent-integration agent lifecycle & context binding hooks"
+      ],
+      "exit_criteria": [
+        "Integration tests between memory-store and memory-storage-sqlite pass",
+        "Forget Fence and MVCC ReadFence invariant test vectors pass",
+        "Public API freeze tagged for Wave 2"
+      ]
+    },
+    {
+      "wave": 3,
+      "name": "Runtime, Compiler & SQLite Event Store",
+      "description": "Durable SQLite event-store implementation, memory runtime execution engine, and memory compiler.",
+      "max_safe_concurrency": 3,
+      "entry_criteria": [
+        "Wave 0, Wave 1, and Wave 2 frozen",
+        "memory-storage-sqlite schema and memory-store public traits locked"
+      ],
+      "freeze_artifacts": [
+        "crates/memory-event-store-sqlite durable append/replay & AppliedAttestation persistence",
+        "crates/memory-runtime execution loop, epoch enforcement, and read-fence coordinator",
+        "crates/memory-compiler context compilation, pruning, and deterministic IR pipeline"
+      ],
+      "exit_criteria": [
+        "End-to-end replay, runtime epoch enforcement, and compiler determinism suites pass",
+        "Public API freeze tagged for Wave 3"
+      ]
+    },
+    {
+      "wave": 4,
+      "name": "Service & CLI Assembly Tier",
+      "description": "Top-level BMCP network server and brain-cli binary assembling all downstream crates.",
+      "max_safe_concurrency": 2,
+      "entry_criteria": [
+        "Waves 0 through 3 fully frozen and green",
+        "Workspace root Cargo.toml and Cargo.lock synchronized under L2 single-writer lock"
+      ],
+      "freeze_artifacts": [
+        "crates/bmcp-server BMCP conformance-passing server binary",
+        "crates/brain-cli full-stack CLI binary assembling 11 internal crates"
+      ],
+      "exit_criteria": [
+        "Full workspace cargo test --locked passes",
+        "BMCP conformance suite and governance_gate.py pass",
+        "Existing AiMemoryBrain (--locked) CI evidence digests remain intact"
+      ]
+    }
+  ],
+  "crates": [
+    {
+      "name": "d_unicode_validator",
+      "path": "AiMemoryBrain",
+      "manifest_path": "AiMemoryBrain/Cargo.toml",
+      "wave": 0,
+      "role": "legacy_anchor",
+      "parallel_group": "wave0-foundation",
+      "dependencies": [],
+      "public_trait_paths": [
+        "AiMemoryBrain/src/lib.rs",
+        "AiMemoryBrain/src/d_predicates.rs",
+        "AiMemoryBrain/src/authority.rs",
+        "AiMemoryBrain/src/receipt.rs"
+      ],
+      "invariants": [
+        "inv-applied-attestation"
+      ],
+      "notes": "Existing single-crate package in AiMemoryBrain/; anchored in Wave 0 to preserve --locked CI, SHA-256 digests, and governance_gate.py."
+    },
+    {
+      "name": "memory-domain",
+      "path": "crates/memory-domain",
+      "manifest_path": "crates/memory-domain/Cargo.toml",
+      "wave": 0,
+      "role": "core_domain",
+      "parallel_group": "wave0-foundation",
+      "dependencies": [],
+      "public_trait_paths": [
+        "crates/memory-domain/src/lib.rs",
+        "crates/memory-domain/src/traits/**",
+        "crates/memory-domain/src/types/**"
+      ],
+      "invariants": [
+        "inv-forget-fence",
+        "inv-permission-epoch",
+        "inv-mvcc-read-fence",
+        "inv-applied-attestation"
+      ]
+    },
+    {
+      "name": "bmcp-protocol",
+      "path": "crates/bmcp-protocol",
+      "manifest_path": "crates/bmcp-protocol/Cargo.toml",
+      "wave": 0,
+      "role": "protocol_contract",
+      "parallel_group": "wave0-foundation",
+      "dependencies": [],
+      "public_trait_paths": [
+        "crates/bmcp-protocol/src/lib.rs",
+        "crates/bmcp-protocol/src/schema/**",
+        "crates/bmcp-protocol/src/codec/**"
+      ],
+      "invariants": [
+        "inv-applied-attestation"
+      ]
+    },
+    {
+      "name": "memory-authorization",
+      "path": "crates/memory-authorization",
+      "manifest_path": "crates/memory-authorization/Cargo.toml",
+      "wave": 1,
+      "role": "subsystem_auth",
+      "parallel_group": "wave1-subsystems",
+      "dependencies": [
+        "memory-domain"
+      ],
+      "public_trait_paths": [
+        "crates/memory-authorization/src/lib.rs",
+        "crates/memory-authorization/src/traits/**"
+      ],
+      "invariants": [
+        "inv-permission-epoch"
+      ]
+    },
+    {
+      "name": "memory-storage",
+      "path": "crates/memory-storage",
+      "manifest_path": "crates/memory-storage/Cargo.toml",
+      "wave": 1,
+      "role": "subsystem_storage",
+      "parallel_group": "wave1-subsystems",
+      "dependencies": [
+        "memory-domain"
+      ],
+      "public_trait_paths": [
+        "crates/memory-storage/src/lib.rs",
+        "crates/memory-storage/src/traits/**"
+      ],
+      "invariants": [
+        "inv-forget-fence",
+        "inv-mvcc-read-fence"
+      ]
+    },
+    {
+      "name": "memory-event-store",
+      "path": "crates/memory-event-store",
+      "manifest_path": "crates/memory-event-store/Cargo.toml",
+      "wave": 1,
+      "role": "subsystem_events",
+      "parallel_group": "wave1-subsystems",
+      "dependencies": [
+        "memory-domain"
+      ],
+      "public_trait_paths": [
+        "crates/memory-event-store/src/lib.rs",
+        "crates/memory-event-store/src/traits/**"
+      ],
+      "invariants": [
+        "inv-forget-fence",
+        "inv-applied-attestation"
+      ]
+    },
+    {
+      "name": "memory-context",
+      "path": "crates/memory-context",
+      "manifest_path": "crates/memory-context/Cargo.toml",
+      "wave": 1,
+      "role": "subsystem_context",
+      "parallel_group": "wave1-subsystems",
+      "dependencies": [
+        "memory-domain"
+      ],
+      "public_trait_paths": [
+        "crates/memory-context/src/lib.rs",
+        "crates/memory-context/src/traits/**"
+      ],
+      "invariants": []
+    },
+    {
+      "name": "memory-store",
+      "path": "crates/memory-store",
+      "manifest_path": "crates/memory-store/Cargo.toml",
+      "wave": 2,
+      "role": "composite_store",
+      "parallel_group": "wave2-adapters",
+      "dependencies": [
+        "memory-domain",
+        "memory-storage",
+        "memory-event-store"
+      ],
+      "public_trait_paths": [
+        "crates/memory-store/src/lib.rs",
+        "crates/memory-store/src/traits/**"
+      ],
+      "invariants": [
+        "inv-forget-fence",
+        "inv-mvcc-read-fence",
+        "inv-applied-attestation"
+      ]
+    },
+    {
+      "name": "memory-storage-sqlite",
+      "path": "crates/memory-storage-sqlite",
+      "manifest_path": "crates/memory-storage-sqlite/Cargo.toml",
+      "wave": 2,
+      "role": "sqlite_storage_backend",
+      "parallel_group": "wave2-adapters",
+      "dependencies": [
+        "memory-authorization",
+        "memory-domain",
+        "memory-event-store",
+        "memory-storage"
+      ],
+      "public_trait_paths": [
+        "crates/memory-storage-sqlite/src/lib.rs",
+        "crates/memory-storage-sqlite/src/schema/**"
+      ],
+      "invariants": [
+        "inv-forget-fence",
+        "inv-permission-epoch",
+        "inv-mvcc-read-fence"
+      ]
+    },
+    {
+      "name": "agent-integration",
+      "path": "crates/agent-integration",
+      "manifest_path": "crates/agent-integration/Cargo.toml",
+      "wave": 2,
+      "role": "agent_adapter",
+      "parallel_group": "wave2-adapters",
+      "dependencies": [
+        "memory-context",
+        "memory-domain"
+      ],
+      "public_trait_paths": [
+        "crates/agent-integration/src/lib.rs",
+        "crates/agent-integration/src/traits/**"
+      ],
+      "invariants": []
+    },
+    {
+      "name": "memory-event-store-sqlite",
+      "path": "crates/memory-event-store-sqlite",
+      "manifest_path": "crates/memory-event-store-sqlite/Cargo.toml",
+      "wave": 3,
+      "role": "sqlite_event_backend",
+      "parallel_group": "wave3-engines",
+      "dependencies": [
+        "memory-domain",
+        "memory-event-store",
+        "memory-storage-sqlite"
+      ],
+      "public_trait_paths": [
+        "crates/memory-event-store-sqlite/src/lib.rs"
+      ],
+      "invariants": [
+        "inv-forget-fence",
+        "inv-mvcc-read-fence",
+        "inv-applied-attestation"
+      ]
+    },
+    {
+      "name": "memory-runtime",
+      "path": "crates/memory-runtime",
+      "manifest_path": "crates/memory-runtime/Cargo.toml",
+      "wave": 3,
+      "role": "execution_runtime",
+      "parallel_group": "wave3-engines",
+      "dependencies": [
+        "memory-authorization",
+        "memory-domain",
+        "memory-store"
+      ],
+      "public_trait_paths": [
+        "crates/memory-runtime/src/lib.rs",
+        "crates/memory-runtime/src/traits/**"
+      ],
+      "invariants": [
+        "inv-forget-fence",
+        "inv-permission-epoch",
+        "inv-mvcc-read-fence"
+      ]
+    },
+    {
+      "name": "memory-compiler",
+      "path": "crates/memory-compiler",
+      "manifest_path": "crates/memory-compiler/Cargo.toml",
+      "wave": 3,
+      "role": "context_compiler",
+      "parallel_group": "wave3-engines",
+      "dependencies": [
+        "memory-domain",
+        "memory-context",
+        "memory-event-store",
+        "memory-store"
+      ],
+      "public_trait_paths": [
+        "crates/memory-compiler/src/lib.rs",
+        "crates/memory-compiler/src/traits/**"
+      ],
+      "invariants": [
+        "inv-applied-attestation"
+      ]
+    },
+    {
+      "name": "bmcp-server",
+      "path": "crates/bmcp-server",
+      "manifest_path": "crates/bmcp-server/Cargo.toml",
+      "wave": 4,
+      "role": "protocol_server",
+      "parallel_group": "wave4-assembly",
+      "dependencies": [
+        "bmcp-protocol",
+        "memory-domain",
+        "memory-storage-sqlite",
+        "memory-store"
+      ],
+      "public_trait_paths": [
+        "crates/bmcp-server/src/lib.rs",
+        "crates/bmcp-server/src/handler/**"
+      ],
+      "invariants": [
+        "inv-forget-fence",
+        "inv-permission-epoch",
+        "inv-applied-attestation"
+      ]
+    },
+    {
+      "name": "brain-cli",
+      "path": "crates/brain-cli",
+      "manifest_path": "crates/brain-cli/Cargo.toml",
+      "wave": 4,
+      "role": "cli_assembly",
+      "parallel_group": "wave4-assembly",
+      "dependencies": [
+        "memory-domain",
+        "memory-authorization",
+        "memory-storage",
+        "memory-event-store",
+        "memory-context",
+        "memory-store",
+        "memory-storage-sqlite",
+        "agent-integration",
+        "memory-event-store-sqlite",
+        "memory-runtime",
+        "memory-compiler"
+      ],
+      "public_trait_paths": [
+        "crates/brain-cli/src/main.rs",
+        "crates/brain-cli/src/lib.rs"
+      ],
+      "invariants": []
+    }
+  ]
+}

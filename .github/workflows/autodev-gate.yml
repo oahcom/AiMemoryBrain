@@ -1,0 +1,62 @@
+name: Autodev Gate
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  autodev-gate:
+    name: Autodev Unit Tests & 4-Pillar Verifiers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+
+      - name: Run autodev unittest suite
+        run: |
+          python3 -m unittest discover -s autodev/tests -p 'test_*.py' -v
+
+      - name: Verify Pillar 1 - Spec Lock & Anti-Drift
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            python3 autodev/scripts/verify_spec_lock.py --repo-root . --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA"
+          else
+            python3 autodev/scripts/verify_spec_lock.py --repo-root .
+          fi
+
+      - name: Verify Pillar 2 - Dispatch Contract & Evidence Templates
+        run: |
+          set -euo pipefail
+          python3 autodev/scripts/verify_dispatch_contract.py --self-check-templates
+
+      - name: Verify Pillar 3 - Wave Topology & DAG
+        run: |
+          set -euo pipefail
+          python3 autodev/scripts/verify_wave_topology.py --check-dag
+
+      - name: Verify Pillar 4 - Alignment Gates & Circuit Breakers
+        run: |
+          set -euo pipefail
+          python3 autodev/scripts/verify_alignment_gates.py --check-config

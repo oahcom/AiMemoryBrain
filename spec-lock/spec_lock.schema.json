@@ -1,0 +1,256 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oahcom.local/AiMemoryBrain/spec-lock/spec_lock.schema.json",
+  "title": "AiMemoryBrain SPEC_LOCK Schema",
+  "description": "Machine-readable schema for pinning upstream oahcom/AiMemoryBrainArchitecture commit, tag, and file SHA-256 digests in oahcom/AiMemoryBrain.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "lock_id",
+    "generated_at_utc",
+    "upstream_repo",
+    "downstream_repo",
+    "authority_policy",
+    "pinned_files",
+    "clause_registry_ref",
+    "spec_bump_history"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "lock_id": {
+      "type": "string",
+      "pattern": "^SPECLOCK-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{3}$"
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "upstream_repo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "owner",
+        "name",
+        "branch",
+        "commit_sha",
+        "tag"
+      ],
+      "properties": {
+        "owner": {
+          "type": "string",
+          "const": "oahcom"
+        },
+        "name": {
+          "type": "string",
+          "const": "AiMemoryBrainArchitecture"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commit_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "tag": {
+          "type": "string",
+          "pattern": "^v[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}(?:-[0-9A-Za-z.-]+)?$"
+        }
+      }
+    },
+    "downstream_repo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "owner",
+        "name",
+        "base_commit_sha"
+      ],
+      "properties": {
+        "owner": {
+          "type": "string",
+          "const": "oahcom"
+        },
+        "name": {
+          "type": "string",
+          "const": "AiMemoryBrain"
+        },
+        "base_commit_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$"
+        }
+      }
+    },
+    "authority_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unidirectional_flow",
+        "fail_closed",
+        "allow_implicit_spec_bump",
+        "spec_bump_protocol_version",
+        "protected_paths"
+      ],
+      "properties": {
+        "unidirectional_flow": {
+          "type": "boolean",
+          "const": true
+        },
+        "fail_closed": {
+          "type": "boolean",
+          "const": true
+        },
+        "allow_implicit_spec_bump": {
+          "type": "boolean",
+          "const": false
+        },
+        "spec_bump_protocol_version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "protected_paths": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "pinned_files": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "sha256",
+          "category",
+          "authority_level",
+          "required"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*\\.\\.).+$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "roadmap",
+              "workspace_manifest",
+              "governance",
+              "bmcp_schema",
+              "normative_spec"
+            ]
+          },
+          "authority_level": {
+            "type": "string",
+            "enum": [
+              "NORMATIVE_REQUIRED",
+              "GOVERNANCE_INDEX",
+              "SCHEMA_CONTRACT"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "clause_registry_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "authority_statuses"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "const": "spec-lock/clause_registry.json"
+        },
+        "authority_statuses": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "FROZEN_PHASE1",
+              "OPEN",
+              "CANDIDATE",
+              "PHASE2_FORBIDDEN"
+            ]
+          }
+        }
+      }
+    },
+    "spec_bump_history": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bump_id",
+          "date_utc",
+          "from_commit_sha",
+          "to_commit_sha",
+          "tag",
+          "pr_or_change_ref",
+          "summary"
+        ],
+        "properties": {
+          "bump_id": {
+            "type": "string",
+            "pattern": "^SPEC-BUMP-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{3}$"
+          },
+          "date_utc": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+          },
+          "from_commit_sha": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "to_commit_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "tag": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pr_or_change_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 10
+          }
+        }
+      }
+    }
+  }
+}
