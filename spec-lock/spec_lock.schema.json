@@ -93,7 +93,9 @@
         "fail_closed",
         "allow_implicit_spec_bump",
         "spec_bump_protocol_version",
-        "protected_paths"
+        "protected_paths",
+        "spec_lock_paths",
+        "control_plane_prefixes"
       ],
       "properties": {
         "unidirectional_flow": {
@@ -120,6 +122,25 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "spec_lock_paths": {
+          "type": "array",
+          "const": [
+            "spec-lock/SPEC_LOCK.json",
+            "spec-lock/spec_lock.schema.json",
+            "spec-lock/clause_registry.json"
+          ]
+        },
+        "control_plane_prefixes": {
+          "type": "array",
+          "const": [
+            "autodev/scripts/",
+            "autodev/schemas/",
+            "autodev/topology/",
+            "autodev/alignment/",
+            "spec-lock/",
+            ".github/workflows/autodev-gate.yml"
+          ]
         }
       }
     },

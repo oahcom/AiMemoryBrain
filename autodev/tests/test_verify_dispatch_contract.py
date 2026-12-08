@@ -354,7 +354,7 @@ class TestEvidenceValidation(unittest.TestCase):
             tree = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD^{tree}"], text=True).strip()
             env = make_valid_worker_envelope()
             env["allowed_write_globs"] = ["tracked.txt"]
-            env["required_commands"] = ["true"]
+            env["required_commands"] = ["git status --short"]
             env_path = root / "envelope.json"
             env_path.write_text(json.dumps(env), encoding="utf-8")
             out = root / "evidence.json"
@@ -378,6 +378,61 @@ class TestEvidenceValidation(unittest.TestCase):
             forged["evidence_digest"] = canonical_digest(forged)
             rep = vdc.validate_evidence_data(forged, envelope=env, repo_root=root, base_sha=base, head_sha=head)
             self.assertTrue(any("EVIDENCE_CHANGED_FILES_MISMATCH" in e for e in rep.errors))
+
+    def test_hmac_provenance_rejects_self_signed_digest_and_tampering(self) -> None:
+        import os
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
+            (root / "tracked.txt").write_text("base\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "tracked.txt"], check=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+            base = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            (root / "tracked.txt").write_text("head\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "commit", "-am", "head"], check=True, capture_output=True)
+            head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            env = make_valid_worker_envelope(); env["allowed_write_globs"] = ["tracked.txt"]; env["required_commands"] = ["git status --short"]
+            env_path = root / "envelope.json"; env_path.write_text(json.dumps(env), encoding="utf-8")
+            from collect_delivery_evidence import collect, canonical_digest
+            from unittest.mock import patch
+            with patch.dict(os.environ, {"AUTODEV_EVIDENCE_HMAC_KEY": ""}):
+                with self.assertRaisesRegex(ValueError, "MISSING_PROVENANCE_MAC"):
+                    collect(root, base, head, env_path, require_hmac=True)
+            forged = collect(root, base, head, env_path)
+            forged["command_results"][0]["stdout_sha256"] = "1" * 64
+            forged["evidence_digest"] = canonical_digest(forged)
+            with patch.dict(os.environ, {"AUTODEV_EVIDENCE_HMAC_KEY": "unit-test-secret"}):
+                rep = vdc.validate_evidence_data(forged, envelope=env, repo_root=root, base_sha=base, head_sha=head, require_provenance_mac=True)
+                self.assertFalse(rep.ok); self.assertIn("MISSING_PROVENANCE_MAC", "\n".join(rep.errors))
+                signed = collect(root, base, head, env_path, require_hmac=True, collector_key_id="test-key")
+                rep = vdc.validate_evidence_data(signed, envelope=env, repo_root=root, base_sha=base, head_sha=head, require_provenance_mac=True)
+                self.assertTrue(rep.ok, rep.errors)
+                evidence_path = root / "signed-evidence.json"; evidence_path.write_text(json.dumps(signed), encoding="utf-8")
+                self.assertEqual(vdc.main(["--validate-evidence", str(evidence_path), "--envelope", str(env_path), "--repo-root", str(root), "--base-sha", base, "--head-sha", head, "--require-provenance-mac"]), 0)
+                for field, value in (("stdout_sha256", "2" * 64), ("exit_code", 9)):
+                    tampered = copy.deepcopy(signed)
+                    tampered["command_results"][0][field] = value
+                    tampered["evidence_digest"] = canonical_digest(tampered)
+                    rep = vdc.validate_evidence_data(tampered, envelope=env, repo_root=root, base_sha=base, head_sha=head, require_provenance_mac=True)
+                    self.assertFalse(rep.ok)
+                    self.assertIn("INVALID_PROVENANCE_MAC", "\n".join(rep.errors))
+
+    def test_shell_command_injection_is_rejected_at_validation_and_collector(self) -> None:
+        import tempfile
+        from collect_delivery_evidence import collect
+        malicious = ["rm -rf /tmp/nope", "git status; id", "git status | cat", "python3 -c 'import os'", "git status $(whoami)", "/tmp/cargo test"]
+        for command in malicious:
+            env = make_valid_worker_envelope(); env["required_commands"] = [command]
+            report = vdc.validate_envelope_data(env)
+            self.assertFalse(report.ok, command)
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                env_path = root / "env.json"; env_path.write_text(json.dumps(env), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    collect(root, "0" * 40, "0" * 40, env_path)
 
     def test_worker_self_reported_forged_pass_evidence_blocked_by_git_binding(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

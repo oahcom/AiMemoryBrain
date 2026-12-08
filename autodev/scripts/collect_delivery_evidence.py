@@ -3,6 +3,10 @@
 from __future__ import annotations
 import argparse
 import hashlib
+import hmac
+import os
+import posixpath
+import shlex
 import json
 from pathlib import Path
 import subprocess
@@ -19,12 +23,12 @@ def git(repo: Path, *args: str, binary: bool = False):
 
 
 def canonical_digest(evidence: dict) -> str:
-    payload = {k: v for k, v in evidence.items() if k != "evidence_digest"}
+    payload = {k: v for k, v in evidence.items() if k not in {"evidence_digest", "evidence_mac", "evidence_mac_alg", "collector_key_id"}}
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
     return hashlib.sha256(raw).hexdigest()
 
 
-def collect(repo: Path, base: str, head: str, envelope_path: Path) -> dict:
+def collect(repo: Path, base: str, head: str, envelope_path: Path, hmac_key_env: str = "AUTODEV_EVIDENCE_HMAC_KEY", collector_key_id: str = "trusted-runner", require_hmac: bool = False) -> dict:
     envelope = json.loads(envelope_path.read_text(encoding="utf-8"))
     if not isinstance(envelope, dict):
         raise ValueError("envelope must be a JSON object")
@@ -32,6 +36,13 @@ def collect(repo: Path, base: str, head: str, envelope_path: Path) -> dict:
     envelope_report = validate_envelope_data(envelope, source=str(envelope_path))
     if not envelope_report.ok:
         raise ValueError(f"dispatch envelope failed validation: {envelope_report.errors}")
+    key_text = os.environ.get(hmac_key_env) if hmac_key_env else None
+    if key_text is not None and not key_text.strip():
+        key_text = None
+    if require_hmac and not key_text:
+        raise ValueError(f"MISSING_PROVENANCE_MAC: required HMAC key env {hmac_key_env!r} is unavailable")
+    if key_text and (not isinstance(collector_key_id, str) or not collector_key_id.strip() or len(collector_key_id) > 128):
+        raise ValueError("INVALID_COLLECTOR_KEY_ID: collector key ID must be 1-128 non-whitespace characters")
     # Resolve commit objects and ancestry before any evidence is emitted.
     commit = git(repo, "rev-parse", f"{head}^{{commit}}")
     git(repo, "cat-file", "-e", f"{base}^{{commit}}")
@@ -39,11 +50,16 @@ def collect(repo: Path, base: str, head: str, envelope_path: Path) -> dict:
     if ancestry.returncode != 0:
         raise RuntimeError("base commit must be an ancestor of head commit")
     tree = git(repo, "rev-parse", f"{commit}^{{tree}}")
-    changed = git(repo, "diff", "--name-only", f"{base}..{commit}").splitlines()
+    changed = sorted(posixpath.normpath(line.replace("\\", "/")) for line in git(repo, "-c", "core.quotepath=false", "diff", "--no-renames", "--name-only", f"{base}..{commit}").splitlines() if line)
     results = []
     for command in envelope.get("required_commands", []):
         start = time.monotonic_ns()
-        proc = subprocess.run(command, cwd=repo, shell=True, capture_output=True, check=False)
+        from verify_dispatch_contract import validate_command_string
+        reason = validate_command_string(command)
+        if reason:
+            raise ValueError(f"UNSAFE_REQUIRED_COMMAND: {reason}")
+        argv = shlex.split(command, posix=True)
+        proc = subprocess.run(argv, cwd=repo, shell=False, capture_output=True, check=False)
         duration = max(0, (time.monotonic_ns() - start) // 1_000_000)
         results.append({
             "command": command, "exit_code": proc.returncode, "duration_ms": duration,
@@ -65,6 +81,12 @@ def collect(repo: Path, base: str, head: str, envelope_path: Path) -> dict:
         "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     }
     evidence["evidence_digest"] = canonical_digest(evidence)
+    if key_text:
+        evidence["evidence_mac_alg"] = "hmac-sha256"
+        evidence["collector_key_id"] = collector_key_id
+        mac_payload = dict(evidence)
+        mac_bytes = json.dumps(mac_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        evidence["evidence_mac"] = hmac.new(key_text.encode("utf-8"), mac_bytes, hashlib.sha256).hexdigest()
     return evidence
 
 
@@ -75,9 +97,12 @@ def main() -> int:
     parser.add_argument("--head-sha", required=True)
     parser.add_argument("--envelope", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--hmac-key-env", default="AUTODEV_EVIDENCE_HMAC_KEY")
+    parser.add_argument("--collector-key-id", default="trusted-runner")
+    parser.add_argument("--require-hmac", action="store_true")
     args = parser.parse_args()
     try:
-        result = collect(args.repo_root.resolve(), args.base_sha, args.head_sha, args.envelope.resolve())
+        result = collect(args.repo_root.resolve(), args.base_sha, args.head_sha, args.envelope.resolve(), args.hmac_key_env, args.collector_key_id, args.require_hmac)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"PASS: trusted evidence collected; commands={len(result['command_results'])}; changed_files={len(result['changed_files'])}")

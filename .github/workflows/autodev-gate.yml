@@ -29,36 +29,71 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Checkout immutable upstream Spec-Lock source
-        shell: bash
-        run: |
-          set -euo pipefail
-          UPSTREAM_TAG=$(python3 -c 'import json; print(json.load(open("spec-lock/SPEC_LOCK.json"))["upstream_repo"]["tag"])')
-          git clone --no-checkout https://github.com/oahcom/AiMemoryBrainArchitecture.git "$RUNNER_TEMP/upstream"
-          git -C "$RUNNER_TEMP/upstream" fetch --force origin "refs/tags/${UPSTREAM_TAG}:refs/tags/${UPSTREAM_TAG}"
-          git -C "$RUNNER_TEMP/upstream" checkout --detach "$UPSTREAM_TAG"
-
       - name: Run autodev unittest suite
         run: |
           python3 -m unittest discover -s autodev/tests -p 'test_*.py' -v
 
-      - name: Verify Pillar 1 - Spec Lock & Anti-Drift
+      - name: Verify Spec-Lock and control plane with immutable baseline verifiers
+        shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           ALLOW_SPEC_BUMP: ${{ contains(github.event.pull_request.labels.*.name, 'spec-bump') }}
+          ALLOW_CONTROL_PLANE_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'control-plane-change') }}
         run: |
           set -euo pipefail
-          args=(--repo-root . --upstream-repo-root "$RUNNER_TEMP/upstream" --require-upstream-verify)
+          repo_root="$GITHUB_WORKSPACE"
+          verifier_root="$GITHUB_WORKSPACE"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git -C "$GITHUB_WORKSPACE" cat-file -e "$BASE_SHA^{commit}"
+            if git -C "$GITHUB_WORKSPACE" cat-file -e "$BASE_SHA:spec-lock/SPEC_LOCK.json" 2>/dev/null; then
+              # Non-bootstrap PRs are checked by scripts and policy extracted from BASE_SHA,
+              # never by PR-modified verifiers. The clone retains Git objects for BASE..HEAD diff.
+              verifier_root="$RUNNER_TEMP/trusted-baseline"
+              baseline_archive="$RUNNER_TEMP/baseline-autodev"
+              git clone --shared --no-checkout "$GITHUB_WORKSPACE" "$verifier_root"
+              git -C "$verifier_root" checkout --detach "$HEAD_SHA"
+              mkdir -p "$baseline_archive"
+              git -C "$GITHUB_WORKSPACE" archive "$BASE_SHA" autodev/scripts spec-lock | tar -x -C "$baseline_archive"
+              # Remove every PR-controlled script before placing baseline scripts in sys.path[0].
+              rm -rf "$verifier_root/autodev/scripts" "$verifier_root/spec-lock"
+              cp -a "$baseline_archive/autodev/scripts" "$verifier_root/autodev/scripts"
+              cp -a "$baseline_archive/spec-lock" "$verifier_root/spec-lock"
+            fi
+          fi
+          args=(--repo-root "$verifier_root")
           if [ "$EVENT_NAME" = "pull_request" ]; then
             args+=(--base-sha "$BASE_SHA" --head-sha "$HEAD_SHA")
-            if [ "$ALLOW_SPEC_BUMP" = "true" ]; then
-              # Label is only a signal; GitHub Rulesets/CODEOWNERS must still require human approval.
+            # The BASE_SHA verifier predates tiered flags. Enforce the new tiers here before
+            # granting its legacy broad protected-path override; labels never replace CODEOWNERS.
+            changed_paths=$(git -C "$GITHUB_WORKSPACE" -c core.quotepath=false diff --no-renames --name-only "$BASE_SHA..$HEAD_SHA")
+            while IFS= read -r path; do
+              [ -n "$path" ] || continue
+              case "$path" in
+                spec-lock/SPEC_LOCK.json|spec-lock/spec_lock.schema.json|spec-lock/clause_registry.json)
+                  if [ "$ALLOW_SPEC_BUMP" != "true" ]; then echo "BLOCK: spec_lock_paths require spec-bump label: $path" >&2; exit 1; fi
+                  ;;
+                autodev/scripts/*|autodev/schemas/*|autodev/topology/*|autodev/alignment/*|spec-lock/*|.github/workflows/autodev-gate.yml)
+                  if [ "$ALLOW_CONTROL_PLANE_CHANGE" != "true" ]; then echo "BLOCK: control-plane path requires control-plane-change label and CODEOWNERS approval: $path" >&2; exit 1; fi
+                  ;;
+              esac
+            done <<< "$changed_paths"
+            if [ "$verifier_root" = "$GITHUB_WORKSPACE" ]; then
+              if [ "$ALLOW_SPEC_BUMP" = "true" ]; then args+=(--allow-spec-bump); fi
+              if [ "$ALLOW_CONTROL_PLANE_CHANGE" = "true" ]; then args+=(--allow-control-plane-change); fi
+            elif [ "$ALLOW_SPEC_BUMP" = "true" ] || [ "$ALLOW_CONTROL_PLANE_CHANGE" = "true" ]; then
+              # Legacy BASE_SHA verifier has one broad override; the path-tier preflight above
+              # prevents spec-bump from authorizing control-plane paths or vice versa.
               args+=(--allow-spec-bump)
             fi
           fi
-          python3 autodev/scripts/verify_spec_lock.py "${args[@]}"
+          upstream_tag=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["upstream_repo"]["tag"])' "$verifier_root/spec-lock/SPEC_LOCK.json")
+          git clone --no-checkout https://github.com/oahcom/AiMemoryBrainArchitecture.git "$RUNNER_TEMP/upstream"
+          git -C "$RUNNER_TEMP/upstream" fetch --force origin "refs/tags/${upstream_tag}:refs/tags/${upstream_tag}"
+          git -C "$RUNNER_TEMP/upstream" checkout --detach "$upstream_tag"
+          python3 "$verifier_root/autodev/scripts/verify_spec_lock.py" "${args[@]}" --upstream-repo-root "$RUNNER_TEMP/upstream" --require-upstream-verify
+          python3 "$verifier_root/autodev/scripts/verify_autodev_control_plane.py" "${args[@]}" --check-consistency
 
       - name: Verify Pillar 2 - Dispatch Contract & Evidence Templates
         run: |
@@ -74,21 +109,3 @@ jobs:
         run: |
           set -euo pipefail
           python3 autodev/scripts/verify_alignment_gates.py --check-config
-
-      - name: Verify unified AutoDev control plane and real PR diff
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          ALLOW_SPEC_BUMP: ${{ contains(github.event.pull_request.labels.*.name, 'spec-bump') }}
-        run: |
-          set -euo pipefail
-          args=(--repo-root . --check-consistency)
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            args+=(--base-sha "$BASE_SHA" --head-sha "$HEAD_SHA")
-            if [ "$ALLOW_SPEC_BUMP" = "true" ]; then
-              # A label never substitutes for the mandatory Rulesets/CODEOWNERS human review.
-              args+=(--allow-spec-bump)
-            fi
-          fi
-          python3 autodev/scripts/verify_autodev_control_plane.py "${args[@]}"

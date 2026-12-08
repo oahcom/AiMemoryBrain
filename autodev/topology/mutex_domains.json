@@ -188,7 +188,12 @@
         "AiMemoryBrain/Cargo.toml",
         "AiMemoryBrain/Cargo.lock"
       ],
-      "rationale": "Prevents Cargo workspace member registration races and Cargo.lock hash drift under --locked CI."
+      "rationale": "Cargo [workspace.dependencies] entries are lazy and enter Cargo.lock only when a member explicitly references them. Wave 0 must activate core dependencies in empty-shell members; later first activation of any new external dependency requires a serial L2 micro PR holding this mutex. Parallel implementation PRs must never edit Cargo.lock.",
+      "dependency_activation_protocol": {
+        "wave0": "Activate core shared dependencies from empty-shell member crates in the atomic bootstrap PR.",
+        "wave1_plus": "First activation of a new external dependency is a separate serial L2 micro PR.",
+        "parallel_implementation_prs_may_edit_cargo_lock": false
+      }
     },
     {
       "id": "l2-spec-lock-and-topology",

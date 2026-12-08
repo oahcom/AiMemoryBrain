@@ -426,7 +426,7 @@
       "single authoritative root Cargo.lock migration",
       "build-and-test.yml cache key and SHA-256 evidence path migration",
       "14 target crate empty shells",
-      "all [workspace.dependencies] declarations"
+      "workspace dependency declarations plus explicit empty-shell member references to activate core dependencies and materialize stable Cargo.lock"
     ],
     "target_crates": [
       "memory-domain",
@@ -445,6 +445,19 @@
       "brain-cli"
     ],
     "required_invariant": "The migration PR must switch manifests, lockfile, CI cache/evidence paths, and all crate skeletons atomically; no partial dual-lock state is mergeable.",
-    "post_bootstrap_worker_boundary": "Wave 1+ workers may modify only their assigned crate src/ and tests/ paths; Cargo.toml, Cargo.lock, and shared CI remain serialized L2-owned integration work."
+    "post_bootstrap_worker_boundary": "Wave 1+ workers may modify only their assigned crate src/ and tests/ paths; Cargo.toml, Cargo.lock, and shared CI remain serialized L2-owned integration work.",
+    "cargo_dependency_activation": {
+      "workspace_dependencies_are_lazy": true,
+      "wave0_requirement": "Atomic bootstrap must reference/activate core shared dependencies from at least one empty-shell member crate so Cargo.lock contains a stable resolved dependency graph.",
+      "wave1_plus_new_dependency_protocol": "Any first activation of a new external workspace dependency requires a separate serial L2 micro PR holding the Cargo.lock mutex; parallel implementation PRs must not edit Cargo.lock.",
+      "parallel_worker_cargo_lock_edits_forbidden": true
+    },
+    "controlled_allowlist_paths": [
+      "Cargo.toml",
+      "Cargo.lock",
+      ".github/workflows/build-and-test.yml",
+      "AiMemoryBrain/Cargo.lock (removal only)",
+      "AiMemoryBrain/Cargo.toml (member relocation only)"
+    ]
   }
 }

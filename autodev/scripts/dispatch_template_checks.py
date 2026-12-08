@@ -1,5 +1,9 @@
 from __future__ import annotations
 import re
+import hashlib
+import hmac
+import json
+import shlex
 from pathlib import Path
 from typing import Any
 
@@ -159,3 +163,56 @@ def self_check_templates(repo_root: Path):
                 )
 
     return report
+
+
+SHELL_META = set(";|&`$><\n\r")
+GIT_READ_ONLY_SUBCOMMANDS = {"status", "diff", "rev-parse", "show", "cat-file"}
+
+
+def validate_command_string(command: str) -> str | None:
+    """Return a rejection reason unless command is a safe, allowlisted argv string."""
+    if not isinstance(command, str) or not command.strip():
+        return "command must be a non-empty string"
+    if any(ch in SHELL_META for ch in command) or "$(`" in command:
+        return "shell metacharacters and command chaining are forbidden"
+    try:
+        argv = shlex.split(command, posix=True)
+    except ValueError as exc:
+        return f"invalid command quoting: {exc}"
+    if not argv:
+        return "empty command"
+    exe = argv[0]
+    if exe not in {"cargo", "python3", "pytest", "git"}:
+        return f"executable {exe!r} is not allowlisted"
+    if exe == "git" and (len(argv) < 2 or argv[1] not in GIT_READ_ONLY_SUBCOMMANDS):
+        return "git is restricted to read-only status/diff/rev-parse/show/cat-file subcommands"
+    if exe == "git" and any(arg == "--output" or arg.startswith("--output=") or arg in {"--ext-diff", "--textconv"} for arg in argv[2:]):
+        return "git diff output redirection and external diff drivers are forbidden"
+    if exe == "python3":
+        if len(argv) >= 3 and argv[1] == "-m" and argv[2] in {"unittest", "pytest"}:
+            pass
+        elif len(argv) >= 2 and re.fullmatch(r"(?:autodev|AiMemoryBrain)/scripts/[A-Za-z0-9_.-]+\.py", argv[1]):
+            pass
+        else:
+            return "python3 permits only -m unittest/-m pytest or repository autodev/scripts/*.py and AiMemoryBrain/scripts/*.py"
+    return None
+
+
+
+def provenance_mac_error(data: dict[str, Any], key_text: str | None, required: bool) -> tuple[str, str] | None:
+    supplied = data.get("evidence_mac")
+    present = any(k in data for k in ("evidence_mac", "evidence_mac_alg", "collector_key_id"))
+    if present and (not isinstance(supplied, str) or not re.fullmatch(r"[0-9a-f]{64}", supplied) or data.get("evidence_mac_alg") != "hmac-sha256" or not isinstance(data.get("collector_key_id"), str) or not data.get("collector_key_id", "").strip()):
+        return ("MISSING_PROVENANCE_MAC", "Provenance MAC metadata must be complete and correctly formatted.")
+    if not required:
+        return None
+    if not isinstance(supplied, str) or not re.fullmatch(r"[0-9a-f]{64}", supplied) or not data.get("collector_key_id") or data.get("evidence_mac_alg") != "hmac-sha256":
+        return ("MISSING_PROVENANCE_MAC", "Trusted evidence requires evidence_mac, evidence_mac_alg='hmac-sha256', and collector_key_id.")
+    if not key_text:
+        return ("MISSING_PROVENANCE_MAC", "Required HMAC key environment variable is not configured.")
+    payload = {k: v for k, v in data.items() if k != "evidence_mac"}
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    expected = hmac.new(key_text.encode("utf-8"), raw, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, supplied):
+        return ("INVALID_PROVENANCE_MAC", "evidence_mac does not authenticate the canonical evidence payload.")
+    return None

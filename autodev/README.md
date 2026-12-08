@@ -48,5 +48,10 @@ python3 autodev/scripts/verify_alignment_gates.py --evaluate-state <path/to/stat
 
 `.github/workflows/autodev-gate.yml` 在每次 `pull_request`、`push`（`main`）及手动 `workflow_dispatch` 时运行：
 1. 执行 `autodev/tests/` 全量 `unittest`；
-2. 联合执行全部 4 个 `autodev/scripts/verify_*.py` Fail-Closed 校验器（PR 场景向 `verify_spec_lock.py` 传入 `--repo-root . --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA"`，push/dispatch 仅传 `--repo-root .`；并分别执行 `verify_dispatch_contract.py --self-check-templates`、`verify_wave_topology.py --check-dag` 与 `verify_alignment_gates.py --check-config`）；
+2. 非首次引导 PR 从 `BASE_SHA` 提取不可变 Spec-Lock/控制面校验脚本执行审查，HEAD 版本仍执行全量 unittest；首次引导仅在基线提交确实不存在 `spec-lock/SPEC_LOCK.json` 时使用 HEAD 校验脚本。Spec-Bump 与 Control-Plane Change 使用独立标签和授权参数，均须配合 CODEOWNERS/Rulesets 人工审批；并执行 Dispatch、Wave DAG、Alignment 三项校验；
 3. 任一测试或校验器返回非零退出码即阻断合入。
+
+
+## Spec-Lock 验证等级
+
+`python3 autodev/scripts/verify_spec_lock.py --repo-root .` 未提供 `--upstream-repo-root` 时只验证本地 Spec-Lock 结构、条款与引用路径，成功输出明确标记 `PASS [STRUCTURAL_ONLY: UPSTREAM_CONTENT_UNVERIFIED]`；**不得将其解释为上游文件字节哈希已核验**。只有同时提供只读上游仓库并启用 `--require-upstream-verify` 的运行，才验证上游 tag/commit 与 Git 对象内 pinned file 字节摘要。

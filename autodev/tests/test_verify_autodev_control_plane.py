@@ -59,5 +59,26 @@ class TestAutoDevControlPlane(unittest.TestCase):
             self.assertTrue(any("MISSING_BASE_COMMIT" in e for e in errors), errors)
 
 
+    def test_new_python_module_under_control_plane_prefix_is_locked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel in ("autodev/topology/wave_dag.json", "autodev/topology/mutex_domains.json", "autodev/alignment/alignment_gates.json", "spec-lock/SPEC_LOCK.json", "spec-lock/clause_registry.json"):
+                target = root / rel; target.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(ROOT / rel, target)
+            subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+            base = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            shadow = root / "autodev/scripts/hashlib.py"; shadow.parent.mkdir(parents=True, exist_ok=True); shadow.write_text("# sys.path shadow attack\n")
+            subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "add shadow module"], check=True, capture_output=True)
+            head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            errors = control.check_diff(root, base, head, allow_spec_bump=False)
+            self.assertTrue(any("UNAUTHORIZED_CONTROL_PLANE_CHANGE" in e for e in errors), errors)
+            errors = control.check_diff(root, base, head, allow_spec_bump=True)
+            self.assertTrue(any("UNAUTHORIZED_CONTROL_PLANE_CHANGE" in e for e in errors), errors)
+
+
 if __name__ == "__main__":
     unittest.main()

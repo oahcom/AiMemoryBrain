@@ -15,18 +15,18 @@
 
 ## 2. Wave 0 原子 Workspace 引导边界（Atomic Workspace Bootstrap）
 
-Wave 0 的 Workspace 迁移是一个**单一、原子、不可拆分的治理边界**，由一个集成 PR 同步完成，禁止分阶段建立新旧双锁状态。机器可读约束位于 `wave_dag.json.workspace_bootstrap`，并由控制面一致性门禁保护。
+Wave 0 的 Workspace 迁移是一个**单一、原子、不可拆分的治理边界**，受控白名单仅包括根 `Cargo.toml`、根 `Cargo.lock`、`.github/workflows/build-and-test.yml`、移除旧 `AiMemoryBrain/Cargo.lock`、以及 `d_unicode_validator` 成员归位所需的 `AiMemoryBrain/Cargo.toml` 迁移，由一个集成 PR 同步完成，禁止分阶段建立新旧双锁状态。机器可读约束位于 `wave_dag.json.workspace_bootstrap`，并由控制面一致性门禁保护。
 
 该唯一迁移 PR 必须在同一提交序列中完成以下事项：
 1. 在仓库根建立 Workspace `Cargo.toml`，统一声明 14 个目标 crate 成员、`resolver = "2"`、统一 package 元数据及 `[workspace.dependencies]`；既有 `AiMemoryBrain/` 单 crate 作为 Wave 0 legacy anchor 以明确的兼容方式接入/隔离。
 2. 将 `AiMemoryBrain/Cargo.lock` 迁移为**唯一权威根级 `Cargo.lock`**，并确保全仓不存在新旧双 `Cargo.lock` 并存的中间验收状态。
 3. 同步切换 `build-and-test.yml` 的 Cargo 缓存键、工作目录、锁文件定位与 SHA-256 证据路径；迁移提交必须保留原有锁定依赖及治理证据的可验证性。
 4. 一次性创建 `wave_dag.json.workspace_bootstrap.target_crates` 中全部 14 个目标 crate 的最小空壳（`Cargo.toml`、`src/lib.rs`、必要测试目录），不得将 crate 骨架注册拆散到后续并行 Worker。
-5. 预声明所有共享 `[workspace.dependencies]` 依赖版本，避免后续 Worker 各自修改共享清单或争抢锁文件。
+5. 预声明所有共享 `[workspace.dependencies]` 依赖版本，并在至少一个空壳成员 crate 中显式引用核心公共依赖，以实际激活依赖解析并将稳定解析图写入唯一根级 `Cargo.lock`。**Cargo 的 `[workspace.dependencies]` 是惰性解析的**：仅声明、不被任何成员引用的依赖不会进入 `Cargo.lock`，因此仅预声明不能保证锁文件已稳定。
 
 **原子验收条件：** 根 Workspace manifest、单一权威锁文件、CI 缓存/证据路径与 14 个 crate 空壳必须同时存在且互相一致；任何部分迁移、双锁并存或 CI 证据路径未同步的提交均不可合并。
 
-**Wave 1+ 并发边界：** 原子引导 PR 合入并冻结后，Worker 只允许修改分配给自己的 crate `src/` 与 `tests/`；共享 `Cargo.toml`、`Cargo.lock`、CI 与跨 crate 配置由持有 L2 锁的集成任务串行修改。这样 Wave 1+ 的功能并发不再争抢 Workspace 锁文件。
+**Wave 1+ 并发边界：** 原子引导 PR 合入并冻结后，Worker 只允许修改分配给自己的 crate `src/` 与 `tests/`；并行实现 PR 严禁修改 `Cargo.lock`。Wave 1+ 若首次激活新的外部 workspace 依赖，必须先走独立的串行 L2 微 PR（独占 `l2-workspace-cargo-lock`），在成员 crate 显式引用依赖并更新唯一根 `Cargo.lock` 后，相关实现 PR 才能并行开展。
 
 ---
 

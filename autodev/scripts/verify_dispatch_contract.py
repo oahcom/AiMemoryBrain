@@ -23,6 +23,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
+import posixpath
+from dispatch_template_checks import validate_command_string, provenance_mac_error
 from dataclasses import dataclass, field
 from datetime import datetime
 import json
@@ -182,6 +185,9 @@ EVIDENCE_ALLOWED_KEYS = frozenset(
         "git_tree_sha",
         "collector_mode",
         "evidence_digest",
+        "evidence_mac",
+        "evidence_mac_alg",
+        "collector_key_id",
         "clause_ids",
         "changed_files",
         "command_results",
@@ -280,7 +286,6 @@ def _patterns_overlap(allowed_glob: str, forbidden_pattern: str) -> bool:
         return True
     if glob_match(f, a) or glob_match(a, f):
         return True
-    # Catch directory-glob overlaps such as allowed="a/b/**" vs forbidden="a/b/c/**"
     a_prefix = a.split("*", 1)[0].rstrip("/")
     f_prefix = f.split("*", 1)[0].rstrip("/")
     if "*" in a and f_prefix and (f_prefix == a_prefix or f_prefix.startswith(a_prefix + "/")):
@@ -334,17 +339,16 @@ def self_check_templates(repo_root: Path) -> ValidationReport:
     from dispatch_template_checks import self_check_templates as check
     return check(repo_root)
 
+
 def validate_envelope_data(data: dict[str, Any], source: str = "<envelope>") -> ValidationReport:
     """Validate a dispatch envelope dictionary fail-closed."""
     report = ValidationReport(target=source)
     report.checked_items.append(source)
 
-    # Reject unknown keys (additionalProperties: false)
     unknown_keys = sorted(set(data.keys()) - ENVELOPE_ALLOWED_KEYS)
     if unknown_keys:
         report.add_error("UNKNOWN_FIELDS", f"Unexpected envelope fields: {unknown_keys}")
 
-    # Required top-level fields
     required_fields = (
         "schema_version",
         "envelope_id",
@@ -368,6 +372,14 @@ def validate_envelope_data(data: dict[str, Any], source: str = "<envelope>") -> 
     for key in required_fields:
         if key not in data:
             report.add_error("MISSING_REQUIRED_FIELD", f"Missing required field '{key}'.")
+    commands = data.get("required_commands")
+    if not isinstance(commands, list) or not commands:
+        report.add_error("INVALID_REQUIRED_COMMANDS", "required_commands must be a non-empty list")
+    else:
+        for idx, command in enumerate(commands):
+            reason = validate_command_string(command)
+            if reason:
+                report.add_error("UNSAFE_REQUIRED_COMMAND", f"required_commands[{idx}] rejected: {reason}")
 
     if data.get("schema_version") != SCHEMA_VERSION:
         report.add_error(
@@ -396,7 +408,6 @@ def validate_envelope_data(data: dict[str, Any], source: str = "<envelope>") -> 
         if not isinstance(val, str) or not val.strip():
             report.add_error(f"INVALID_{field_name.upper()}", f"Invalid {field_name}: {val!r}.")
 
-    # 40-char SHAs
     for sha_field in ("base_commit_sha", "spec_sha"):
         sha_val = data.get(sha_field)
         if not isinstance(sha_val, str) or not SHA40_RE.fullmatch(sha_val):
@@ -421,7 +432,6 @@ def validate_envelope_data(data: dict[str, Any], source: str = "<envelope>") -> 
                 f"Invalid previous_spec_sha: {data['previous_spec_sha']!r}.",
             )
 
-    # clause_ids
     clause_ids = data.get("clause_ids")
     if not _is_non_empty_str_list(clause_ids):
         report.add_error("INVALID_CLAUSE_IDS", "clause_ids must be a non-empty list of strings.")
@@ -432,7 +442,6 @@ def validate_envelope_data(data: dict[str, Any], source: str = "<envelope>") -> 
         if bad_clauses:
             report.add_error("MALFORMED_CLAUSE_IDS", f"Malformed clause_ids: {bad_clauses}.")
 
-    # context_allowlist / context_denylist hygiene
     allowlist = data.get("context_allowlist")
     denylist = data.get("context_denylist")
     if not _is_non_empty_str_list(allowlist):
@@ -459,7 +468,6 @@ def validate_envelope_data(data: dict[str, Any], source: str = "<envelope>") -> 
                         f"context_allowlist item '{item}' conflicts with context_denylist '{deny_pat}'.",
                     )
 
-    # Write boundaries: allowed_write_globs vs forbidden_paths
     allowed_globs = data.get("allowed_write_globs")
     forbidden_paths = data.get("forbidden_paths")
     if not _is_str_list(allowed_globs):
@@ -533,7 +541,6 @@ def validate_envelope_data(data: dict[str, Any], source: str = "<envelope>") -> 
             "INVALID_REQUIRED_COMMANDS", "required_commands must be a non-empty list of commands."
         )
 
-    # Double-blind checks for reviewer_cold_start
     double_blind = data.get("double_blind")
     if role == "reviewer_cold_start":
         if not isinstance(double_blind, dict):
@@ -576,12 +583,13 @@ def validate_evidence_data(
     repo_root: Path | None = None,
     base_sha: str | None = None,
     head_sha: str | None = None,
+    require_provenance_mac: bool = False,
+    hmac_key_env: str = "AUTODEV_EVIDENCE_HMAC_KEY",
 ) -> ValidationReport:
     """Validate a delivery evidence dictionary fail-closed, optionally against its envelope."""
     report = ValidationReport(target=source)
     report.checked_items.append(source)
 
-    # Reject unknown keys (additionalProperties: false)
     unknown_keys = sorted(set(data.keys()) - EVIDENCE_ALLOWED_KEYS)
     if unknown_keys:
         report.add_error("UNKNOWN_FIELDS", f"Unexpected evidence fields: {unknown_keys}")
@@ -637,7 +645,6 @@ def validate_evidence_data(
         if not isinstance(val, str) or not ID_TOKEN_RE.fullmatch(val):
             report.add_error(f"INVALID_{field_name.upper()}", f"Invalid {field_name}: {val!r}.")
 
-    # 40-char SHAs
     for sha_field in ("spec_sha", "commit_sha"):
         sha_val = data.get(sha_field)
         if not isinstance(sha_val, str) or not SHA40_RE.fullmatch(sha_val):
@@ -661,13 +668,18 @@ def validate_evidence_data(
                 if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest) or digest == "0" * 64:
                     report.add_error("INVALID_COMMAND_OUTPUT_DIGEST", f"command_results[{idx}].{field} must be a nonzero SHA-256 digest.")
     supplied_digest = data.get("evidence_digest")
-    if repo_root is not None and isinstance(supplied_digest, str):
-        digest_payload = {k: v for k, v in data.items() if k != "evidence_digest"}
-        canonical = json.dumps(digest_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-        if hashlib.sha256(canonical).hexdigest() != supplied_digest:
-            report.add_error("EVIDENCE_DIGEST_MISMATCH", "evidence_digest does not match canonical evidence payload.")
+    digest_payload = {k: v for k, v in data.items() if k not in {"evidence_digest", "evidence_mac", "evidence_mac_alg", "collector_key_id"}}
+    canonical = json.dumps(digest_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    key_text = os.environ.get(hmac_key_env) if hmac_key_env else None
+    if key_text is not None and not key_text.strip():
+        key_text = None
+    mac_required = require_provenance_mac or (repo_root is not None and data.get("collector_mode") == "trusted_runner" and bool(key_text))
+    if (repo_root is not None or mac_required) and isinstance(supplied_digest, str) and hashlib.sha256(canonical).hexdigest() != supplied_digest:
+        report.add_error("EVIDENCE_DIGEST_MISMATCH", "evidence_digest does not match canonical evidence payload.")
+    mac_error = provenance_mac_error(data, key_text, mac_required)
+    if mac_error:
+        report.add_error(mac_error[0], mac_error[1])
 
-    # clause_ids
     clause_ids = data.get("clause_ids")
     valid_clauses = _is_non_empty_str_list(clause_ids)
     if not valid_clauses:
@@ -955,9 +967,9 @@ def validate_evidence_data(
             tree_obj = git_out("rev-parse", f"{actual_head}^{{tree}}")
             if tree_obj is not None and data.get("git_tree_sha") != tree_obj.decode().strip():
                 report.add_error("EVIDENCE_TREE_MISMATCH", "git_tree_sha does not match the actual commit tree.")
-            diff_obj = git_out("diff", "--name-only", f"{base_obj.decode().strip()}..{actual_head}")
+            diff_obj = git_out("-c", "core.quotepath=false", "diff", "--no-renames", "--name-only", f"{base_obj.decode().strip()}..{actual_head}")
             if diff_obj is not None:
-                actual_files = sorted(line for line in diff_obj.decode().splitlines() if line)
+                actual_files = sorted(posixpath.normpath(line.replace("\\", "/")) for line in diff_obj.decode().splitlines() if line)
                 reported_files = sorted(data.get("changed_files", [])) if _is_str_list(data.get("changed_files")) else []
                 if reported_files != actual_files:
                     report.add_error("EVIDENCE_CHANGED_FILES_MISMATCH", "changed_files does not exactly match the Git diff.")
@@ -968,9 +980,9 @@ def validate_envelope_file(path: Path) -> ValidationReport:
     from dispatch_cli import validate_envelope_file as validate
     return validate(path)
 
-def validate_evidence_file(path: Path, envelope_path: Path | None = None, repo_root: Path | None = None, base_sha: str | None = None, head_sha: str | None = None) -> ValidationReport:
+def validate_evidence_file(path: Path, envelope_path: Path | None = None, repo_root: Path | None = None, base_sha: str | None = None, head_sha: str | None = None, require_provenance_mac: bool = False, hmac_key_env: str = "AUTODEV_EVIDENCE_HMAC_KEY") -> ValidationReport:
     from dispatch_cli import validate_evidence_file as validate
-    return validate(path, envelope_path=envelope_path, repo_root=repo_root, base_sha=base_sha, head_sha=head_sha)
+    return validate(path, envelope_path=envelope_path, repo_root=repo_root, base_sha=base_sha, head_sha=head_sha, require_provenance_mac=require_provenance_mac, hmac_key_env=hmac_key_env)
 
 def _default_repo_root() -> Path:
     return Path(__file__).resolve().parents[2]

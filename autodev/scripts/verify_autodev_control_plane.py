@@ -3,6 +3,7 @@
 from __future__ import annotations
 import argparse
 import json
+import posixpath
 from pathlib import Path
 import subprocess
 import sys
@@ -19,6 +20,8 @@ TRUST_ROOTS = {
     "autodev/alignment/alignment_gates.json",
 }
 IMMUTABLE = {"AiMemoryBrain/governance/decisions/DEC-RD-2026-11-20-001.md"}
+SPEC_LOCK_PATHS = {"spec-lock/SPEC_LOCK.json", "spec-lock/spec_lock.schema.json", "spec-lock/clause_registry.json"}
+CONTROL_PLANE_PREFIXES = ("autodev/scripts/", "autodev/schemas/", "autodev/topology/", "autodev/alignment/", "spec-lock/", ".github/workflows/autodev-gate.yml")
 
 
 def load(root: Path, rel: str):
@@ -86,14 +89,33 @@ def check_consistency(root: Path) -> list[str]:
           or bootstrap.get("single_authoritative_cargo_lock") is not True
           or bootstrap.get("forbid_parallel_old_and_new_cargo_lock") is not True):
         errors.append("workspace_bootstrap must atomically cover exactly the 14 non-legacy units and one authoritative Cargo.lock")
-    protected = lock.get("authority_policy", {}).get("protected_paths", [])
+    policy = lock.get("authority_policy", {})
+    protected = policy.get("protected_paths", [])
     missing = sorted(TRUST_ROOTS - set(protected if isinstance(protected, list) else []))
     if missing:
         errors.append(f"SPEC_LOCK protected_paths omits trust roots: {missing}")
+    if set(policy.get("spec_lock_paths", [])) != SPEC_LOCK_PATHS:
+        errors.append("SPEC_LOCK spec_lock_paths must exactly cover SPEC_LOCK.json, spec_lock.schema.json, and clause_registry.json")
+    if policy.get("control_plane_prefixes") != list(CONTROL_PLANE_PREFIXES):
+        errors.append("SPEC_LOCK control_plane_prefixes does not match required directory and workflow prefixes")
+    # Walk every extant protected directory so newly added .py/.json assets inherit the prefix lock.
+    for prefix in CONTROL_PLANE_PREFIXES:
+        if prefix.endswith("/"):
+            directory = root / prefix.rstrip("/")
+            if not directory.is_dir():
+                errors.append(f"CONTROL_PLANE_DIRECTORY_MISSING: {prefix}")
+                continue
+            for path in directory.rglob("*"):
+                if path.is_file():
+                    rel = path.relative_to(root).as_posix()
+                    if not any(rel.startswith(pfx) for pfx in CONTROL_PLANE_PREFIXES):
+                        errors.append(f"CONTROL_PLANE_PATH_UNCOVERED: {rel}")
+        elif not (root / prefix).is_file():
+            errors.append(f"CONTROL_PLANE_FILE_MISSING: {prefix}")
     return errors
 
 
-def check_diff(root: Path, base: str, head: str, allow_spec_bump: bool) -> list[str]:
+def check_diff(root: Path, base: str, head: str, allow_spec_bump: bool, allow_control_plane_change: bool = False) -> list[str]:
     errors: list[str] = []
     for ref in (base, head):
         rc, _, err = git(root, "cat-file", "-e", f"{ref}^{{commit}}")
@@ -102,22 +124,30 @@ def check_diff(root: Path, base: str, head: str, allow_spec_bump: bool) -> list[
             return errors
     rc, _, _ = git(root, "cat-file", "-e", f"{base}:spec-lock/SPEC_LOCK.json")
     base_has_lock = rc == 0
-    rc, output, err = git(root, "diff", "--name-only", f"{base}..{head}")
+    rc, output, err = git(root, "-c", "core.quotepath=false", "diff", "--no-renames", "--name-only", f"{base}..{head}")
     if rc:
         return [f"GIT_DIFF_FAILED: {err}"]
-    changed = [line for line in output.splitlines() if line]
+    changed = [posixpath.normpath(line.replace("\\", "/")) for line in output.splitlines() if line]
     immutable = sorted(set(changed) & IMMUTABLE)
     if immutable:
         errors.append(f"IMMUTABLE_GOVERNANCE_CHANGED: {immutable}")
-    if base_has_lock and not allow_spec_bump:
+    if base_has_lock:
         try:
-            lock = load(root, "spec-lock/SPEC_LOCK.json")
-            protected = set(lock["authority_policy"]["protected_paths"])
+            policy = load(root, "spec-lock/SPEC_LOCK.json")["authority_policy"]
+            protected = set(policy["protected_paths"])
+            spec_paths = set(policy["spec_lock_paths"])
+            prefixes = tuple(policy["control_plane_prefixes"])
         except (OSError, ValueError, KeyError, TypeError) as exc:
             return errors + [f"SPEC_LOCK_UNREADABLE: {exc}"]
-        touched = sorted(set(changed) & protected)
-        if touched:
-            errors.append(f"UNAUTHORIZED_PROTECTED_CONTROL_PLANE_CHANGE: {touched}")
+        touched_spec = sorted(set(changed) & spec_paths)
+        touched_control = sorted(p for p in changed if any(p == prefix or p.startswith(prefix) for prefix in prefixes) and p not in spec_paths)
+        if touched_spec and not allow_spec_bump:
+            errors.append(f"UNAUTHORIZED_SPEC_LOCK_CHANGE: {touched_spec}")
+        if touched_control and not allow_control_plane_change:
+            errors.append(f"UNAUTHORIZED_CONTROL_PLANE_CHANGE: {touched_control}")
+        uncovered = sorted(p for p in changed if p in protected and p not in spec_paths and not any(p == prefix or p.startswith(prefix) for prefix in prefixes))
+        if uncovered and not allow_control_plane_change:
+            errors.append(f"UNAUTHORIZED_PROTECTED_CONTROL_PLANE_CHANGE: {uncovered}")
     dag = load(root, "autodev/topology/wave_dag.json")
     by_name = {c["name"]: c for c in dag.get("crates", []) if isinstance(c, dict) and "name" in c}
     touched_waves = set()
@@ -140,6 +170,7 @@ def main() -> int:
     parser.add_argument("--base-sha")
     parser.add_argument("--head-sha")
     parser.add_argument("--allow-spec-bump", action="store_true")
+    parser.add_argument("--allow-control-plane-change", action="store_true")
     args = parser.parse_args()
     root = args.repo_root.resolve()
     errors: list[str] = []
@@ -155,7 +186,7 @@ def main() -> int:
             errors.append("INCOMPLETE_DIFF_RANGE: both --base-sha and --head-sha are required together")
         elif args.base_sha and args.head_sha:
             try:
-                errors.extend(check_diff(root, args.base_sha, args.head_sha, args.allow_spec_bump))
+                errors.extend(check_diff(root, args.base_sha, args.head_sha, args.allow_spec_bump, args.allow_control_plane_change))
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 errors.append(f"DIFF_CHECK_FAILED: {exc}")
     if errors:

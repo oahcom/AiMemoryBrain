@@ -314,6 +314,19 @@
     "evidence_digest": {
       "type": "string",
       "pattern": "^(?!0{64}$)[0-9a-f]{64}$"
+    },
+    "evidence_mac": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "evidence_mac_alg": {
+      "type": "string",
+      "const": "hmac-sha256"
+    },
+    "collector_key_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
     }
   },
   "allOf": [

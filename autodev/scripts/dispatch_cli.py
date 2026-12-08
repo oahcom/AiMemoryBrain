@@ -18,7 +18,7 @@ def validate_envelope_file(path: Path) -> ValidationReport:
     return validate_envelope_data(data, source=str(path))
 
 
-def validate_evidence_file(path: Path, envelope_path: Path | None = None, repo_root: Path | None = None, base_sha: str | None = None, head_sha: str | None = None) -> ValidationReport:
+def validate_evidence_file(path: Path, envelope_path: Path | None = None, repo_root: Path | None = None, base_sha: str | None = None, head_sha: str | None = None, require_provenance_mac: bool = False, hmac_key_env: str = "AUTODEV_EVIDENCE_HMAC_KEY") -> ValidationReport:
     report = ValidationReport(target=str(path))
     evidence_data = _load_json_file(path, report)
     if evidence_data is None:
@@ -36,7 +36,7 @@ def validate_evidence_file(path: Path, envelope_path: Path | None = None, repo_r
             report.errors.extend(env_validation.errors)
             return report
 
-    return validate_evidence_data(evidence_data, envelope=envelope_data, source=str(path), repo_root=repo_root, base_sha=base_sha, head_sha=head_sha)
+    return validate_evidence_data(evidence_data, envelope=envelope_data, source=str(path), repo_root=repo_root, base_sha=base_sha, head_sha=head_sha, require_provenance_mac=require_provenance_mac, hmac_key_env=hmac_key_env)
 
 
 def _default_repo_root() -> Path:
@@ -78,6 +78,8 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--base-sha", default=None, help="Git base SHA for evidence provenance binding")
     parser.add_argument("--head-sha", default=None, help="Git head SHA for evidence provenance binding")
+    parser.add_argument("--require-provenance-mac", action="store_true", help="Require cryptographic HMAC-SHA256 provenance authentication")
+    parser.add_argument("--hmac-key-env", default="AUTODEV_EVIDENCE_HMAC_KEY", help="Environment variable containing the HMAC key")
     parser.add_argument(
         "--json",
         action="store_true",
@@ -104,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.validate_evidence is not None:
         companion_envelope = args.envelope or args.validate_envelope
-        reports.append(validate_evidence_file(args.validate_evidence, envelope_path=companion_envelope, repo_root=args.repo_root if args.base_sha or args.head_sha else None, base_sha=args.base_sha, head_sha=args.head_sha))
+        reports.append(validate_evidence_file(args.validate_evidence, envelope_path=companion_envelope, repo_root=args.repo_root if args.base_sha or args.head_sha else None, base_sha=args.base_sha, head_sha=args.head_sha, require_provenance_mac=args.require_provenance_mac, hmac_key_env=args.hmac_key_env))
 
     all_ok = all(r.ok for r in reports)
 

@@ -38,6 +38,19 @@
       "autodev/alignment/alignment_gates.json",
       "autodev/scripts/dispatch_cli.py",
       "autodev/scripts/dispatch_template_checks.py"
+    ],
+    "spec_lock_paths": [
+      "spec-lock/SPEC_LOCK.json",
+      "spec-lock/spec_lock.schema.json",
+      "spec-lock/clause_registry.json"
+    ],
+    "control_plane_prefixes": [
+      "autodev/scripts/",
+      "autodev/schemas/",
+      "autodev/topology/",
+      "autodev/alignment/",
+      "spec-lock/",
+      ".github/workflows/autodev-gate.yml"
     ]
   },
   "pinned_files": [

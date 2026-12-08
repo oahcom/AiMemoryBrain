@@ -332,6 +332,18 @@ class TestVerifySpecLock(unittest.TestCase):
         self.assertNotEqual(rc, 0)
         self.assertIn("MISSING_BASE_COMMIT", {f.code for f in findings})
 
+    def test_git_rename_of_spec_lock_file_is_not_folded(self) -> None:
+        base = self._init_git_repo()
+        _git(self.root, "mv", "spec-lock/clause_registry.json", "spec-lock/clause_registry_renamed.json")
+        _git(self.root, "commit", "-m", "rename protected registry")
+        head = _git(self.root, "rev-parse", "HEAD")
+        code, findings = self._run("--base-sha", base, "--head-sha", head)
+        self.assertNotEqual(code, 0)
+        self.assertTrue(any(f.code == "UNAUTHORIZED_SPEC_LOCK_CHANGE" for f in findings), findings)
+        code, findings = self._run("--base-sha", base, "--head-sha", head, "--allow-control-plane-change")
+        self.assertNotEqual(code, 0, "control-plane authorization must not unlock spec_lock_paths")
+        self.assertTrue(any(f.code == "UNAUTHORIZED_SPEC_LOCK_CHANGE" for f in findings), findings)
+
     def test_incomplete_diff_args_fail_closed(self) -> None:
         rc, findings = self._run("--base-sha", "HEAD")
         self.assertNotEqual(rc, 0)

@@ -194,6 +194,12 @@ def validate_spec_lock(spec_lock: dict[str, Any], lock_path: Path, findings: lis
             findings.append(
                 Finding("SPEC_LOCK_POLICY_VIOLATION", "authority_policy.spec_bump_protocol_version must be '1.0.0'", str(lock_path))
             )
+        expected_spec_paths = ["spec-lock/SPEC_LOCK.json", "spec-lock/spec_lock.schema.json", "spec-lock/clause_registry.json"]
+        expected_prefixes = ["autodev/scripts/", "autodev/schemas/", "autodev/topology/", "autodev/alignment/", "spec-lock/", ".github/workflows/autodev-gate.yml"]
+        if policy.get("spec_lock_paths") != expected_spec_paths:
+            findings.append(Finding("SPEC_LOCK_POLICY_VIOLATION", "authority_policy.spec_lock_paths must exactly enumerate the three spec-lock authority files", str(lock_path)))
+        if policy.get("control_plane_prefixes") != expected_prefixes:
+            findings.append(Finding("SPEC_LOCK_POLICY_VIOLATION", "authority_policy.control_plane_prefixes does not match the mandatory control-plane prefixes", str(lock_path)))
         p_paths = policy.get("protected_paths")
         if not isinstance(p_paths, list) or not p_paths or not all(is_safe_relative_path(p) for p in p_paths):
             findings.append(
@@ -499,6 +505,9 @@ def validate_git_diff_protection(
     protected_paths: set[str],
     allow_spec_bump: bool,
     findings: list[Finding],
+    spec_lock_paths: set[str] | None = None,
+    control_plane_prefixes: tuple[str, ...] = (),
+    allow_control_plane_change: bool = False,
 ) -> None:
     base_commit = subprocess.run(
         ["git", "-C", str(repo_root), "cat-file", "-e", f"{base_sha}^{{commit}}"],
@@ -511,7 +520,7 @@ def validate_git_diff_protection(
         ["git", "-C", str(repo_root), "cat-file", "-e", f"{base_sha}:spec-lock/SPEC_LOCK.json"],
         capture_output=True, text=True, check=False,
     ).returncode == 0
-    cmd = ["git", "-C", str(repo_root), "diff", "--name-only", f"{base_sha}..{head_sha}"]
+    cmd = ["git", "-C", str(repo_root), "-c", "core.quotepath=false", "diff", "--no-renames", "--name-only", f"{base_sha}..{head_sha}"]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     except OSError as exc:
@@ -528,17 +537,25 @@ def validate_git_diff_protection(
         )
         return
 
-    changed_files = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
-    touched_protected = sorted(p for p in changed_files if p in protected_paths) if base_has_lock else []
+    import posixpath
+    changed_files = [posixpath.normpath(line.strip().replace("\\", "/")) for line in proc.stdout.splitlines() if line.strip()]
+    spec_paths = spec_lock_paths or {"spec-lock/SPEC_LOCK.json", "spec-lock/spec_lock.schema.json", "spec-lock/clause_registry.json"}
+    touched_spec = sorted(p for p in changed_files if p in spec_paths) if base_has_lock else []
+    touched_control = sorted(p for p in changed_files if any(p == prefix or p.startswith(prefix) for prefix in control_plane_prefixes) and p not in spec_paths) if base_has_lock else []
+    if touched_spec and not allow_spec_bump:
+        findings.append(Finding("UNAUTHORIZED_SPEC_LOCK_CHANGE", "Spec-lock authority files require --allow-spec-bump: " + ", ".join(touched_spec), ", ".join(touched_spec)))
+    if touched_control and not allow_control_plane_change:
+        findings.append(Finding("UNAUTHORIZED_CONTROL_PLANE_CHANGE", "Control-plane paths require separate --allow-control-plane-change authorization: " + ", ".join(touched_control), ", ".join(touched_control)))
+    touched_protected = sorted(p for p in changed_files if p in protected_paths and p not in spec_paths and not any(p == prefix or p.startswith(prefix) for prefix in control_plane_prefixes)) if base_has_lock else []
 
-    if touched_protected and not allow_spec_bump:
+    if touched_protected and not allow_control_plane_change:
         findings.append(
             Finding(
                 "UNAUTHORIZED_SPEC_LOCK_CHANGE",
                 (
-                    "Protected spec-lock file(s) modified in a non-Spec-Bump PR: "
+                    "Protected trust-root file(s) modified without --allow-control-plane-change: "
                     + ", ".join(touched_protected)
-                    + ". Use an explicit Spec-Bump PR with --allow-spec-bump."
+                    + ". Use the separate --allow-control-plane-change authorization."
                 ),
                 ", ".join(touched_protected),
             )
@@ -714,10 +731,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--upstream-repo-root", default=None, help="Read-only upstream Git repository used for immutable object verification")
     parser.add_argument("--require-upstream-verify", action="store_true", help="Fail closed unless upstream tag and pinned Git objects verify")
     parser.add_argument(
-        "--allow-spec-bump",
-        action="store_true",
-        help="Explicitly permit changes to protected spec-lock files during an authorized Spec-Bump PR",
+        "--allow-spec-bump", action="store_true",
+        help="Permit only spec_lock_paths changes during an authorized Spec-Bump PR",
     )
+    parser.add_argument("--allow-control-plane-change", action="store_true", help="Permit control-plane directory changes after independent CODEOWNERS approval")
     parser.add_argument(
         "--gap-report",
         action="append",
@@ -783,6 +800,9 @@ def run_verification(args: argparse.Namespace) -> tuple[int, list[Finding]]:
             protected_paths=protected_paths,
             allow_spec_bump=bool(args.allow_spec_bump),
             findings=findings,
+            spec_lock_paths=set(spec_lock_data.get("authority_policy", {}).get("spec_lock_paths", [])) if spec_lock_data else None,
+            control_plane_prefixes=tuple(spec_lock_data.get("authority_policy", {}).get("control_plane_prefixes", [])) if spec_lock_data else (),
+            allow_control_plane_change=bool(args.allow_control_plane_change),
         )
 
     for gap_file in args.gap_report:
@@ -807,7 +827,10 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:
         if exit_code == 0:
-            print("PASS: Spec-Lock & Clause Traceability verification succeeded (0 findings).")
+            if not args.upstream_repo_root and not args.require_upstream_verify:
+                print("PASS [STRUCTURAL_ONLY: UPSTREAM_CONTENT_UNVERIFIED]: Spec-Lock structure and clauses valid; upstream Git object bytes were not verified.")
+            else:
+                print("PASS: Spec-Lock & Clause Traceability verification succeeded (0 findings).")
         else:
             print(f"FAIL: Spec-Lock verification blocked with {len(findings)} finding(s):", file=sys.stderr)
             for item in findings:
