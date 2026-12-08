@@ -344,6 +344,27 @@ class TestVerifySpecLock(unittest.TestCase):
         self.assertNotEqual(code, 0, "control-plane authorization must not unlock spec_lock_paths")
         self.assertTrue(any(f.code == "UNAUTHORIZED_SPEC_LOCK_CHANGE" for f in findings), findings)
 
+    def test_workflow_directory_prefix_requires_control_plane_label(self) -> None:
+        workflow_dir = self.root / ".github/workflows"; workflow_dir.mkdir(parents=True, exist_ok=True)
+        (workflow_dir / "autodev-gate.yml").write_text("name: gate\n", encoding="utf-8")
+        sibling = workflow_dir / "build.yml"; sibling.write_text("name: build\n", encoding="utf-8")
+        base = self._init_git_repo()
+        for changed_path, is_new in ((".github/workflows/evil.yml", True), (".github/workflows/build.yml", False)):
+            with self.subTest(path=changed_path):
+                target = self.root / changed_path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("name: evil\n" if is_new else "name: changed build\n", encoding="utf-8")
+                _git(self.root, "add", ".")
+                _git(self.root, "commit", "-m", "change workflow")
+                head = _git(self.root, "rev-parse", "HEAD")
+                for extra in ((), ("--allow-spec-bump",)):
+                    rc, findings = self._run("--base-sha", base, "--head-sha", head, *extra)
+                    self.assertNotEqual(rc, 0)
+                    self.assertIn("UNAUTHORIZED_CONTROL_PLANE_CHANGE", {f.code for f in findings})
+                rc, findings = self._run("--base-sha", base, "--head-sha", head, "--allow-control-plane-change")
+                self.assertEqual(rc, 0, f"control-plane label should authorize workflow edit: {findings}")
+                base = head
+
     def test_spec_lock_data_path_only_accepts_spec_bump(self) -> None:
         base = self._init_git_repo()
         lock = json.loads(self.spec_lock_path.read_text(encoding="utf-8"))

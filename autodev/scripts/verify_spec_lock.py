@@ -195,9 +195,9 @@ def validate_spec_lock(spec_lock: dict[str, Any], lock_path: Path, findings: lis
                 Finding("SPEC_LOCK_POLICY_VIOLATION", "authority_policy.spec_bump_protocol_version must be '1.0.0'", str(lock_path))
             )
         expected_spec_paths = ["spec-lock/SPEC_LOCK.json", "spec-lock/clause_registry.json"]
-        expected_prefixes = ["autodev/scripts/", "autodev/schemas/", "autodev/topology/", "autodev/alignment/", "spec-lock/", ".github/workflows/autodev-gate.yml"]
+        expected_prefixes = ["autodev/scripts/", "autodev/schemas/", "autodev/topology/", "autodev/alignment/", "spec-lock/", ".github/workflows/"]
         if policy.get("spec_lock_paths") != expected_spec_paths:
-            findings.append(Finding("SPEC_LOCK_POLICY_VIOLATION", "authority_policy.spec_lock_paths must exactly enumerate the three spec-lock authority files", str(lock_path)))
+            findings.append(Finding("SPEC_LOCK_POLICY_VIOLATION", "authority_policy.spec_lock_paths must exactly enumerate the two spec-lock data files", str(lock_path)))
         if policy.get("control_plane_prefixes") != expected_prefixes:
             findings.append(Finding("SPEC_LOCK_POLICY_VIOLATION", "authority_policy.control_plane_prefixes does not match the mandatory control-plane prefixes", str(lock_path)))
         p_paths = policy.get("protected_paths")

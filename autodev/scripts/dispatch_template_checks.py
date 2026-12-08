@@ -208,6 +208,7 @@ def validate_command_string(command: str) -> str | None:
 
 
 def provenance_mac_error(data: dict[str, Any], key_text: str | None, required: bool) -> tuple[str, str] | None:
+    required = required or data.get("collector_mode") == "trusted_runner"
     supplied = data.get("evidence_mac")
     present = any(k in data for k in ("evidence_mac", "evidence_mac_alg", "collector_key_id"))
     if present and (not isinstance(supplied, str) or not re.fullmatch(r"[0-9a-f]{64}", supplied) or data.get("evidence_mac_alg") != "hmac-sha256" or not isinstance(data.get("collector_key_id"), str) or not data.get("collector_key_id", "").strip()):

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import hmac
+import os
 import subprocess
 import json
 from pathlib import Path
@@ -23,6 +25,7 @@ VALID_SPEC_SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
 VALID_BASE_SHA = "c4277be0123456789abcdef0123456789abcdef0"
 VALID_COMMIT_SHA = "9876543210fedcba9876543210fedcba98765432"
 VALID_STDOUT_SHA256 = "0123456789abcdef" * 4
+TEST_EVIDENCE_HMAC_KEY = "unit-test-fixture-secret"
 
 
 def make_valid_worker_envelope() -> dict:
@@ -149,8 +152,12 @@ def make_valid_evidence() -> dict:
         "spec_gap_report": None,
         "generated_at": "2026-12-09T00:05:00Z",
     }
-    payload = {k: v for k, v in evidence.items() if k != "evidence_digest"}
-    evidence["evidence_digest"] = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+    digest_payload = {k: v for k, v in evidence.items() if k not in {"evidence_digest", "evidence_mac", "evidence_mac_alg", "collector_key_id"}}
+    evidence["evidence_digest"] = hashlib.sha256(json.dumps(digest_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+    evidence["evidence_mac_alg"] = "hmac-sha256"
+    evidence["collector_key_id"] = "test-fixture-key"
+    mac_payload = {k: v for k, v in evidence.items() if k != "evidence_mac"}
+    evidence["evidence_mac"] = hmac.new(TEST_EVIDENCE_HMAC_KEY.encode(), json.dumps(mac_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(), hashlib.sha256).hexdigest()
     return evidence
 
 
@@ -253,6 +260,12 @@ class TestEnvelopeValidation(unittest.TestCase):
 
 
 class TestEvidenceValidation(unittest.TestCase):
+    def setUp(self) -> None:
+        from unittest.mock import patch
+        self._key_patch = patch.dict(os.environ, {"AUTODEV_EVIDENCE_HMAC_KEY": TEST_EVIDENCE_HMAC_KEY})
+        self._key_patch.start()
+        self.addCleanup(self._key_patch.stop)
+
     def test_valid_evidence_and_cross_check_pass(self) -> None:
         env = make_valid_worker_envelope()
         evi = make_valid_evidence()
@@ -314,6 +327,10 @@ class TestEvidenceValidation(unittest.TestCase):
             "blocking_reason": "SPEC-MEM-001 requires InvalidKey while SPEC-MEM-002 requires EmptyInput.",
             "proposed_resolutions": ["Unify on InvalidKey in next spec revision."],
         }
+        evi = make_valid_evidence() | {k: v for k, v in evi.items() if k not in {"evidence_mac", "evidence_mac_alg", "collector_key_id", "evidence_digest"}}
+        evi["evidence_digest"] = hashlib.sha256(json.dumps({k: v for k, v in evi.items() if k not in {"evidence_digest", "evidence_mac", "evidence_mac_alg", "collector_key_id"}}, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+        evi["evidence_mac_alg"] = "hmac-sha256"; evi["collector_key_id"] = "test-fixture-key"
+        evi["evidence_mac"] = hmac.new(TEST_EVIDENCE_HMAC_KEY.encode(), json.dumps({k: v for k, v in evi.items() if k != "evidence_mac"}, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(), hashlib.sha256).hexdigest()
         rep = vdc.validate_evidence_data(evi, envelope=env)
         self.assertTrue(rep.ok, f"Errors: {rep.errors}")
 
@@ -404,6 +421,8 @@ class TestEvidenceValidation(unittest.TestCase):
             forged = collect(root, base, head, env_path)
             forged["command_results"][0]["stdout_sha256"] = "1" * 64
             forged["evidence_digest"] = canonical_digest(forged)
+            for field in ("evidence_mac", "evidence_mac_alg", "collector_key_id"):
+                forged.pop(field, None)
             with patch.dict(os.environ, {"AUTODEV_EVIDENCE_HMAC_KEY": "unit-test-secret"}):
                 rep = vdc.validate_evidence_data(forged, envelope=env, repo_root=root, base_sha=base, head_sha=head, require_provenance_mac=True)
                 self.assertFalse(rep.ok); self.assertIn("MISSING_PROVENANCE_MAC", "\n".join(rep.errors))
@@ -419,6 +438,23 @@ class TestEvidenceValidation(unittest.TestCase):
                     rep = vdc.validate_evidence_data(tampered, envelope=env, repo_root=root, base_sha=base, head_sha=head, require_provenance_mac=True)
                     self.assertFalse(rep.ok)
                     self.assertIn("INVALID_PROVENANCE_MAC", "\n".join(rep.errors))
+
+    def test_default_entrypoint_requires_trusted_runner_hmac(self) -> None:
+        env = make_valid_worker_envelope()
+        evidence = make_valid_evidence()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env_path = root / "envelope.json"; env_path.write_text(json.dumps(env), encoding="utf-8")
+            evidence_path = root / "evidence.json"
+            evidence_path.write_text(json.dumps({k: v for k, v in evidence.items() if k not in {"evidence_mac", "evidence_mac_alg", "collector_key_id"}}), encoding="utf-8")
+            self.assertNotEqual(vdc.main(["--validate-evidence", str(evidence_path), "--envelope", str(env_path)]), 0)
+            wrong = copy.deepcopy(evidence); wrong["evidence_mac"] = "0" * 64
+            evidence_path.write_text(json.dumps(wrong), encoding="utf-8")
+            self.assertNotEqual(vdc.main(["--validate-evidence", str(evidence_path), "--envelope", str(env_path)]), 0)
+            evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
+            from unittest.mock import patch
+            with patch.dict(os.environ, {}, clear=True):
+                self.assertNotEqual(vdc.main(["--validate-evidence", str(evidence_path), "--envelope", str(env_path)]), 0)
 
     def test_shell_command_injection_is_rejected_at_validation_and_collector(self) -> None:
         import tempfile
@@ -573,11 +609,20 @@ class TestEvidenceValidation(unittest.TestCase):
         conf_evi["role"] = "worker_conformance_test"
         conf_evi["changed_files"] = ["tests/contracts/mem_clause_001.rs"]
         conf_evi["public_api_changes"] = []
+        digest_payload = {k: v for k, v in conf_evi.items() if k not in {"evidence_digest", "evidence_mac", "evidence_mac_alg", "collector_key_id"}}
+        conf_evi["evidence_digest"] = hashlib.sha256(json.dumps(digest_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+        conf_evi["evidence_mac"] = hmac.new(TEST_EVIDENCE_HMAC_KEY.encode(), json.dumps({k: v for k, v in conf_evi.items() if k != "evidence_mac"}, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(), hashlib.sha256).hexdigest()
         conf_rep = vdc.validate_evidence_data(conf_evi, envelope=conf_env)
         self.assertTrue(conf_rep.ok, f"Expected authorized conformance test edit to pass: {conf_rep.errors}")
 
 
 class TestCliIntegration(unittest.TestCase):
+    def setUp(self) -> None:
+        from unittest.mock import patch
+        self._key_patch = patch.dict(os.environ, {"AUTODEV_EVIDENCE_HMAC_KEY": TEST_EVIDENCE_HMAC_KEY})
+        self._key_patch.start()
+        self.addCleanup(self._key_patch.stop)
+
     def test_cli_self_check_and_file_validation(self) -> None:
         rc = vdc.main(["--repo-root", str(REPO_ROOT), "--self-check-templates", "--json"])
         self.assertEqual(rc, 0)

@@ -80,6 +80,33 @@ class TestAutoDevControlPlane(unittest.TestCase):
             self.assertTrue(any("UNAUTHORIZED_CONTROL_PLANE_CHANGE" in e for e in errors), errors)
 
 
+    def test_workflow_directory_prefix_requires_control_plane_authorization(self):
+        for changed_path, is_new in ((".github/workflows/evil.yml", True), (".github/workflows/build.yml", False)):
+            with self.subTest(path=changed_path), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for rel in ("spec-lock/SPEC_LOCK.json", "spec-lock/clause_registry.json", "autodev/topology/wave_dag.json"):
+                    target = root / rel; target.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(ROOT / rel, target)
+                workflow_dir = root / ".github/workflows"; workflow_dir.mkdir(parents=True)
+                (workflow_dir / "autodev-gate.yml").write_text("name: gate\n")
+                sibling = workflow_dir / "build.yml"; sibling.write_text("name: build\n")
+                subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+                subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
+                subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
+                subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+                subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+                base = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+                target = root / changed_path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("name: evil\n" if is_new else "name: changed build\n")
+                subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+                subprocess.run(["git", "-C", str(root), "commit", "-m", "change workflow"], check=True, capture_output=True)
+                head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+                for allow_spec in (False, True):
+                    errors = control.check_diff(root, base, head, allow_spec_bump=allow_spec)
+                    self.assertTrue(any("UNAUTHORIZED_CONTROL_PLANE_CHANGE" in e for e in errors), errors)
+                errors = control.check_diff(root, base, head, allow_spec_bump=True, allow_control_plane_change=True)
+                self.assertFalse(any("UNAUTHORIZED_CONTROL_PLANE_CHANGE" in e for e in errors), errors)
+
     def test_spec_lock_data_vs_control_plane_prefix_difference(self):
         for rel, allow_flag in (
             ("spec-lock/SPEC_LOCK.json", "spec"),

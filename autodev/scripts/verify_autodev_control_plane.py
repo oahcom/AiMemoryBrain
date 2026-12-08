@@ -21,7 +21,7 @@ TRUST_ROOTS = {
 }
 IMMUTABLE = {"AiMemoryBrain/governance/decisions/DEC-RD-2026-11-20-001.md"}
 SPEC_LOCK_PATHS = {"spec-lock/SPEC_LOCK.json", "spec-lock/clause_registry.json"}
-CONTROL_PLANE_PREFIXES = ("autodev/scripts/", "autodev/schemas/", "autodev/topology/", "autodev/alignment/", "spec-lock/", ".github/workflows/autodev-gate.yml")
+CONTROL_PLANE_PREFIXES = ("autodev/scripts/", "autodev/schemas/", "autodev/topology/", "autodev/alignment/", "spec-lock/", ".github/workflows/")
 
 
 def load(root: Path, rel: str):

@@ -49,7 +49,7 @@
       "autodev/topology/",
       "autodev/alignment/",
       "spec-lock/",
-      ".github/workflows/autodev-gate.yml"
+      ".github/workflows/"
     ]
   },
   "pinned_files": [

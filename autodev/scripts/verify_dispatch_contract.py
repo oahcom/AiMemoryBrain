@@ -673,7 +673,7 @@ def validate_evidence_data(
     key_text = os.environ.get(hmac_key_env) if hmac_key_env else None
     if key_text is not None and not key_text.strip():
         key_text = None
-    mac_required = require_provenance_mac or (repo_root is not None and data.get("collector_mode") == "trusted_runner" and bool(key_text))
+    mac_required = require_provenance_mac or data.get("collector_mode") == "trusted_runner"
     if (repo_root is not None or mac_required) and isinstance(supplied_digest, str) and hashlib.sha256(canonical).hexdigest() != supplied_digest:
         report.add_error("EVIDENCE_DIGEST_MISMATCH", "evidence_digest does not match canonical evidence payload.")
     mac_error = provenance_mac_error(data, key_text, mac_required)
