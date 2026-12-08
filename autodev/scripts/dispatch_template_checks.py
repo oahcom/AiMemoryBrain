@@ -167,10 +167,19 @@ def self_check_templates(repo_root: Path):
 
 SHELL_META = set(";|&`$><\n\r")
 GIT_READ_ONLY_SUBCOMMANDS = {"status", "diff", "rev-parse", "show", "cat-file"}
+CARGO_READ_ONLY_SUBCOMMANDS = {"test", "check", "clippy", "fmt", "metadata", "tree", "verify-project"}
+PYTHON_VALIDATION_SCRIPTS = {
+    "AiMemoryBrain/scripts/governance_gate.py",
+    "autodev/scripts/verify_spec_lock.py",
+    "autodev/scripts/verify_dispatch_contract.py",
+    "autodev/scripts/verify_wave_dag.py",
+    "autodev/scripts/verify_alignment_gates.py",
+    "autodev/scripts/verify_autodev_control_plane.py",
+}
 
 
 def validate_command_string(command: str) -> str | None:
-    """Return a rejection reason unless command is a safe, allowlisted argv string."""
+    """Return a rejection reason unless executable and its subcommand are allowlisted."""
     if not isinstance(command, str) or not command.strip():
         return "command must be a non-empty string"
     if any(ch in SHELL_META for ch in command) or "$(`" in command:
@@ -184,6 +193,13 @@ def validate_command_string(command: str) -> str | None:
     exe = argv[0]
     if exe not in {"cargo", "python3", "pytest", "git"}:
         return f"executable {exe!r} is not allowlisted"
+
+    if exe == "cargo":
+        if len(argv) < 2 or argv[1] not in CARGO_READ_ONLY_SUBCOMMANDS:
+            return "cargo is restricted to test/check/clippy/fmt/metadata/tree/verify-project subcommands"
+        if any(arg == "--config" or arg.startswith("--config=") for arg in argv[1:]):
+            return "cargo --config overrides are forbidden"
+
     if exe == "git" and (len(argv) < 2 or argv[1] not in GIT_READ_ONLY_SUBCOMMANDS):
         return "git is restricted to read-only status/diff/rev-parse/show/cat-file subcommands"
     if exe == "git" and any(
@@ -192,17 +208,26 @@ def validate_command_string(command: str) -> str | None:
         for arg in argv[1:]
     ):
         return "git configuration and repository-location overrides are forbidden"
-    if exe == "git" and any(arg == "--output" or arg.startswith("--output=") or arg in {"--ext-diff", "--textconv"} for arg in argv[2:]):
+    if exe == "git" and any(
+        arg == "--output" or arg.startswith("--output=") or arg in {"--ext-diff", "--textconv"}
+        for arg in argv[2:]
+    ):
         return "git diff output redirection and external diff drivers are forbidden"
-    if exe == "cargo" and any(arg == "--config" or arg.startswith("--config=") for arg in argv[1:]):
-        return "cargo --config overrides are forbidden"
+
     if exe == "python3":
-        if len(argv) >= 3 and argv[1] == "-m" and argv[2] in {"unittest", "pytest"}:
+        if any(arg in {"-c", "-e", "--"} for arg in argv[1:]):
+            return "python3 code execution and option-boundary injection are forbidden"
+        if len(argv) >= 3 and argv[1] == "-m" and argv[2] == "unittest":
             pass
-        elif len(argv) >= 2 and re.fullmatch(r"(?:autodev|AiMemoryBrain)/scripts/[A-Za-z0-9_.-]+\.py", argv[1]):
+        elif len(argv) >= 2 and argv[1] in PYTHON_VALIDATION_SCRIPTS:
             pass
         else:
-            return "python3 permits only -m unittest/-m pytest or repository autodev/scripts/*.py and AiMemoryBrain/scripts/*.py"
+            return "python3 permits only -m unittest or the exact repository validation-script allowlist"
+
+    if exe == "pytest":
+        if len(argv) < 2 or "--" in argv[1:] or any(arg in {"-c", "--confcutdir"} for arg in argv[1:]):
+            return "pytest is restricted to direct test selection without config/code injection"
+
     return None
 
 

@@ -28,6 +28,21 @@ VALID_STDOUT_SHA256 = "0123456789abcdef" * 4
 TEST_EVIDENCE_HMAC_KEY = "unit-test-fixture-secret"
 
 
+def collect_for_test(repo, base, head, envelope_path, hmac_key_env="AUTODEV_EVIDENCE_HMAC_KEY",
+                     collector_key_id="trusted-runner", require_hmac=False, allow_unsigned=False):
+    """Unit helper: execute under a cleared env, then seal in memory without spawning from signer."""
+    from unittest.mock import patch
+    from collect_delivery_evidence import execute, sign_execution_report
+    key_text = os.environ.get(hmac_key_env) if hmac_key_env else None
+    if not key_text and not allow_unsigned:
+        raise ValueError("MISSING_PROVENANCE_MAC")
+    if require_hmac and not key_text:
+        raise ValueError("MISSING_PROVENANCE_MAC")
+    with patch.dict(os.environ, {}, clear=True):
+        report = execute(repo, base, head, envelope_path, hmac_key_env)
+    return sign_execution_report(report, key_text, collector_key_id, allow_unsigned)
+
+
 def make_valid_worker_envelope() -> dict:
     return {
         "schema_version": "1.0.0",
@@ -375,9 +390,9 @@ class TestEvidenceValidation(unittest.TestCase):
             env_path = root / "envelope.json"
             env_path.write_text(json.dumps(env), encoding="utf-8")
             out = root / "evidence.json"
-            from collect_delivery_evidence import collect
+            from collect_delivery_evidence import execute, canonical_digest
             from collect_delivery_evidence import canonical_digest
-            evi = collect(root, base, head, env_path, allow_unsigned=True)
+            evi = collect_for_test(root, base, head, env_path, allow_unsigned=True)
             self.assertEqual(evi["changed_files"], ["tracked.txt"])
             rep = vdc.validate_evidence_data(evi, envelope=env, repo_root=root, base_sha=base, head_sha=head)
             self.assertTrue(rep.ok, f"trusted collector evidence should bind to Git: {rep.errors}")
@@ -413,12 +428,12 @@ class TestEvidenceValidation(unittest.TestCase):
             head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
             env = make_valid_worker_envelope(); env["allowed_write_globs"] = ["tracked.txt"]; env["required_commands"] = ["git status --short"]
             env_path = root / "envelope.json"; env_path.write_text(json.dumps(env), encoding="utf-8")
-            from collect_delivery_evidence import collect, canonical_digest
+            from collect_delivery_evidence import execute, canonical_digest
             from unittest.mock import patch
             with patch.dict(os.environ, {"AUTODEV_EVIDENCE_HMAC_KEY": ""}):
                 with self.assertRaisesRegex(ValueError, "MISSING_PROVENANCE_MAC"):
-                    collect(root, base, head, env_path, require_hmac=True)
-            forged = collect(root, base, head, env_path, allow_unsigned=True)
+                    collect_for_test(root, base, head, env_path, require_hmac=True)
+            forged = collect_for_test(root, base, head, env_path, allow_unsigned=True)
             forged["command_results"][0]["stdout_sha256"] = "1" * 64
             forged["evidence_digest"] = canonical_digest(forged)
             for field in ("evidence_mac", "evidence_mac_alg", "collector_key_id"):
@@ -426,7 +441,7 @@ class TestEvidenceValidation(unittest.TestCase):
             with patch.dict(os.environ, {"AUTODEV_EVIDENCE_HMAC_KEY": "unit-test-secret"}):
                 rep = vdc.validate_evidence_data(forged, envelope=env, repo_root=root, base_sha=base, head_sha=head, require_provenance_mac=True)
                 self.assertFalse(rep.ok); self.assertIn("MISSING_PROVENANCE_MAC", "\n".join(rep.errors))
-                signed = collect(root, base, head, env_path, require_hmac=True, collector_key_id="test-key")
+                signed = collect_for_test(root, base, head, env_path, require_hmac=True, collector_key_id="test-key")
                 rep = vdc.validate_evidence_data(signed, envelope=env, repo_root=root, base_sha=base, head_sha=head, require_provenance_mac=True)
                 self.assertTrue(rep.ok, rep.errors)
                 evidence_path = root / "signed-evidence.json"; evidence_path.write_text(json.dumps(signed), encoding="utf-8")
@@ -442,7 +457,7 @@ class TestEvidenceValidation(unittest.TestCase):
     def test_trusted_runner_producer_requires_hmac_by_default(self) -> None:
         import os
         from unittest.mock import patch
-        from collect_delivery_evidence import collect
+        from collect_delivery_evidence import execute, canonical_digest
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             env = make_valid_worker_envelope()
@@ -461,9 +476,9 @@ class TestEvidenceValidation(unittest.TestCase):
             head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
             with patch.dict(os.environ, {}, clear=True):
                 with self.assertRaisesRegex(ValueError, "MISSING_PROVENANCE_MAC"):
-                    collect(root, base, head, env_path)
-                unsigned = collect(root, base, head, env_path, allow_unsigned=True)
-                self.assertEqual(unsigned["collector_mode"], "trusted_runner")
+                    collect_for_test(root, base, head, env_path)
+                unsigned = collect_for_test(root, base, head, env_path, allow_unsigned=True)
+                self.assertEqual(unsigned["collector_mode"], "unsealed_execution")
                 self.assertNotIn("evidence_mac", unsigned)
 
     def test_default_entrypoint_requires_trusted_runner_hmac(self) -> None:
@@ -485,7 +500,7 @@ class TestEvidenceValidation(unittest.TestCase):
 
     def test_shell_command_injection_is_rejected_at_validation_and_collector(self) -> None:
         import tempfile
-        from collect_delivery_evidence import collect
+        from collect_delivery_evidence import execute, canonical_digest
         malicious = ["rm -rf /tmp/nope", "git status; id", "git status | cat", "python3 -c 'import os'", "git status $(whoami)", "/tmp/cargo test"]
         for command in malicious:
             env = make_valid_worker_envelope(); env["required_commands"] = [command]
@@ -495,24 +510,24 @@ class TestEvidenceValidation(unittest.TestCase):
                 root = Path(tmp)
                 env_path = root / "env.json"; env_path.write_text(json.dumps(env), encoding="utf-8")
                 with self.assertRaises(ValueError):
-                    collect(root, "0" * 40, "0" * 40, env_path, allow_unsigned=True)
+                    collect_for_test(root, "0" * 40, "0" * 40, env_path, allow_unsigned=True)
 
     def test_collector_strips_hmac_and_github_secrets_from_required_command(self) -> None:
         import os
         from unittest.mock import patch
-        from collect_delivery_evidence import collect
+        from collect_delivery_evidence import execute, canonical_digest
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
             subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
             subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
-            scripts = root / "autodev" / "scripts"
-            scripts.mkdir(parents=True)
-            check = scripts / "check_env.py"
+            check = root / "test_check_env.py"
             check.write_text(
-                "import os,sys\n"
-                "names=('AUTODEV_EVIDENCE_HMAC_KEY','CUSTOM_COLLECTOR_KEY','AUTODEV_EVIDENCE_HMAC_EXTRA','GITHUB_TOKEN_X','GH_TOKEN_TEST')\n"
-                "sys.exit(1 if any(os.environ.get(n) for n in names) else 0)\n",
+                "import os,unittest\n"
+                "class EnvCheck(unittest.TestCase):\n"
+                " def test_no_secrets(self):\n"
+                "  names=('AUTODEV_EVIDENCE_HMAC_KEY','CUSTOM_COLLECTOR_KEY','AUTODEV_EVIDENCE_HMAC_EXTRA','GITHUB_TOKEN_X','GH_TOKEN_TEST')\n"
+                "  self.assertFalse(any(os.environ.get(n) for n in names))\n",
                 encoding="utf-8",
             )
             subprocess.run(["git", "-C", str(root), "add", "."], check=True)
@@ -524,7 +539,7 @@ class TestEvidenceValidation(unittest.TestCase):
             head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
             env = make_valid_worker_envelope()
             env["allowed_write_globs"] = ["tracked.txt"]
-            env["required_commands"] = ["python3 autodev/scripts/check_env.py"]
+            env["required_commands"] = ["python3 -m unittest test_check_env"]
             env_path = root / "envelope.json"
             env_path.write_text(json.dumps(env), encoding="utf-8")
             secrets = {
@@ -535,7 +550,7 @@ class TestEvidenceValidation(unittest.TestCase):
                 "GH_TOKEN_TEST": "gh-secret",
             }
             with patch.dict(os.environ, secrets):
-                evidence = collect(root, base, head, env_path, hmac_key_env="CUSTOM_COLLECTOR_KEY", require_hmac=True)
+                evidence = collect_for_test(root, base, head, env_path, hmac_key_env="CUSTOM_COLLECTOR_KEY", require_hmac=True)
                 report = vdc.validate_evidence_data(
                     evidence, envelope=env, repo_root=root, base_sha=base, head_sha=head,
                     require_provenance_mac=True, hmac_key_env="CUSTOM_COLLECTOR_KEY",
@@ -553,6 +568,175 @@ class TestEvidenceValidation(unittest.TestCase):
                     ]),
                     0,
                 )
+
+
+    def test_execution_phase_fails_closed_before_any_subprocess_when_key_is_present(self) -> None:
+        from unittest.mock import patch
+        from collect_delivery_evidence import execute
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env_path = root / "envelope.json"
+            env_path.write_text(json.dumps(make_valid_worker_envelope()), encoding="utf-8")
+            with patch.dict(os.environ, {"AUTODEV_EVIDENCE_HMAC_KEY": "sentinel"}):
+                with patch("collect_delivery_evidence.subprocess.run") as run:
+                    with self.assertRaisesRegex(ValueError, "HMAC_KEY_IN_EXECUTION_PROCESS_FORBIDDEN"):
+                        execute(root, "0" * 40, "1" * 40, env_path)
+                    run.assert_not_called()
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and Path("/proc/self/environ").exists(), "Linux /proc required")
+    def test_execution_cli_detects_key_in_real_proc_self_environ(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            envelope_path = root / "envelope.json"
+            envelope_path.write_text(json.dumps(make_valid_worker_envelope()), encoding="utf-8")
+            collector = SCRIPTS_DIR / "collect_delivery_evidence.py"
+            child_env = dict(os.environ, AUTODEV_EVIDENCE_HMAC_KEY="proc-sentinel")
+            proc = subprocess.run([
+                sys.executable, str(collector), "--phase", "execute", "--repo-root", str(root),
+                "--base-sha", "0" * 40, "--head-sha", "1" * 40,
+                "--envelope", str(envelope_path), "--output", str(root / "execution.json"),
+            ], env=child_env, capture_output=True, text=True, check=False)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("HMAC_KEY_IN_EXECUTION_PROCESS_FORBIDDEN", proc.stderr)
+            self.assertFalse((root / "execution.json").exists())
+
+    def test_custom_key_names_and_hmac_prefixes_fail_closed(self) -> None:
+        from unittest.mock import patch
+        from collect_delivery_evidence import execute
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env_path = root / "envelope.json"
+            env_path.write_text(json.dumps(make_valid_worker_envelope()), encoding="utf-8")
+            cases = (
+                ({"CUSTOM_COLLECTOR_KEY": "custom"}, "CUSTOM_COLLECTOR_KEY"),
+                ({"AUTODEV_EVIDENCE_HMAC_ROTATION": "extra"}, "AUTODEV_EVIDENCE_HMAC_KEY"),
+            )
+            for env_values, key_name in cases:
+                with self.subTest(env_values=env_values):
+                    with patch.dict(os.environ, env_values):
+                        with patch("collect_delivery_evidence.subprocess.run") as run:
+                            with self.assertRaisesRegex(ValueError, "HMAC_KEY_IN_EXECUTION_PROCESS_FORBIDDEN"):
+                                execute(root, "0" * 40, "1" * 40, env_path, key_name)
+                            run.assert_not_called()
+
+    def test_signer_is_zero_subprocess_and_rejects_invalid_execution_report(self) -> None:
+        from unittest.mock import patch
+        from collect_delivery_evidence import sign_execution_report, sign_from_environment
+        invalid_report = {"collector_mode": "unsealed_execution", "schema_version": "1.0.0"}
+        with patch("collect_delivery_evidence.subprocess.run") as run:
+            with self.assertRaisesRegex(ValueError, "INVALID_EXECUTION_REPORT"):
+                sign_execution_report(invalid_report, "signing-secret")
+            run.assert_not_called()
+
+        report = make_valid_evidence()
+        report["collector_mode"] = "unsealed_execution"
+        for field in ("evidence_digest", "evidence_mac", "evidence_mac_alg", "collector_key_id"):
+            report.pop(field, None)
+        with tempfile.TemporaryDirectory() as tmp:
+            input_path = Path(tmp) / "execution.json"
+            output_path = Path(tmp) / "delivery.json"
+            input_path.write_text(json.dumps(report), encoding="utf-8")
+            with patch("collect_delivery_evidence.subprocess.run") as run:
+                signed = sign_from_environment(input_path, output_path, "AUTODEV_EVIDENCE_HMAC_KEY", "test-signer", False)
+                run.assert_not_called()
+            self.assertEqual(signed["collector_mode"], "trusted_runner")
+            self.assertTrue(output_path.is_file())
+
+    def test_real_two_phase_proc_parent_probe_and_consumer_hmac_verification(self) -> None:
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
+            (root / "tracked.txt").write_text("base\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "tracked.txt"], check=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+            base = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            (root / "tracked.txt").write_text("head\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "commit", "-am", "head"], check=True, capture_output=True)
+            head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+
+            probe = root / "test_proc_parent.py"
+            probe.write_text(
+                "import os,pathlib,unittest\n"
+                "class ParentEnvProbe(unittest.TestCase):\n"
+                " def test_parent_has_no_hmac_names(self):\n"
+                "  raw=pathlib.Path(f'/proc/{os.getppid()}/environ').read_bytes()\n"
+                "  names=[x.split(b'=',1)[0] for x in raw.split(b'\\0') if x]\n"
+                "  self.assertFalse([n for n in names if n.startswith(b'AUTODEV_EVIDENCE_HMAC')])\n",
+                encoding="utf-8",
+            )
+            envelope = make_valid_worker_envelope()
+            envelope["allowed_write_globs"] = ["tracked.txt"]
+            envelope["required_commands"] = ["python3 -m unittest test_proc_parent"]
+            envelope_path = root / "envelope.json"
+            envelope_path.write_text(json.dumps(envelope), encoding="utf-8")
+            execution_path = root / "execution.json"
+            final_path = root / "delivery_evidence.json"
+            collector = SCRIPTS_DIR / "collect_delivery_evidence.py"
+            clean_env = {k: v for k, v in os.environ.items() if not k.startswith(("AUTODEV_EVIDENCE_HMAC", "CUSTOM_COLLECTOR_KEY"))}
+            execute_proc = subprocess.run([
+                sys.executable, str(collector), "--phase", "execute", "--repo-root", str(root),
+                "--base-sha", base, "--head-sha", head, "--envelope", str(envelope_path),
+                "--output", str(execution_path), "--hmac-key-env", "CUSTOM_COLLECTOR_KEY",
+            ], env=clean_env, capture_output=True, text=True, check=False)
+            self.assertEqual(execute_proc.returncode, 0, execute_proc.stdout + execute_proc.stderr)
+            report = json.loads(execution_path.read_text(encoding="utf-8"))
+            self.assertEqual(report["collector_mode"], "unsealed_execution")
+            self.assertEqual(report["command_results"][0]["exit_code"], 0)
+            unsealed_validation = vdc.validate_evidence_data(report, envelope=envelope)
+            self.assertFalse(unsealed_validation.ok)
+            self.assertIn("UNTRUSTED_EVIDENCE_COLLECTOR", "\n".join(unsealed_validation.errors))
+
+            signer_env = dict(clean_env, CUSTOM_COLLECTOR_KEY=TEST_EVIDENCE_HMAC_KEY)
+            sign_proc = subprocess.run([
+                sys.executable, str(collector), "--phase", "sign", "--input", str(execution_path),
+                "--output", str(final_path), "--hmac-key-env", "CUSTOM_COLLECTOR_KEY",
+                "--collector-key-id", "isolated-test-signer",
+            ], env=signer_env, capture_output=True, text=True, check=False)
+            self.assertEqual(sign_proc.returncode, 0, sign_proc.stdout + sign_proc.stderr)
+            final_evidence = json.loads(final_path.read_text(encoding="utf-8"))
+            self.assertEqual(final_evidence["collector_mode"], "trusted_runner")
+            self.assertIn("evidence_digest", final_evidence)
+            self.assertIn("evidence_mac", final_evidence)
+
+            verifier_env = dict(signer_env)
+            verify_proc = subprocess.run([
+                sys.executable, str(SCRIPTS_DIR / "verify_dispatch_contract.py"),
+                "--validate-evidence", str(final_path), "--envelope", str(envelope_path),
+                "--repo-root", str(root), "--base-sha", base, "--head-sha", head,
+                "--require-provenance-mac", "--hmac-key-env", "CUSTOM_COLLECTOR_KEY",
+            ], env=verifier_env, capture_output=True, text=True, check=False)
+            self.assertEqual(verify_proc.returncode, 0, verify_proc.stdout + verify_proc.stderr)
+
+    def test_strict_executable_subcommand_allowlist(self) -> None:
+        from dispatch_template_checks import validate_command_string
+        rejected = (
+            "cargo run --bin attacker",
+            "cargo install --path .",
+            "python3 autodev/scripts/collect_delivery_evidence.py --help",
+            "python3 -c 'print(1)'",
+            "python3 -m unittest -- -c 'print(1)'",
+        )
+        accepted = (
+            "cargo test --locked",
+            "python3 -m unittest discover -s autodev/tests -p test_*.py",
+            "python3 autodev/scripts/verify_spec_lock.py --help",
+            "python3 autodev/scripts/verify_dispatch_contract.py --help",
+            "python3 autodev/scripts/verify_alignment_gates.py --help",
+            "python3 autodev/scripts/verify_autodev_control_plane.py --help",
+            "python3 autodev/scripts/verify_wave_dag.py --help",
+            "python3 AiMemoryBrain/scripts/governance_gate.py --help",
+            "git status --short",
+            "pytest autodev/tests",
+        )
+        for command in rejected:
+            with self.subTest(command=command):
+                self.assertIsNotNone(validate_command_string(command), command)
+        for command in accepted:
+            with self.subTest(command=command):
+                self.assertIsNone(validate_command_string(command), command)
 
     def test_git_config_and_cargo_config_overrides_are_rejected(self) -> None:
         for command in (

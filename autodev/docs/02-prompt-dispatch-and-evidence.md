@@ -173,6 +173,36 @@ flowchart LR
 5. **上下文污染**：`context_allowlist` 命中 `context_denylist` 或包含 `draft` / `superseded` / `phase2` 路径 -> 退出码非 0。
 
 
-## 8. HMAC Key Custody (Trusted Orchestrator Boundary)
+## 8. HMAC Key Custody and Two-Phase Trusted Runner Boundary
 
-The evidence HMAC key is a custody-only secret: it MUST be held exclusively by a trusted orchestrator or CI node that is operationally independent of every AI Worker sandbox. It MUST NOT be mounted, forwarded, or exposed to worker processes, worker test commands, prompt context, or worker-controlled environments. The trusted collector strips `AUTODEV_EVIDENCE_HMAC_KEY`, the configured `--hmac-key-env` variable, and all `AUTODEV_EVIDENCE_HMAC*`, `GITHUB_TOKEN*`, and `GH_TOKEN*` variables from required-command child environments before execution. A worker must never be able to request or inspect the signing key.
+The evidence HMAC key is a custody-only secret. It MUST be held exclusively by a trusted orchestrator / CI signing context and MUST never be present in an execution-stage process, worker sandbox, required-command process, prompt context, or worker-controlled environment. **Execution and signing MUST run in two distinct OS processes, and the execution process MUST exit completely before the signing process is started.** CI implementations MUST use separate steps with a fresh process environment (preferably separate isolated containers/jobs when worker-controlled code can affect the runner).
+
+### 8.1 Phase A — keyless execution (`--phase execute`)
+
+`collect_delivery_evidence.py --phase execute` (the default phase) MUST run with no `AUTODEV_EVIDENCE_HMAC*` variable and no configured `--hmac-key-env` variable in either `os.environ` or Linux `/proc/self/environ`. It checks both sources before starting **any** subprocess, including Git metadata commands. If any signing-key variable is detected, it MUST stop with `HMAC_KEY_IN_EXECUTION_PROCESS_FORBIDDEN`. It then validates the envelope, executes only allowlisted required commands with `shell=False`, and binds the report to the resolved Git commit, tree and changed-file list. Its output is an unsigned intermediate report with `collector_mode: "unsealed_execution"`; this report is not trusted evidence and MUST NOT be accepted as a signed Trusted Runner result.
+
+The intermediate report MUST be stored in an orchestrator-owned, worker-unwritable artifact location and transferred immutably to Phase B. It MUST NOT be written into the worker-controlled checkout/worktree or any directory that required commands can modify. The signing job/step must terminate all execution-stage descendants before starting the signer; use a separate isolated container/job when the runner cannot guarantee descendant cleanup or same-UID process isolation.
+
+Example (run with all signing-key variables removed from the step environment and an orchestrator-owned output path):
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3 autodev/scripts/collect_delivery_evidence.py \
+  --phase execute --repo-root . --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" \
+  --envelope dispatch_envelope.json --output "$TRUSTED_ARTIFACT_DIR/execution_report.json"
+```
+
+### 8.2 Phase B — isolated signing (`--phase sign`)
+
+Only after Phase A has exited, the trusted orchestrator starts a new OS process with the signing key injected. `--phase sign --input "$TRUSTED_ARTIFACT_DIR/execution_report.json" --output delivery_evidence.json` reads the report, computes its canonical `evidence_digest`, and emits `evidence_mac` using HMAC-SHA256. The signer MUST NOT start any subprocess or execute any worker-supplied command; it performs only report file I/O, in-memory validation/serialization and HMAC computation. Missing key is Fail-Closed by default. `--allow-unsigned` is permitted only for isolated tests/development and produces `unsealed_execution`, never `trusted_runner` evidence.
+
+```sh
+# A separate CI step / fresh process, after the execution step has fully exited.
+PYTHONDONTWRITEBYTECODE=1 python3 autodev/scripts/collect_delivery_evidence.py \
+  --phase sign --input "$TRUSTED_ARTIFACT_DIR/execution_report.json" --output delivery_evidence.json
+```
+
+The signed evidence is then checked by `verify_dispatch_contract.py` with the same HMAC key available only to the trusted verification/orchestration context. The signer process must not be the parent of any worker command. In particular, never combine execution and signing in one long-lived collector process: deleting a key from a child environment does not erase it from the collector's `/proc/$PPID/environ` image.
+
+### 8.3 Command execution boundary
+
+Required commands use one shared `validate_command_string()` policy. `cargo` is limited to `test`, `check`, `clippy`, `fmt`, `metadata`, `tree`, and `verify-project`; `python3` is limited to `-m unittest` or the exact repository validation-script allowlist; `pytest` remains test-only; and `git` remains limited to read-only inspection subcommands. Shell metacharacters, Python inline-code options, unapproved Python scripts, Cargo `--config`, and Git configuration/repository overrides are rejected before execution.
