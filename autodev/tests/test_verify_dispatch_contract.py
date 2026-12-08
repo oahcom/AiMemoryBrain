@@ -38,8 +38,19 @@ def collect_for_test(repo, base, head, envelope_path, hmac_key_env="AUTODEV_EVID
         raise ValueError("MISSING_PROVENANCE_MAC")
     if require_hmac and not key_text:
         raise ValueError("MISSING_PROVENANCE_MAC")
-    with patch.dict(os.environ, {}, clear=True):
-        report = execute(repo, base, head, envelope_path, hmac_key_env)
+    with tempfile.TemporaryDirectory(prefix="amb-evidence-envelope-") as artifact_dir:
+        external_envelope = Path(artifact_dir) / "envelope.json"
+        shutil.copy2(envelope_path, external_envelope)
+        original_bytes = None
+        if Path(envelope_path).resolve().is_relative_to(Path(repo).resolve()):
+            original_bytes = Path(envelope_path).read_bytes()
+            Path(envelope_path).unlink()
+        try:
+            with patch.dict(os.environ, {}, clear=True):
+                report = execute(repo, base, head, external_envelope, hmac_key_env)
+        finally:
+            if original_bytes is not None:
+                Path(envelope_path).write_bytes(original_bytes)
     return sign_execution_report(report, key_text, collector_key_id, allow_unsigned)
 
 
@@ -114,8 +125,9 @@ def make_valid_evidence() -> dict:
         "task_id": "task-pillar2-impl",
         "spec_sha": VALID_SPEC_SHA,
         "commit_sha": VALID_COMMIT_SHA,
-        "git_tree_sha": "a" * 40,
+        "git_tree_sha": "1234567890abcdef1234567890abcdef12345678",
         "collector_mode": "trusted_runner",
+        "worktree_integrity": {"clean_before": True, "clean_after": True, "pre_head_sha": VALID_COMMIT_SHA, "post_head_sha": VALID_COMMIT_SHA, "pre_tree_sha": "1234567890abcdef1234567890abcdef12345678", "post_tree_sha": "1234567890abcdef1234567890abcdef12345678"},
         "evidence_digest": "b" * 64,
         "clause_ids": ["SPEC-MEM-001", "SPEC-MEM-002"],
         "changed_files": [
@@ -481,6 +493,20 @@ class TestEvidenceValidation(unittest.TestCase):
                 self.assertEqual(unsigned["collector_mode"], "unsealed_execution")
                 self.assertNotIn("evidence_mac", unsigned)
 
+    def test_cli_local_draft_requires_explicit_consumer_opt_in(self) -> None:
+        evidence = make_valid_evidence()
+        evidence["collector_mode"] = "local_draft"
+        for field in ("evidence_mac", "evidence_mac_alg", "collector_key_id"):
+            evidence.pop(field, None)
+        with tempfile.TemporaryDirectory() as tmp:
+            evidence_path = Path(tmp) / "draft.json"
+            evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
+            self.assertNotEqual(vdc.main(["--validate-evidence", str(evidence_path)]), 0)
+            self.assertEqual(vdc.main(["--validate-evidence", str(evidence_path), "--allow-unsigned-local"]), 0)
+            evidence["collector_mode"] = "unsealed_execution"
+            evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
+            self.assertNotEqual(vdc.main(["--validate-evidence", str(evidence_path), "--allow-unsigned-local"]), 0)
+
     def test_default_entrypoint_requires_trusted_runner_hmac(self) -> None:
         env = make_valid_worker_envelope()
         evidence = make_valid_evidence()
@@ -497,6 +523,106 @@ class TestEvidenceValidation(unittest.TestCase):
             from unittest.mock import patch
             with patch.dict(os.environ, {}, clear=True):
                 self.assertNotEqual(vdc.main(["--validate-evidence", str(evidence_path), "--envelope", str(env_path)]), 0)
+
+    def test_default_deny_collector_mode_allowlist(self) -> None:
+        evidence = make_valid_evidence()
+        for mode in ("manual", "local_draft", "unsigned_dev", "unsealed_execution", "unknown"):
+            candidate = copy.deepcopy(evidence)
+            candidate["collector_mode"] = mode
+            candidate.pop("evidence_mac", None); candidate.pop("evidence_mac_alg", None); candidate.pop("collector_key_id", None)
+            candidate["evidence_digest"] = "0" * 64
+            report = vdc.validate_evidence_data(candidate)
+            self.assertFalse(report.ok, mode)
+            self.assertTrue(any("UNTRUSTED_COLLECTOR_MODE_REJECTED" in e for e in report.errors), mode)
+        for mode in ("manual", "local_draft", "unsigned_dev", "unsigned_custom"):
+            candidate = copy.deepcopy(evidence)
+            candidate["collector_mode"] = mode
+            candidate.pop("evidence_mac", None); candidate.pop("evidence_mac_alg", None); candidate.pop("collector_key_id", None)
+            candidate["evidence_digest"] = "0" * 64
+            report = vdc.validate_evidence_data(candidate, allow_unsigned_local=True)
+            self.assertFalse(any("UNTRUSTED_COLLECTOR_MODE_REJECTED" in e for e in report.errors), mode)
+        tampered = copy.deepcopy(evidence); tampered["evidence_mac"] = "0" * 64
+        report = vdc.validate_evidence_data(tampered, allow_unsigned_local=True)
+        self.assertTrue(any("INVALID_PROVENANCE_MAC" in e for e in report.errors))
+        downgraded = copy.deepcopy(evidence); downgraded["collector_mode"] = "local_draft"
+        report = vdc.validate_evidence_data(downgraded, allow_unsigned_local=True)
+        self.assertTrue(any("INVALID_PROVENANCE_MAC" in e for e in report.errors))
+
+    def test_signer_rejects_missing_or_tampered_worktree_integrity(self) -> None:
+        from collect_delivery_evidence import sign_execution_report
+        report = make_valid_evidence()
+        report["collector_mode"] = "unsealed_execution"
+        for field in ("evidence_digest", "evidence_mac", "evidence_mac_alg", "collector_key_id"):
+            report.pop(field, None)
+        for mutation in ("missing", "tampered"):
+            candidate = copy.deepcopy(report)
+            if mutation == "missing":
+                candidate.pop("worktree_integrity")
+            else:
+                candidate["worktree_integrity"]["clean_after"] = False
+            with self.subTest(mutation=mutation):
+                with self.assertRaisesRegex(ValueError, "INVALID_WORKTREE_INTEGRITY"):
+                    sign_execution_report(candidate, TEST_EVIDENCE_HMAC_KEY)
+
+    def test_execution_rejects_dirty_before_and_mutated_during(self) -> None:
+        from collect_delivery_evidence import execute
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "dirty-repo"; root.mkdir()
+            subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
+            (root / "tracked.txt").write_text("clean\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "tracked.txt"], check=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+            head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            env = make_valid_worker_envelope(); env["required_commands"] = ["git status --short"]
+            envelope_path = Path(tmp) / "dirty-envelope.json"; envelope_path.write_text(json.dumps(env), encoding="utf-8")
+            (root / "untracked.txt").write_text("dirty\n", encoding="utf-8")
+            with patch.dict(os.environ, {}, clear=True):
+                with self.assertRaisesRegex(ValueError, "DIRTY_WORKTREE_BEFORE_EXECUTION"):
+                    execute(root, head, head, envelope_path)
+            (root / "untracked.txt").unlink()
+            (root / "tracked.txt").write_text("modified\n", encoding="utf-8")
+            with patch.dict(os.environ, {}, clear=True):
+                with self.assertRaisesRegex(ValueError, "DIRTY_WORKTREE_BEFORE_EXECUTION"):
+                    execute(root, head, head, envelope_path)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "mutating-repo"; root.mkdir()
+            subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
+            (root / "tracked.txt").write_text("clean\n", encoding="utf-8")
+            (root / "test_mutate.py").write_text(
+                "import pathlib,unittest\n"
+                "class Mutate(unittest.TestCase):\n"
+                " def test_mutates_checkout(self):\n"
+                "  pathlib.Path('created-during-test.txt').write_text('polluted')\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(root), "add", "tracked.txt", "test_mutate.py"], check=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+            head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            env = make_valid_worker_envelope(); env["required_commands"] = ["python3 -m unittest test_mutate"]
+            envelope_path = Path(tmp) / "mutate-envelope.json"; envelope_path.write_text(json.dumps(env), encoding="utf-8")
+            with patch.dict(os.environ, {}, clear=True):
+                with self.assertRaisesRegex(ValueError, "WORKTREE_MUTATED_DURING_EXECUTION"):
+                    execute(root, head, head, envelope_path)
+
+    def test_worktree_integrity_is_required_and_bound(self) -> None:
+        evidence = make_valid_evidence()
+        self.assertTrue(vdc.validate_evidence_data(evidence).ok)
+        for mutation in ("clean_before", "clean_after", "pre_head_sha", "post_head_sha", "pre_tree_sha", "post_tree_sha", "clean_integer"):
+            candidate = copy.deepcopy(evidence)
+            candidate["worktree_integrity"]["clean_after" if mutation == "clean_integer" else mutation] = (
+                1 if mutation == "clean_integer" else False if mutation.startswith("clean") else "f" * 40
+            )
+            report = vdc.validate_evidence_data(candidate)
+            self.assertFalse(report.ok, mutation)
+            self.assertTrue(any("WORKTREE_INTEGRITY" in e for e in report.errors), mutation)
+        candidate = copy.deepcopy(evidence); candidate.pop("worktree_integrity")
+        self.assertFalse(vdc.validate_evidence_data(candidate).ok)
 
     def test_shell_command_injection_is_rejected_at_validation_and_collector(self) -> None:
         import tempfile
@@ -594,11 +720,11 @@ class TestEvidenceValidation(unittest.TestCase):
             proc = subprocess.run([
                 sys.executable, str(collector), "--phase", "execute", "--repo-root", str(root),
                 "--base-sha", "0" * 40, "--head-sha", "1" * 40,
-                "--envelope", str(envelope_path), "--output", str(root / "execution.json"),
+                "--envelope", str(envelope_path), "--output", str(Path(tmp).parent / (Path(tmp).name + "-execution.json")),
             ], env=child_env, capture_output=True, text=True, check=False)
             self.assertNotEqual(proc.returncode, 0)
             self.assertIn("HMAC_KEY_IN_EXECUTION_PROCESS_FORBIDDEN", proc.stderr)
-            self.assertFalse((root / "execution.json").exists())
+            self.assertFalse((Path(tmp).parent / (Path(tmp).name + "-execution.json")).exists())
 
     def test_custom_key_names_and_hmac_prefixes_fail_closed(self) -> None:
         from unittest.mock import patch
@@ -650,15 +776,7 @@ class TestEvidenceValidation(unittest.TestCase):
             subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
             subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
             (root / "tracked.txt").write_text("base\n", encoding="utf-8")
-            subprocess.run(["git", "-C", str(root), "add", "tracked.txt"], check=True)
-            subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
-            base = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
-            (root / "tracked.txt").write_text("head\n", encoding="utf-8")
-            subprocess.run(["git", "-C", str(root), "commit", "-am", "head"], check=True, capture_output=True)
-            head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
-
-            probe = root / "test_proc_parent.py"
-            probe.write_text(
+            (root / "test_proc_parent.py").write_text(
                 "import os,pathlib,unittest\n"
                 "class ParentEnvProbe(unittest.TestCase):\n"
                 " def test_parent_has_no_hmac_names(self):\n"
@@ -667,13 +785,31 @@ class TestEvidenceValidation(unittest.TestCase):
                 "  self.assertFalse([n for n in names if n.startswith(b'AUTODEV_EVIDENCE_HMAC')])\n",
                 encoding="utf-8",
             )
+            (root / "test_proc_parent.py").write_text(
+                "import os,pathlib,unittest\n"
+                "class ParentEnvProbe(unittest.TestCase):\n"
+                " def test_parent_has_no_hmac_names(self):\n"
+                "  raw=pathlib.Path(f'/proc/{os.getppid()}/environ').read_bytes()\n"
+                "  names=[x.split(b'=',1)[0] for x in raw.split(b'\\0') if x]\n"
+                "  self.assertFalse([n for n in names if n.startswith(b'AUTODEV_EVIDENCE_HMAC')])\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(root), "add", "tracked.txt", "test_proc_parent.py"], check=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+            base = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            (root / "tracked.txt").write_text("head\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "commit", "-am", "head"], check=True, capture_output=True)
+            head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+
             envelope = make_valid_worker_envelope()
             envelope["allowed_write_globs"] = ["tracked.txt"]
             envelope["required_commands"] = ["python3 -m unittest test_proc_parent"]
-            envelope_path = root / "envelope.json"
+            artifact_dir = Path(tempfile.mkdtemp(prefix="amb-two-phase-artifacts-"))
+            self.addCleanup(shutil.rmtree, artifact_dir, ignore_errors=True)
+            envelope_path = artifact_dir / "envelope.json"
             envelope_path.write_text(json.dumps(envelope), encoding="utf-8")
-            execution_path = root / "execution.json"
-            final_path = root / "delivery_evidence.json"
+            execution_path = artifact_dir / "execution.json"
+            final_path = artifact_dir / "delivery_evidence.json"
             collector = SCRIPTS_DIR / "collect_delivery_evidence.py"
             clean_env = {k: v for k, v in os.environ.items() if not k.startswith(("AUTODEV_EVIDENCE_HMAC", "CUSTOM_COLLECTOR_KEY"))}
             execute_proc = subprocess.run([
@@ -687,7 +823,7 @@ class TestEvidenceValidation(unittest.TestCase):
             self.assertEqual(report["command_results"][0]["exit_code"], 0)
             unsealed_validation = vdc.validate_evidence_data(report, envelope=envelope)
             self.assertFalse(unsealed_validation.ok)
-            self.assertIn("UNTRUSTED_EVIDENCE_COLLECTOR", "\n".join(unsealed_validation.errors))
+            self.assertIn("UNTRUSTED_COLLECTOR_MODE_REJECTED", "\n".join(unsealed_validation.errors))
 
             signer_env = dict(clean_env, CUSTOM_COLLECTOR_KEY=TEST_EVIDENCE_HMAC_KEY)
             sign_proc = subprocess.run([
@@ -700,13 +836,17 @@ class TestEvidenceValidation(unittest.TestCase):
             self.assertEqual(final_evidence["collector_mode"], "trusted_runner")
             self.assertIn("evidence_digest", final_evidence)
             self.assertIn("evidence_mac", final_evidence)
+            self.assertEqual(final_evidence["worktree_integrity"]["clean_before"], True)
+            self.assertEqual(final_evidence["worktree_integrity"]["clean_after"], True)
+            self.assertEqual(final_evidence["worktree_integrity"]["pre_head_sha"], head)
+            self.assertEqual(final_evidence["worktree_integrity"]["post_head_sha"], head)
 
             verifier_env = dict(signer_env)
             verify_proc = subprocess.run([
                 sys.executable, str(SCRIPTS_DIR / "verify_dispatch_contract.py"),
                 "--validate-evidence", str(final_path), "--envelope", str(envelope_path),
                 "--repo-root", str(root), "--base-sha", base, "--head-sha", head,
-                "--require-provenance-mac", "--hmac-key-env", "CUSTOM_COLLECTOR_KEY",
+                "--hmac-key-env", "CUSTOM_COLLECTOR_KEY",
             ], env=verifier_env, capture_output=True, text=True, check=False)
             self.assertEqual(verify_proc.returncode, 0, verify_proc.stdout + verify_proc.stderr)
 
@@ -730,6 +870,14 @@ class TestEvidenceValidation(unittest.TestCase):
             "python3 AiMemoryBrain/scripts/governance_gate.py --help",
             "git status --short",
             "pytest autodev/tests",
+            "cargo fmt --check",
+            "cargo fmt --all -- --check",
+            "cargo fmt --manifest-path AiMemoryBrain/Cargo.toml -- --check",
+            "pytest -q autodev/tests",
+            "cargo fmt --check",
+            "cargo fmt --all -- --check",
+            "cargo fmt --manifest-path AiMemoryBrain/Cargo.toml -- --check",
+            "pytest -q autodev/tests",
         )
         for command in rejected:
             with self.subTest(command=command):

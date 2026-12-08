@@ -184,6 +184,7 @@ EVIDENCE_ALLOWED_KEYS = frozenset(
         "commit_sha",
         "git_tree_sha",
         "collector_mode",
+        "worktree_integrity",
         "evidence_digest",
         "evidence_mac",
         "evidence_mac_alg",
@@ -585,6 +586,7 @@ def validate_evidence_data(
     head_sha: str | None = None,
     require_provenance_mac: bool = False,
     hmac_key_env: str = "AUTODEV_EVIDENCE_HMAC_KEY",
+    allow_unsigned_local: bool = False,
 ) -> ValidationReport:
     """Validate a delivery evidence dictionary fail-closed, optionally against its envelope."""
     report = ValidationReport(target=source)
@@ -606,6 +608,7 @@ def validate_evidence_data(
         "commit_sha",
         "git_tree_sha",
         "collector_mode",
+        "worktree_integrity",
         "evidence_digest",
         "clause_ids",
         "changed_files",
@@ -659,8 +662,33 @@ def validate_evidence_data(
             report.add_error("PLACEHOLDER_HASH_FORBIDDEN", f"{sha_field} must not be an all-zero placeholder.")
         if value is not None and (not isinstance(value, str) or len(value) != expected_len or not re.fullmatch(r"[0-9a-f]+", value)):
             report.add_error(f"INVALID_{sha_field.upper()}", f"{sha_field} must be a {expected_len}-character lowercase hexadecimal digest.")
-    if data.get("collector_mode") != "trusted_runner":
-        report.add_error("UNTRUSTED_EVIDENCE_COLLECTOR", "Evidence must be produced by collector_mode='trusted_runner'.")
+    collector_mode = data.get("collector_mode")
+    if collector_mode != "trusted_runner":
+        local_mode_allowed = collector_mode in {"manual", "local_draft"} or (
+            isinstance(collector_mode, str) and collector_mode.startswith("unsigned_")
+        )
+        if not allow_unsigned_local or collector_mode == "unsealed_execution" or not local_mode_allowed:
+            report.add_error("UNTRUSTED_COLLECTOR_MODE_REJECTED", "Only trusted_runner evidence is accepted by default; explicit local opt-in permits manual/local_draft/unsigned_* drafts, never unsealed_execution.")
+    integrity = data.get("worktree_integrity")
+    if not isinstance(integrity, dict):
+        report.add_error("INVALID_WORKTREE_INTEGRITY", "worktree_integrity must be a complete object.")
+    else:
+        expected_integrity = {
+            "clean_before": True, "clean_after": True,
+            "pre_head_sha": data.get("commit_sha"), "post_head_sha": data.get("commit_sha"),
+            "pre_tree_sha": data.get("git_tree_sha"), "post_tree_sha": data.get("git_tree_sha"),
+        }
+        for field, expected in expected_integrity.items():
+            actual = integrity.get(field)
+            if field in {"clean_before", "clean_after"}:
+                matches = actual is True
+            else:
+                matches = actual == expected
+            if not matches:
+                report.add_error("WORKTREE_INTEGRITY_MISMATCH", f"worktree_integrity.{field} must equal {expected!r}.")
+        if set(integrity) != set(expected_integrity):
+            report.add_error("INVALID_WORKTREE_INTEGRITY", "worktree_integrity contains missing or unexpected fields.")
+
     for idx, item in enumerate(data.get("command_results", []) if isinstance(data.get("command_results"), list) else []):
         if isinstance(item, dict):
             for field in ("stdout_sha256", "stderr_sha256"):
@@ -673,7 +701,8 @@ def validate_evidence_data(
     key_text = os.environ.get(hmac_key_env) if hmac_key_env else None
     if key_text is not None and not key_text.strip():
         key_text = None
-    mac_required = require_provenance_mac or data.get("collector_mode") == "trusted_runner"
+    mac_metadata_present = any(key in data for key in ("evidence_mac", "evidence_mac_alg", "collector_key_id"))
+    mac_required = require_provenance_mac or collector_mode == "trusted_runner" or mac_metadata_present
     if (repo_root is not None or mac_required) and isinstance(supplied_digest, str) and hashlib.sha256(canonical).hexdigest() != supplied_digest:
         report.add_error("EVIDENCE_DIGEST_MISMATCH", "evidence_digest does not match canonical evidence payload.")
     mac_error = provenance_mac_error(data, key_text, mac_required)
@@ -980,9 +1009,9 @@ def validate_envelope_file(path: Path) -> ValidationReport:
     from dispatch_cli import validate_envelope_file as validate
     return validate(path)
 
-def validate_evidence_file(path: Path, envelope_path: Path | None = None, repo_root: Path | None = None, base_sha: str | None = None, head_sha: str | None = None, require_provenance_mac: bool = False, hmac_key_env: str = "AUTODEV_EVIDENCE_HMAC_KEY") -> ValidationReport:
+def validate_evidence_file(path: Path, envelope_path: Path | None = None, repo_root: Path | None = None, base_sha: str | None = None, head_sha: str | None = None, require_provenance_mac: bool = False, hmac_key_env: str = "AUTODEV_EVIDENCE_HMAC_KEY", allow_unsigned_local: bool = False) -> ValidationReport:
     from dispatch_cli import validate_evidence_file as validate
-    return validate(path, envelope_path=envelope_path, repo_root=repo_root, base_sha=base_sha, head_sha=head_sha, require_provenance_mac=require_provenance_mac, hmac_key_env=hmac_key_env)
+    return validate(path, envelope_path=envelope_path, repo_root=repo_root, base_sha=base_sha, head_sha=head_sha, require_provenance_mac=require_provenance_mac, hmac_key_env=hmac_key_env, allow_unsigned_local=allow_unsigned_local)
 
 def _default_repo_root() -> Path:
     return Path(__file__).resolve().parents[2]

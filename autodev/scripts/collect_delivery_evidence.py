@@ -82,7 +82,14 @@ def execute(repo: Path, base: str, head: str, envelope_path: Path,
     if not envelope_report.ok:
         raise ValueError(f"dispatch envelope failed validation: {envelope_report.errors}")
 
+    status_before = _git(repo, "status", "--porcelain", "--untracked-files=all")
+    if status_before:
+        raise ValueError("DIRTY_WORKTREE_BEFORE_EXECUTION: worktree must be clean before running required commands")
+    pre_head = _git(repo, "rev-parse", "HEAD")
+    pre_tree = _git(repo, "rev-parse", "HEAD^{tree}")
     commit = _git(repo, "rev-parse", f"{head}^{{commit}}")
+    if pre_head != commit:
+        raise ValueError("DIRTY_WORKTREE_BEFORE_EXECUTION: current HEAD does not equal requested evidence head")
     _git(repo, "cat-file", "-e", f"{base}^{{commit}}")
     ancestry = subprocess.run(
         ["git", "-C", str(repo), "merge-base", "--is-ancestor", base, commit],
@@ -104,6 +111,7 @@ def execute(repo: Path, base: str, head: str, envelope_path: Path,
         name: value for name, value in os.environ.items()
         if not name.startswith(SECRET_STRIP_PREFIXES)
     }
+    child_env["PYTHONDONTWRITEBYTECODE"] = "1"
     results = []
     from dispatch_template_checks import validate_command_string
     for command in envelope.get("required_commands", []):
@@ -121,6 +129,16 @@ def execute(repo: Path, base: str, head: str, envelope_path: Path,
             "summary": f"keyless execution exit_code={proc.returncode}",
         })
 
+    status_after = _git(repo, "status", "--porcelain", "--untracked-files=all")
+    post_head = _git(repo, "rev-parse", "HEAD")
+    post_tree = _git(repo, "rev-parse", "HEAD^{tree}")
+    if status_after or post_head != pre_head or post_tree != pre_tree:
+        raise ValueError("WORKTREE_MUTATED_DURING_EXECUTION: required commands changed worktree bytes or Git binding")
+    worktree_integrity = {
+        "clean_before": True, "clean_after": True,
+        "pre_head_sha": pre_head, "post_head_sha": post_head,
+        "pre_tree_sha": pre_tree, "post_tree_sha": post_tree,
+    }
     clauses = envelope.get("clause_ids", [])
     return {
         "schema_version": "1.0.0",
@@ -128,7 +146,8 @@ def execute(repo: Path, base: str, head: str, envelope_path: Path,
         "envelope_id": envelope["envelope_id"], "role": envelope["role"], "engine": envelope["engine"],
         "wave_id": envelope["wave_id"], "task_id": envelope["task_id"],
         "spec_sha": envelope["spec_sha"], "commit_sha": commit, "git_tree_sha": tree,
-        "collector_mode": "unsealed_execution", "clause_ids": clauses, "changed_files": changed,
+        "collector_mode": "unsealed_execution", "worktree_integrity": worktree_integrity,
+        "clause_ids": clauses, "changed_files": changed,
         "command_results": results, "public_api_changes": [],
         "clause_verification": [{"clause_id": clause, "status": "UNVERIFIED", "test_refs": []} for clause in clauses],
         "verdict": "BLOCKED", "spec_gap_report": None,
@@ -157,6 +176,19 @@ def sign_execution_report(report: dict[str, Any], key_text: str | None,
         raise ValueError("INVALID_EXECUTION_REPORT: commit_sha and git_tree_sha must be 40-character object IDs")
     if not isinstance(report.get("changed_files"), list) or not isinstance(report.get("command_results"), list):
         raise ValueError("INVALID_EXECUTION_REPORT: changed_files and command_results must be arrays")
+    integrity = report.get("worktree_integrity")
+    expected_integrity = {
+        "clean_before": True, "clean_after": True,
+        "pre_head_sha": commit_sha, "post_head_sha": commit_sha,
+        "pre_tree_sha": tree_sha, "post_tree_sha": tree_sha,
+    }
+    if (
+        not isinstance(integrity, dict)
+        or integrity != expected_integrity
+        or integrity.get("clean_before") is not True
+        or integrity.get("clean_after") is not True
+    ):
+        raise ValueError("INVALID_WORKTREE_INTEGRITY: execution report is missing valid clean immutable worktree binding")
     evidence = dict(report)
     evidence.pop("evidence_digest", None)
     evidence.pop("evidence_mac", None)
@@ -214,8 +246,12 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error("--allow-unsigned is valid only with --phase sign")
             if not all((args.repo_root, args.base_sha, args.head_sha, args.envelope)):
                 parser.error("--phase execute requires --repo-root, --base-sha, --head-sha, and --envelope")
+            repo_root = args.repo_root.resolve()
+            output_path = args.output.resolve()
+            if output_path == repo_root or repo_root in output_path.parents:
+                raise ValueError("EXECUTION_REPORT_MUST_BE_OUTSIDE_WORKTREE: intermediate report output must not dirty the checkout")
             result = execute(
-                args.repo_root.resolve(), args.base_sha, args.head_sha, args.envelope.resolve(), args.hmac_key_env
+                repo_root, args.base_sha, args.head_sha, args.envelope.resolve(), args.hmac_key_env
             )
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

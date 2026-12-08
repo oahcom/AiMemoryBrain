@@ -199,6 +199,8 @@ def validate_command_string(command: str) -> str | None:
             return "cargo is restricted to test/check/clippy/fmt/metadata/tree/verify-project subcommands"
         if any(arg == "--config" or arg.startswith("--config=") for arg in argv[1:]):
             return "cargo --config overrides are forbidden"
+        if argv[1] == "fmt" and "--check" not in argv[2:]:
+            return "cargo fmt requires --check to prevent source mutation"
 
     if exe == "git" and (len(argv) < 2 or argv[1] not in GIT_READ_ONLY_SUBCOMMANDS):
         return "git is restricted to read-only status/diff/rev-parse/show/cat-file subcommands"
@@ -225,8 +227,16 @@ def validate_command_string(command: str) -> str | None:
             return "python3 permits only -m unittest or the exact repository validation-script allowlist"
 
     if exe == "pytest":
-        if len(argv) < 2 or "--" in argv[1:] or any(arg in {"-c", "--confcutdir"} for arg in argv[1:]):
-            return "pytest is restricted to direct test selection without config/code injection"
+        forbidden_pytest_options = {
+            "-p", "--plugins", "-c", "--config-file", "-o", "--override-ini",
+            "--rootdir", "--confcutdir", "--basetemp", "--import-mode", "--conftest",
+        }
+        if len(argv) < 2 or "--" in argv[1:] or any(
+            arg in forbidden_pytest_options
+            or any(arg.startswith(option + "=") for option in forbidden_pytest_options)
+            for arg in argv[1:]
+        ):
+            return "pytest plugin/configuration override options are forbidden"
 
     return None
 

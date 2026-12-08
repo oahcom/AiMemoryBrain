@@ -59,6 +59,20 @@ def check_consistency(root: Path) -> list[str]:
     mutex = load(root, "autodev/topology/mutex_domains.json")
     alignment = load(root, "autodev/alignment/alignment_gates.json")
     lock = load(root, "spec-lock/SPEC_LOCK.json")
+    consumer_path = root / "autodev/scripts/verify_dispatch_contract.py"
+    if not consumer_path.is_file():
+        errors.append("missing trust root autodev/scripts/verify_dispatch_contract.py")
+    else:
+        consumer_source = consumer_path.read_text(encoding="utf-8")
+        if "UNTRUSTED_COLLECTOR_MODE_REJECTED" not in consumer_source or "allow_unsigned_local" not in consumer_source:
+            errors.append("evidence consumer must default-deny collector modes and expose explicit local opt-in")
+    schema_path = root / "autodev/schemas/delivery_evidence.schema.json"
+    if not schema_path.is_file():
+        errors.append("missing trust root autodev/schemas/delivery_evidence.schema.json")
+    else:
+        schema = load(root, "autodev/schemas/delivery_evidence.schema.json")
+        if "worktree_integrity" not in schema.get("required", []) or "worktree_integrity" not in schema.get("properties", {}):
+            errors.append("delivery evidence schema must require worktree_integrity")
     registry = load(root, "spec-lock/clause_registry.json")
     crates = {c.get("name") for c in dag.get("crates", []) if isinstance(c, dict) and isinstance(c.get("name"), str)}
     if not crates:

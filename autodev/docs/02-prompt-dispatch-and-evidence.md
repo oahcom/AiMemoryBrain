@@ -181,14 +181,14 @@ The evidence HMAC key is a custody-only secret. It MUST be held exclusively by a
 
 `collect_delivery_evidence.py --phase execute` (the default phase) MUST run with no `AUTODEV_EVIDENCE_HMAC*` variable and no configured `--hmac-key-env` variable in either `os.environ` or Linux `/proc/self/environ`. It checks both sources before starting **any** subprocess, including Git metadata commands. If any signing-key variable is detected, it MUST stop with `HMAC_KEY_IN_EXECUTION_PROCESS_FORBIDDEN`. It then validates the envelope, executes only allowlisted required commands with `shell=False`, and binds the report to the resolved Git commit, tree and changed-file list. Its output is an unsigned intermediate report with `collector_mode: "unsealed_execution"`; this report is not trusted evidence and MUST NOT be accepted as a signed Trusted Runner result.
 
-The intermediate report MUST be stored in an orchestrator-owned, worker-unwritable artifact location and transferred immutably to Phase B. It MUST NOT be written into the worker-controlled checkout/worktree or any directory that required commands can modify. The signing job/step must terminate all execution-stage descendants before starting the signer; use a separate isolated container/job when the runner cannot guarantee descendant cleanup or same-UID process isolation.
+The dispatch envelope input and intermediate report MUST both be outside the worker checkout; the intermediate report MUST be stored in an orchestrator-owned, worker-unwritable artifact location and transferred immutably to Phase B. It MUST NOT be written into the worker-controlled checkout/worktree or any directory that required commands can modify. The signing job/step must terminate all execution-stage descendants before starting the signer; use a separate isolated container/job when the runner cannot guarantee descendant cleanup or same-UID process isolation.
 
 Example (run with all signing-key variables removed from the step environment and an orchestrator-owned output path):
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python3 autodev/scripts/collect_delivery_evidence.py \
   --phase execute --repo-root . --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" \
-  --envelope dispatch_envelope.json --output "$TRUSTED_ARTIFACT_DIR/execution_report.json"
+  --envelope "$TRUSTED_ARTIFACT_DIR/dispatch_envelope.json" --output "$TRUSTED_ARTIFACT_DIR/execution_report.json"
 ```
 
 ### 8.2 Phase B — isolated signing (`--phase sign`)
@@ -206,3 +206,10 @@ The signed evidence is then checked by `verify_dispatch_contract.py` with the sa
 ### 8.3 Command execution boundary
 
 Required commands use one shared `validate_command_string()` policy. `cargo` is limited to `test`, `check`, `clippy`, `fmt`, `metadata`, `tree`, and `verify-project`; `python3` is limited to `-m unittest` or the exact repository validation-script allowlist; `pytest` remains test-only; and `git` remains limited to read-only inspection subcommands. Shell metacharacters, Python inline-code options, unapproved Python scripts, Cargo `--config`, and Git configuration/repository overrides are rejected before execution.
+
+
+## 9. Default-deny evidence consumption and immutable worktree binding
+
+Evidence consumers accept only `collector_mode: "trusted_runner"` with a valid HMAC-SHA256 by default; `--require-provenance-mac` remains a compatibility flag. Offline drafts require an explicit consumer-side `--allow-unsigned-local` (or API `allow_unsigned_local=True`) and are limited to `manual`, `local_draft`, or `unsigned_*` modes. `unsealed_execution` is always rejected, and a `trusted_runner` report always requires a valid HMAC even when the local-draft switch is present.
+
+Phase A requires `git status --porcelain --untracked-files=all` to be empty and records `HEAD` plus `HEAD^{tree}` before execution. It repeats both checks after all required commands and fails with `WORKTREE_MUTATED_DURING_EXECUTION` if any tracked/untracked change or commit/tree drift occurred. `worktree_integrity` is included in the canonical digest and HMAC and is revalidated by the signer and consumer against `commit_sha` / `git_tree_sha`. Store the intermediate report outside the checkout. `cargo fmt` is permitted only with `--check`; pytest plugin/configuration injection flags are denied.

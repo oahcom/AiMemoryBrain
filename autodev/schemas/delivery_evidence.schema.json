@@ -24,6 +24,7 @@
     "generated_at",
     "git_tree_sha",
     "collector_mode",
+    "worktree_integrity",
     "evidence_digest"
   ],
   "properties": {
@@ -327,6 +328,44 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 128
+    },
+    "worktree_integrity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "clean_before",
+        "clean_after",
+        "pre_head_sha",
+        "post_head_sha",
+        "pre_tree_sha",
+        "post_tree_sha"
+      ],
+      "properties": {
+        "clean_before": {
+          "type": "boolean",
+          "const": true
+        },
+        "clean_after": {
+          "type": "boolean",
+          "const": true
+        },
+        "pre_head_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "post_head_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "pre_tree_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "post_tree_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      }
     }
   },
   "allOf": [
