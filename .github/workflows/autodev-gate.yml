@@ -67,18 +67,17 @@ jobs:
               spec-lock/SPEC_LOCK.json|spec-lock/clause_registry.json)
                 if [ "$ALLOW_SPEC_BUMP" != "true" ]; then echo "BLOCK: spec-lock data paths require spec-bump label: $path" >&2; exit 1; fi
                 ;;
-              autodev/scripts/*|autodev/schemas/*|autodev/topology/*|autodev/alignment/*|spec-lock/*|.github/workflows/autodev-gate.yml)
+              autodev/scripts/*|autodev/schemas/*|autodev/topology/*|autodev/alignment/*|spec-lock/*|.github/workflows/*)
                 if [ "$ALLOW_CONTROL_PLANE_CHANGE" != "true" ]; then echo "BLOCK: control-plane path requires control-plane-change label and CODEOWNERS approval: $path" >&2; exit 1; fi
                 ;;
             esac
           done <<< "$changed_paths"
           args=(--repo-root "$verifier_repo" --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA")
-          if [ "$ALLOW_SPEC_BUMP" = "true" ] || [ "$ALLOW_CONTROL_PLANE_CHANGE" = "true" ]; then
-            # The BASE verifier may predate split authorization flags. The exact-path/prefix
-            # preflight above has already enforced the two mutually exclusive label domains.
-            # Legacy baseline policy overlaps spec-lock/schema with the data-lock set;
-            # both legacy overrides are safe only after the mutually exclusive preflight.
-            args+=(--allow-spec-bump --allow-control-plane-change)
+          if [ "$ALLOW_SPEC_BUMP" = "true" ]; then
+            args+=(--allow-spec-bump)
+          fi
+          if [ "$ALLOW_CONTROL_PLANE_CHANGE" = "true" ]; then
+            args+=(--allow-control-plane-change)
           fi
           upstream_tag=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["upstream_repo"]["tag"])' "$trusted/spec-lock/SPEC_LOCK.json")
           git clone --no-checkout https://github.com/oahcom/AiMemoryBrainArchitecture.git "$RUNNER_TEMP/upstream-baseline"
@@ -86,8 +85,11 @@ jobs:
           git -C "$RUNNER_TEMP/upstream-baseline" checkout --detach "$upstream_tag"
           python3 -I "$trusted/autodev/scripts/verify_spec_lock.py" "${args[@]}" --upstream-repo-root "$RUNNER_TEMP/upstream-baseline" --require-upstream-verify
           control_args=()
-          if [ "$ALLOW_SPEC_BUMP" = "true" ] || [ "$ALLOW_CONTROL_PLANE_CHANGE" = "true" ]; then
-            control_args+=(--allow-spec-bump --allow-control-plane-change)
+          if [ "$ALLOW_SPEC_BUMP" = "true" ]; then
+            control_args+=(--allow-spec-bump)
+          fi
+          if [ "$ALLOW_CONTROL_PLANE_CHANGE" = "true" ]; then
+            control_args+=(--allow-control-plane-change)
           fi
           python3 -I "$trusted/autodev/scripts/verify_autodev_control_plane.py" --repo-root "$verifier_repo" --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" "${control_args[@]}"
 

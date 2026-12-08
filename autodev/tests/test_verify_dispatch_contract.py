@@ -377,7 +377,7 @@ class TestEvidenceValidation(unittest.TestCase):
             out = root / "evidence.json"
             from collect_delivery_evidence import collect
             from collect_delivery_evidence import canonical_digest
-            evi = collect(root, base, head, env_path)
+            evi = collect(root, base, head, env_path, allow_unsigned=True)
             self.assertEqual(evi["changed_files"], ["tracked.txt"])
             rep = vdc.validate_evidence_data(evi, envelope=env, repo_root=root, base_sha=base, head_sha=head)
             self.assertTrue(rep.ok, f"trusted collector evidence should bind to Git: {rep.errors}")
@@ -418,7 +418,7 @@ class TestEvidenceValidation(unittest.TestCase):
             with patch.dict(os.environ, {"AUTODEV_EVIDENCE_HMAC_KEY": ""}):
                 with self.assertRaisesRegex(ValueError, "MISSING_PROVENANCE_MAC"):
                     collect(root, base, head, env_path, require_hmac=True)
-            forged = collect(root, base, head, env_path)
+            forged = collect(root, base, head, env_path, allow_unsigned=True)
             forged["command_results"][0]["stdout_sha256"] = "1" * 64
             forged["evidence_digest"] = canonical_digest(forged)
             for field in ("evidence_mac", "evidence_mac_alg", "collector_key_id"):
@@ -438,6 +438,33 @@ class TestEvidenceValidation(unittest.TestCase):
                     rep = vdc.validate_evidence_data(tampered, envelope=env, repo_root=root, base_sha=base, head_sha=head, require_provenance_mac=True)
                     self.assertFalse(rep.ok)
                     self.assertIn("INVALID_PROVENANCE_MAC", "\n".join(rep.errors))
+
+    def test_trusted_runner_producer_requires_hmac_by_default(self) -> None:
+        import os
+        from unittest.mock import patch
+        from collect_delivery_evidence import collect
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = make_valid_worker_envelope()
+            env["required_commands"] = ["git status --short"]
+            env_path = root / "envelope.json"
+            env_path.write_text(json.dumps(env), encoding="utf-8")
+            subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
+            (root / "tracked.txt").write_text("base\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "tracked.txt"], check=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+            base = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            (root / "tracked.txt").write_text("head\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "commit", "-am", "head"], check=True, capture_output=True)
+            head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            with patch.dict(os.environ, {}, clear=True):
+                with self.assertRaisesRegex(ValueError, "MISSING_PROVENANCE_MAC"):
+                    collect(root, base, head, env_path)
+                unsigned = collect(root, base, head, env_path, allow_unsigned=True)
+                self.assertEqual(unsigned["collector_mode"], "trusted_runner")
+                self.assertNotIn("evidence_mac", unsigned)
 
     def test_default_entrypoint_requires_trusted_runner_hmac(self) -> None:
         env = make_valid_worker_envelope()
@@ -468,7 +495,7 @@ class TestEvidenceValidation(unittest.TestCase):
                 root = Path(tmp)
                 env_path = root / "env.json"; env_path.write_text(json.dumps(env), encoding="utf-8")
                 with self.assertRaises(ValueError):
-                    collect(root, "0" * 40, "0" * 40, env_path)
+                    collect(root, "0" * 40, "0" * 40, env_path, allow_unsigned=True)
 
     def test_collector_strips_hmac_and_github_secrets_from_required_command(self) -> None:
         import os

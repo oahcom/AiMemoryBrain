@@ -28,7 +28,7 @@ def canonical_digest(evidence: dict) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def collect(repo: Path, base: str, head: str, envelope_path: Path, hmac_key_env: str = "AUTODEV_EVIDENCE_HMAC_KEY", collector_key_id: str = "trusted-runner", require_hmac: bool = False) -> dict:
+def collect(repo: Path, base: str, head: str, envelope_path: Path, hmac_key_env: str = "AUTODEV_EVIDENCE_HMAC_KEY", collector_key_id: str = "trusted-runner", require_hmac: bool = False, allow_unsigned: bool = False) -> dict:
     envelope = json.loads(envelope_path.read_text(encoding="utf-8"))
     if not isinstance(envelope, dict):
         raise ValueError("envelope must be a JSON object")
@@ -39,8 +39,8 @@ def collect(repo: Path, base: str, head: str, envelope_path: Path, hmac_key_env:
     key_text = os.environ.get(hmac_key_env) if hmac_key_env else None
     if key_text is not None and not key_text.strip():
         key_text = None
-    if require_hmac and not key_text:
-        raise ValueError(f"MISSING_PROVENANCE_MAC: required HMAC key env {hmac_key_env!r} is unavailable")
+    if (require_hmac or not allow_unsigned) and not key_text:
+        raise ValueError(f"MISSING_PROVENANCE_MAC: trusted_runner requires HMAC key env {hmac_key_env!r}; use allow_unsigned only for explicit test/development use")
     if key_text and (not isinstance(collector_key_id, str) or not collector_key_id.strip() or len(collector_key_id) > 128):
         raise ValueError("INVALID_COLLECTOR_KEY_ID: collector key ID must be 1-128 non-whitespace characters")
     # Resolve commit objects and ancestry before any evidence is emitted.
@@ -107,10 +107,11 @@ def main() -> int:
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--hmac-key-env", default="AUTODEV_EVIDENCE_HMAC_KEY")
     parser.add_argument("--collector-key-id", default="trusted-runner")
-    parser.add_argument("--require-hmac", action="store_true")
+    parser.add_argument("--require-hmac", action="store_true", help="Compatibility alias: always require a provenance HMAC")
+    parser.add_argument("--allow-unsigned", action="store_true", help="Explicitly permit unsigned evidence for isolated tests/development only")
     args = parser.parse_args()
     try:
-        result = collect(args.repo_root.resolve(), args.base_sha, args.head_sha, args.envelope.resolve(), args.hmac_key_env, args.collector_key_id, args.require_hmac)
+        result = collect(args.repo_root.resolve(), args.base_sha, args.head_sha, args.envelope.resolve(), args.hmac_key_env, args.collector_key_id, args.require_hmac, args.allow_unsigned)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"PASS: trusted evidence collected; commands={len(result['command_results'])}; changed_files={len(result['changed_files'])}")
