@@ -22,11 +22,13 @@ Supported CLI modes:
 from __future__ import annotations
 
 import argparse
+import hashlib
 from dataclasses import dataclass, field
 from datetime import datetime
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 from typing import Any
 
@@ -177,6 +179,9 @@ EVIDENCE_ALLOWED_KEYS = frozenset(
         "task_id",
         "spec_sha",
         "commit_sha",
+        "git_tree_sha",
+        "collector_mode",
+        "evidence_digest",
         "clause_ids",
         "changed_files",
         "command_results",
@@ -188,7 +193,6 @@ EVIDENCE_ALLOWED_KEYS = frozenset(
         "generated_at",
     }
 )
-
 
 @dataclass
 class ValidationReport:
@@ -211,10 +215,8 @@ class ValidationReport:
             "errors": self.errors,
         }
 
-
 def _normalize_rel_path(raw: str) -> str:
     return raw.replace("\\", "/").lstrip("./") if raw.startswith("./") else raw.replace("\\", "/")
-
 
 def _has_unsafe_path_syntax(raw: str) -> bool:
     if not isinstance(raw, str) or not raw.strip():
@@ -224,7 +226,6 @@ def _has_unsafe_path_syntax(raw: str) -> bool:
         return True
     parts = [p for p in norm.split("/") if p]
     return ".." in parts
-
 
 def _glob_to_regex(pattern: str) -> re.Pattern[str]:
     norm = _normalize_rel_path(pattern)
@@ -253,18 +254,15 @@ def _glob_to_regex(pattern: str) -> re.Pattern[str]:
     out.append("$")
     return re.compile("".join(out))
 
-
 def glob_match(path: str, pattern: str) -> bool:
     """Match a repo-relative POSIX path against a glob supporting *, **, and ?."""
     norm_path = _normalize_rel_path(path)
     return _glob_to_regex(pattern).match(norm_path) is not None
 
-
 def _is_readonly_acceptance_baseline(path_or_glob: str) -> bool:
     return any(
         _patterns_overlap(path_or_glob, baseline) for baseline in READONLY_ACCEPTANCE_BASELINE_GLOBS
     )
-
 
 def _is_builtin_immutable(path_or_glob: str) -> bool:
     norm = _normalize_rel_path(path_or_glob)
@@ -274,7 +272,6 @@ def _is_builtin_immutable(path_or_glob: str) -> bool:
         if norm == immutable or glob_match(immutable, norm) or glob_match(norm, immutable):
             return True
     return False
-
 
 def _patterns_overlap(allowed_glob: str, forbidden_pattern: str) -> bool:
     a = _normalize_rel_path(allowed_glob)
@@ -294,7 +291,6 @@ def _patterns_overlap(allowed_glob: str, forbidden_pattern: str) -> bool:
             return True
     return False
 
-
 def _is_iso8601_datetime(value: Any) -> bool:
     if not isinstance(value, str) or not value:
         return False
@@ -305,7 +301,6 @@ def _is_iso8601_datetime(value: Any) -> bool:
         return False
     return "T" in value or " " in value
 
-
 def _is_non_empty_str_list(value: Any) -> bool:
     return (
         isinstance(value, list)
@@ -313,16 +308,13 @@ def _is_non_empty_str_list(value: Any) -> bool:
         and all(isinstance(item, str) and bool(item.strip()) for item in value)
     )
 
-
 def _is_str_list(value: Any) -> bool:
     return isinstance(value, list) and all(
         isinstance(item, str) and bool(item.strip()) for item in value
     )
 
-
 def _has_duplicates(items: list[str]) -> bool:
     return len(items) != len(set(items))
-
 
 def _load_json_file(path: Path, report: ValidationReport) -> dict[str, Any] | None:
     if not path.is_file():
@@ -338,157 +330,9 @@ def _load_json_file(path: Path, report: ValidationReport) -> dict[str, Any] | No
         return None
     return data
 
-
 def self_check_templates(repo_root: Path) -> ValidationReport:
-    """Validate all 4 prompt templates and both schema files under repo_root."""
-    report = ValidationReport(target=f"templates@{repo_root}")
-    prompts_dir = repo_root / "autodev" / "prompts"
-    schemas_dir = repo_root / "autodev" / "schemas"
-
-    # 1. Verify schema files exist and are valid JSON objects
-    for schema_name in REQUIRED_SCHEMA_FILES:
-        schema_path = schemas_dir / schema_name
-        data = _load_json_file(schema_path, report)
-        if data is not None:
-            if "$schema" not in data or "properties" not in data or "required" not in data:
-                report.add_error(
-                    "SCHEMA_INCOMPLETE",
-                    f"Schema {schema_name} missing $schema, properties, or required keys.",
-                )
-            else:
-                report.checked_items.append(f"autodev/schemas/{schema_name}")
-
-    # 2. Verify all 4 prompt templates
-    seen_roles: set[str] = set()
-    for tmpl_name in REQUIRED_TEMPLATE_FILES:
-        tmpl_path = prompts_dir / tmpl_name
-        expected_role = tmpl_name.removesuffix(".md")
-        if not tmpl_path.is_file():
-            report.add_error("TEMPLATE_MISSING", f"Missing template: autodev/prompts/{tmpl_name}")
-            continue
-
-        content = tmpl_path.read_text(encoding="utf-8")
-        report.checked_items.append(f"autodev/prompts/{tmpl_name}")
-
-        # 2a. Role metadata header
-        role_match = TEMPLATE_ROLE_RE.search(content)
-        if not role_match:
-            report.add_error(
-                "MISSING_ROLE_HEADER",
-                f"{tmpl_name} missing <!-- TEMPLATE_ROLE: {expected_role} --> header.",
-            )
-        else:
-            declared_role = role_match.group(1)
-            if declared_role != expected_role:
-                report.add_error(
-                    "ROLE_MISMATCH",
-                    f"{tmpl_name} declares role '{declared_role}', expected '{expected_role}'.",
-                )
-            if declared_role in seen_roles:
-                report.add_error("DUPLICATE_ROLE", f"Duplicate template role '{declared_role}'.")
-            seen_roles.add(declared_role)
-
-        # 2b. Verify all 6 mandatory contract blocks exist in exact order
-        last_pos = -1
-        for block_heading in MANDATORY_CONTRACT_BLOCKS:
-            pos = content.find(block_heading)
-            if pos == -1:
-                report.add_error(
-                    "MISSING_CONTRACT_BLOCK",
-                    f"{tmpl_name} missing mandatory block: {block_heading}",
-                )
-            elif pos < last_pos:
-                report.add_error(
-                    "BLOCK_OUT_OF_ORDER",
-                    f"{tmpl_name} contract block out of order: {block_heading}",
-                )
-            else:
-                last_pos = pos
-
-        # 2c. Verify TEMPLATE_VARS declaration matches used {{VAR_NAME}} placeholders
-        vars_match = TEMPLATE_VARS_RE.search(content)
-        if not vars_match:
-            report.add_error(
-                "MISSING_TEMPLATE_VARS",
-                f"{tmpl_name} missing <!-- TEMPLATE_VARS: ... --> declaration.",
-            )
-            declared_vars: set[str] = set()
-        else:
-            raw_vars = [v.strip() for v in vars_match.group(1).split(",") if v.strip()]
-            if _has_duplicates(raw_vars):
-                report.add_error(
-                    "DUPLICATE_DECLARED_VAR",
-                    f"{tmpl_name} contains duplicate entries in TEMPLATE_VARS.",
-                )
-            declared_vars = set(raw_vars)
-            bad_decl = [v for v in raw_vars if not re.fullmatch(r"[A-Z][A-Z0-9_]*", v)]
-            if bad_decl:
-                report.add_error(
-                    "INVALID_DECLARED_VAR",
-                    f"{tmpl_name} has invalid TEMPLATE_VARS names: {bad_decl}",
-                )
-
-        # Detect malformed mustaches (lowercase, empty, or unclosed)
-        for match in ANY_MUSTACHE_RE.finditer(content):
-            inner = match.group(1)
-            if not re.fullmatch(r"[A-Z][A-Z0-9_]*", inner):
-                report.add_error(
-                    "MALFORMED_PLACEHOLDER",
-                    f"{tmpl_name} contains malformed placeholder '{{{{{inner}}}}}'.",
-                )
-        if UNCLOSED_MUSTACHE_RE.search(content):
-            report.add_error(
-                "UNCLOSED_PLACEHOLDER",
-                f"{tmpl_name} contains unclosed '{{{{' placeholder syntax.",
-            )
-
-        used_vars = set(PLACEHOLDER_RE.findall(content))
-        undeclared = sorted(used_vars - declared_vars)
-        unused = sorted(declared_vars - used_vars)
-        if undeclared:
-            report.add_error(
-                "UNDECLARED_VARS",
-                f"{tmpl_name} uses undeclared placeholders: {undeclared}",
-            )
-        if unused:
-            report.add_error(
-                "UNUSED_DECLARED_VARS",
-                f"{tmpl_name} declares unused TEMPLATE_VARS: {unused}",
-            )
-
-        required_for_role = ROLE_REQUIRED_VARS[expected_role]
-        missing_required = sorted(required_for_role - declared_vars)
-        if missing_required:
-            report.add_error(
-                "MISSING_REQUIRED_VARS",
-                f"{tmpl_name} missing required variables for {expected_role}: {missing_required}",
-            )
-
-        # 2d. Verify universal & role-specific safety invariants
-        if "SPEC_GAP_REPORT" not in content:
-            report.add_error(
-                "MISSING_GAP_PROTOCOL",
-                f"{tmpl_name} missing SPEC_GAP_REPORT circuit breaker reference.",
-            )
-        if "delivery_evidence.schema.json" not in content:
-            report.add_error(
-                "MISSING_EVIDENCE_SCHEMA_REF",
-                f"{tmpl_name} missing delivery_evidence.schema.json reference.",
-            )
-        if expected_role == "reviewer_cold_start":
-            if "禁止透传" not in content and "strip_worker_reasoning" not in content:
-                report.add_error(
-                    "MISSING_DOUBLE_BLIND_RULE",
-                    f"{tmpl_name} must explicitly forbid passing worker reasoning chain.",
-                )
-            if "SPEC_LOCK" not in content or "{{GIT_DIFF}}" not in content:
-                report.add_error(
-                    "MISSING_REVIEWER_INPUTS",
-                    f"{tmpl_name} must bind SPEC_LOCK and {{GIT_DIFF}}.",
-                )
-
-    return report
-
+    from dispatch_template_checks import self_check_templates as check
+    return check(repo_root)
 
 def validate_envelope_data(data: dict[str, Any], source: str = "<envelope>") -> ValidationReport:
     """Validate a dispatch envelope dictionary fail-closed."""
@@ -725,11 +569,13 @@ def validate_envelope_data(data: dict[str, Any], source: str = "<envelope>") -> 
 
     return report
 
-
 def validate_evidence_data(
     data: dict[str, Any],
     envelope: dict[str, Any] | None = None,
     source: str = "<evidence>",
+    repo_root: Path | None = None,
+    base_sha: str | None = None,
+    head_sha: str | None = None,
 ) -> ValidationReport:
     """Validate a delivery evidence dictionary fail-closed, optionally against its envelope."""
     report = ValidationReport(target=source)
@@ -750,6 +596,9 @@ def validate_evidence_data(
         "task_id",
         "spec_sha",
         "commit_sha",
+        "git_tree_sha",
+        "collector_mode",
+        "evidence_digest",
         "clause_ids",
         "changed_files",
         "command_results",
@@ -796,6 +645,27 @@ def validate_evidence_data(
                 f"INVALID_{sha_field.upper()}",
                 f"{sha_field} must be a 40-char lowercase hex SHA, got {sha_val!r}.",
             )
+    for sha_field in ("spec_sha", "commit_sha", "git_tree_sha", "evidence_digest"):
+        value = data.get(sha_field)
+        expected_len = 40 if sha_field in ("spec_sha", "commit_sha", "git_tree_sha") else 64
+        if isinstance(value, str) and len(value) == expected_len and set(value) == {"0"}:
+            report.add_error("PLACEHOLDER_HASH_FORBIDDEN", f"{sha_field} must not be an all-zero placeholder.")
+        if value is not None and (not isinstance(value, str) or len(value) != expected_len or not re.fullmatch(r"[0-9a-f]+", value)):
+            report.add_error(f"INVALID_{sha_field.upper()}", f"{sha_field} must be a {expected_len}-character lowercase hexadecimal digest.")
+    if data.get("collector_mode") != "trusted_runner":
+        report.add_error("UNTRUSTED_EVIDENCE_COLLECTOR", "Evidence must be produced by collector_mode='trusted_runner'.")
+    for idx, item in enumerate(data.get("command_results", []) if isinstance(data.get("command_results"), list) else []):
+        if isinstance(item, dict):
+            for field in ("stdout_sha256", "stderr_sha256"):
+                digest = item.get(field)
+                if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest) or digest == "0" * 64:
+                    report.add_error("INVALID_COMMAND_OUTPUT_DIGEST", f"command_results[{idx}].{field} must be a nonzero SHA-256 digest.")
+    supplied_digest = data.get("evidence_digest")
+    if repo_root is not None and isinstance(supplied_digest, str):
+        digest_payload = {k: v for k, v in data.items() if k != "evidence_digest"}
+        canonical = json.dumps(digest_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        if hashlib.sha256(canonical).hexdigest() != supplied_digest:
+            report.add_error("EVIDENCE_DIGEST_MISMATCH", "evidence_digest does not match canonical evidence payload.")
 
     # clause_ids
     clause_ids = data.get("clause_ids")
@@ -1067,117 +937,51 @@ def validate_evidence_data(
                     f"verdict='PASS' missing required_commands in command_results: {missing_cmds}.",
                 )
 
+    if bool(base_sha) != bool(head_sha) or (repo_root is not None and (not base_sha or not head_sha)):
+        report.add_error("INCOMPLETE_GIT_BINDING", "Git binding requires --repo-root, --base-sha, and --head-sha together.")
+    elif repo_root is not None and base_sha and head_sha:
+        def git_out(*args: str) -> bytes | None:
+            proc = subprocess.run(["git", "-C", str(repo_root), *args], capture_output=True, check=False)
+            if proc.returncode != 0:
+                report.add_error("GIT_BINDING_FAILED", f"git {' '.join(args)} failed: {proc.stderr.decode(errors='replace').strip()}")
+                return None
+            return proc.stdout
+        head_obj = git_out("rev-parse", f"{head_sha}^{{commit}}")
+        base_obj = git_out("rev-parse", f"{base_sha}^{{commit}}")
+        if head_obj is not None and base_obj is not None:
+            actual_head = head_obj.decode().strip()
+            if data.get("commit_sha") != actual_head:
+                report.add_error("EVIDENCE_COMMIT_MISMATCH", "commit_sha must equal the supplied head commit.")
+            tree_obj = git_out("rev-parse", f"{actual_head}^{{tree}}")
+            if tree_obj is not None and data.get("git_tree_sha") != tree_obj.decode().strip():
+                report.add_error("EVIDENCE_TREE_MISMATCH", "git_tree_sha does not match the actual commit tree.")
+            diff_obj = git_out("diff", "--name-only", f"{base_obj.decode().strip()}..{actual_head}")
+            if diff_obj is not None:
+                actual_files = sorted(line for line in diff_obj.decode().splitlines() if line)
+                reported_files = sorted(data.get("changed_files", [])) if _is_str_list(data.get("changed_files")) else []
+                if reported_files != actual_files:
+                    report.add_error("EVIDENCE_CHANGED_FILES_MISMATCH", "changed_files does not exactly match the Git diff.")
+
     return report
 
-
 def validate_envelope_file(path: Path) -> ValidationReport:
-    report = ValidationReport(target=str(path))
-    data = _load_json_file(path, report)
-    if data is None:
-        return report
-    return validate_envelope_data(data, source=str(path))
+    from dispatch_cli import validate_envelope_file as validate
+    return validate(path)
 
-
-def validate_evidence_file(path: Path, envelope_path: Path | None = None) -> ValidationReport:
-    report = ValidationReport(target=str(path))
-    evidence_data = _load_json_file(path, report)
-    if evidence_data is None:
-        return report
-
-    envelope_data: dict[str, Any] | None = None
-    if envelope_path is not None:
-        env_report = ValidationReport(target=str(envelope_path))
-        envelope_data = _load_json_file(envelope_path, env_report)
-        if not env_report.ok:
-            report.errors.extend(env_report.errors)
-            return report
-        env_validation = validate_envelope_data(envelope_data, source=str(envelope_path))
-        if not env_validation.ok:
-            report.errors.extend(env_validation.errors)
-            return report
-
-    return validate_evidence_data(evidence_data, envelope=envelope_data, source=str(path))
-
+def validate_evidence_file(path: Path, envelope_path: Path | None = None, repo_root: Path | None = None, base_sha: str | None = None, head_sha: str | None = None) -> ValidationReport:
+    from dispatch_cli import validate_evidence_file as validate
+    return validate(path, envelope_path=envelope_path, repo_root=repo_root, base_sha=base_sha, head_sha=head_sha)
 
 def _default_repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
-
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Fail-Closed validator for AutoDev Dispatch Envelopes, Delivery Evidence, and Prompt Templates."
-    )
-    parser.add_argument(
-        "--repo-root",
-        type=Path,
-        default=_default_repo_root(),
-        help="Repository root containing autodev/ (default: auto-detected).",
-    )
-    parser.add_argument(
-        "--self-check-templates",
-        action="store_true",
-        help="Validate all 4 prompt templates and both schema files.",
-    )
-    parser.add_argument(
-        "--validate-envelope",
-        type=Path,
-        default=None,
-        help="Path to a dispatch envelope JSON file to validate.",
-    )
-    parser.add_argument(
-        "--validate-evidence",
-        type=Path,
-        default=None,
-        help="Path to a delivery evidence JSON file to validate.",
-    )
-    parser.add_argument(
-        "--envelope",
-        type=Path,
-        default=None,
-        help="Optional companion dispatch envelope JSON for cross-validating delivery evidence.",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="json_output",
-        help="Emit validation report as JSON.",
-    )
-    return parser
-
+    from dispatch_cli import _build_parser as build
+    return build()
 
 def main(argv: list[str] | None = None) -> int:
-    parser = _build_parser()
-    args = parser.parse_args(argv)
-
-    if not args.self_check_templates and args.validate_envelope is None and args.validate_evidence is None:
-        parser.error("At least one of --self-check-templates, --validate-envelope, or --validate-evidence is required.")
-
-    reports: list[ValidationReport] = []
-
-    if args.self_check_templates:
-        reports.append(self_check_templates(args.repo_root))
-
-    if args.validate_envelope is not None:
-        reports.append(validate_envelope_file(args.validate_envelope))
-
-    if args.validate_evidence is not None:
-        companion_envelope = args.envelope or args.validate_envelope
-        reports.append(validate_evidence_file(args.validate_evidence, envelope_path=companion_envelope))
-
-    all_ok = all(r.ok for r in reports)
-
-    if args.json_output:
-        payload = {"ok": all_ok, "reports": [r.to_dict() for r in reports]}
-        print(json.dumps(payload, indent=2, ensure_ascii=False))
-    else:
-        for rep in reports:
-            status = "PASS" if rep.ok else "FAIL"
-            print(f"[{status}] {rep.target} (checked={len(rep.checked_items)}, errors={len(rep.errors)})")
-            for err in rep.errors:
-                print(f"  - {err}")
-
-    return 0 if all_ok else 1
-
+    from dispatch_cli import main as run
+    return run(argv)
 
 if __name__ == "__main__":
     sys.exit(main())

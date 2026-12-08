@@ -201,10 +201,20 @@ def validate_spec_lock(spec_lock: dict[str, Any], lock_path: Path, findings: lis
             )
         else:
             protected_paths = protected_paths | set(p_paths)
-            if "spec-lock/SPEC_LOCK.json" not in p_paths:
-                findings.append(
-                    Finding("SPEC_LOCK_POLICY_VIOLATION", "spec-lock/SPEC_LOCK.json must be in protected_paths", str(lock_path))
-                )
+            required_trust_roots = {
+                "spec-lock/SPEC_LOCK.json", "spec-lock/spec_lock.schema.json", "spec-lock/clause_registry.json",
+                ".github/workflows/autodev-gate.yml", "autodev/scripts/verify_spec_lock.py",
+                "autodev/scripts/verify_dispatch_contract.py", "autodev/scripts/verify_wave_topology.py",
+                "autodev/scripts/verify_alignment_gates.py", "autodev/scripts/verify_autodev_control_plane.py",
+                "autodev/scripts/collect_delivery_evidence.py", "autodev/scripts/dispatch_cli.py",
+                "autodev/scripts/dispatch_template_checks.py", "autodev/schemas/dispatch_envelope.schema.json",
+                "autodev/schemas/delivery_evidence.schema.json", "autodev/schemas/spec_gap_report.schema.json",
+                "autodev/topology/wave_dag.json", "autodev/topology/mutex_domains.json",
+                "autodev/alignment/alignment_gates.json",
+            }
+            missing_roots = sorted(required_trust_roots - set(p_paths))
+            if missing_roots:
+                findings.append(Finding("SPEC_LOCK_TRUST_ROOT_INCOMPLETE", f"protected_paths omits trust roots: {missing_roots}", str(lock_path)))
 
     pinned_paths: set[str] = set()
     pinned_files = spec_lock.get("pinned_files")
@@ -230,6 +240,8 @@ def validate_spec_lock(spec_lock: dict[str, Any], lock_path: Path, findings: lis
 
             if not isinstance(digest, str) or not SHA256_RE.match(digest):
                 findings.append(Finding("SPEC_LOCK_INVALID_SHA256", f"Invalid sha256 for {p!r}: {digest!r}", str(lock_path)))
+            elif digest == "0" * 64:
+                findings.append(Finding("SPEC_LOCK_PLACEHOLDER_SHA256", f"All-zero placeholder digest is forbidden for {p!r}", str(lock_path)))
             if category not in VALID_PINNED_CATEGORIES:
                 findings.append(Finding("SPEC_LOCK_INVALID_CATEGORY", f"Invalid category for {p!r}: {category!r}", str(lock_path)))
             if auth_level not in VALID_AUTHORITY_LEVELS:
@@ -488,6 +500,17 @@ def validate_git_diff_protection(
     allow_spec_bump: bool,
     findings: list[Finding],
 ) -> None:
+    base_commit = subprocess.run(
+        ["git", "-C", str(repo_root), "cat-file", "-e", f"{base_sha}^{{commit}}"],
+        capture_output=True, text=True, check=False,
+    )
+    if base_commit.returncode != 0:
+        findings.append(Finding("MISSING_BASE_COMMIT", f"Base commit object unavailable: {base_sha}", str(repo_root)))
+        return
+    base_has_lock = subprocess.run(
+        ["git", "-C", str(repo_root), "cat-file", "-e", f"{base_sha}:spec-lock/SPEC_LOCK.json"],
+        capture_output=True, text=True, check=False,
+    ).returncode == 0
     cmd = ["git", "-C", str(repo_root), "diff", "--name-only", f"{base_sha}..{head_sha}"]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
@@ -506,7 +529,7 @@ def validate_git_diff_protection(
         return
 
     changed_files = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
-    touched_protected = sorted(p for p in changed_files if p in protected_paths)
+    touched_protected = sorted(p for p in changed_files if p in protected_paths) if base_has_lock else []
 
     if touched_protected and not allow_spec_bump:
         findings.append(
@@ -521,6 +544,42 @@ def validate_git_diff_protection(
             )
         )
 
+
+
+def verify_upstream_objects(spec_lock: dict[str, Any], upstream_repo_root: Path | None, required: bool, findings: list[Finding], lock_path: Path) -> None:
+    """Verify pinned tag and file bytes from Git objects, never the upstream worktree."""
+    if upstream_repo_root is None:
+        if required:
+            findings.append(Finding("UPSTREAM_REPO_REQUIRED", "--require-upstream-verify requires --upstream-repo-root", str(lock_path)))
+        return
+    if not upstream_repo_root.is_dir():
+        findings.append(Finding("UPSTREAM_REPO_INVALID", f"Upstream repository is not a directory: {upstream_repo_root}", str(lock_path)))
+        return
+    upstream = spec_lock.get("upstream_repo", {})
+    commit_sha = upstream.get("commit_sha") if isinstance(upstream, dict) else None
+    tag = upstream.get("tag") if isinstance(upstream, dict) else None
+    if not isinstance(commit_sha, str) or not COMMIT_SHA40_RE.fullmatch(commit_sha) or not isinstance(tag, str):
+        return
+    tag_proc = subprocess.run(["git", "-C", str(upstream_repo_root), "rev-parse", f"{tag}^{{commit}}"], capture_output=True, text=True, check=False)
+    if tag_proc.returncode != 0 or tag_proc.stdout.strip() != commit_sha:
+        findings.append(Finding("UPSTREAM_TAG_COMMIT_MISMATCH", f"Tag {tag!r} does not resolve to pinned commit {commit_sha}", str(lock_path)))
+        return
+    import hashlib
+    for item in spec_lock.get("pinned_files", []):
+        if not isinstance(item, dict):
+            continue
+        rel, expected = item.get("path"), item.get("sha256")
+        if not is_safe_relative_path(rel) or not isinstance(expected, str) or not SHA256_RE.fullmatch(expected):
+            continue
+        if expected == "0" * 64:
+            continue
+        obj = subprocess.run(["git", "-C", str(upstream_repo_root), "show", f"{commit_sha}:{rel}"], capture_output=True, check=False)
+        if obj.returncode != 0:
+            findings.append(Finding("UPSTREAM_PINNED_FILE_MISSING", f"Pinned Git object is missing: {rel}", str(lock_path)))
+            continue
+        actual = hashlib.sha256(obj.stdout).hexdigest()
+        if actual != expected:
+            findings.append(Finding("UPSTREAM_PINNED_HASH_MISMATCH", f"Pinned bytes mismatch for {rel}: expected {expected}, got {actual}", str(lock_path)))
 
 def validate_gap_report(
     gap_path: Path,
@@ -652,6 +711,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--clause-registry", default=None, help="Optional override path to clause_registry.json")
     parser.add_argument("--base-sha", default=None, help="Base git ref/SHA for diff anti-tampering check")
     parser.add_argument("--head-sha", default=None, help="Head git ref/SHA for diff anti-tampering check")
+    parser.add_argument("--upstream-repo-root", default=None, help="Read-only upstream Git repository used for immutable object verification")
+    parser.add_argument("--require-upstream-verify", action="store_true", help="Fail closed unless upstream tag and pinned Git objects verify")
     parser.add_argument(
         "--allow-spec-bump",
         action="store_true",
@@ -701,6 +762,7 @@ def run_verification(args: argparse.Namespace) -> tuple[int, list[Finding]]:
 
     if spec_lock_data is not None:
         upstream_sha, pinned_paths, protected_paths = validate_spec_lock(spec_lock_data, spec_lock_path, findings)
+        verify_upstream_objects(spec_lock_data, Path(args.upstream_repo_root).resolve() if args.upstream_repo_root else None, bool(args.require_upstream_verify), findings, spec_lock_path)
 
     registry_data = load_json_object(registry_path, "clause_registry.json", findings)
     if registry_data is not None:

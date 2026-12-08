@@ -13,28 +13,20 @@
 
 ---
 
-## 2. 从单 Crate 平滑迁移至 14-Crate Workspace 的演进策略
+## 2. Wave 0 原子 Workspace 引导边界（Atomic Workspace Bootstrap）
 
-当前仓库中 `AiMemoryBrain/Cargo.toml` 定义单一包 `d_unicode_validator`（`edition = "2024"`、`rust-version = "1.85"`、精确锁死版本依赖及独立 `AiMemoryBrain/Cargo.lock`）。若直接将 `AiMemoryBrain/Cargo.toml` 改写为虚拟 `[workspace]` 或迁移 `src/`，会立即触发以下破坏：
-- `working-directory: AiMemoryBrain` 下的 `cargo build --locked --lib` 失效；
-- `sha256sum src/d_predicates.rs tests/f1_scenario_clause_mapping.rs Cargo.lock` 路径断裂或锁文件漂移；
-- `governance_gate.py` 基线文件定位与 G-04 校验失败。
+Wave 0 的 Workspace 迁移是一个**单一、原子、不可拆分的治理边界**，由一个集成 PR 同步完成，禁止分阶段建立新旧双锁状态。机器可读约束位于 `wave_dag.json.workspace_bootstrap`，并由控制面一致性门禁保护。
 
-因此采用**三阶段双轨平滑演进策略**，将现有 `d_unicode_validator` 锚定为 Wave 0 成员：
+该唯一迁移 PR 必须在同一提交序列中完成以下事项：
+1. 在仓库根建立 Workspace `Cargo.toml`，统一声明 14 个目标 crate 成员、`resolver = "2"`、统一 package 元数据及 `[workspace.dependencies]`；既有 `AiMemoryBrain/` 单 crate 作为 Wave 0 legacy anchor 以明确的兼容方式接入/隔离。
+2. 将 `AiMemoryBrain/Cargo.lock` 迁移为**唯一权威根级 `Cargo.lock`**，并确保全仓不存在新旧双 `Cargo.lock` 并存的中间验收状态。
+3. 同步切换 `build-and-test.yml` 的 Cargo 缓存键、工作目录、锁文件定位与 SHA-256 证据路径；迁移提交必须保留原有锁定依赖及治理证据的可验证性。
+4. 一次性创建 `wave_dag.json.workspace_bootstrap.target_crates` 中全部 14 个目标 crate 的最小空壳（`Cargo.toml`、`src/lib.rs`、必要测试目录），不得将 crate 骨架注册拆散到后续并行 Worker。
+5. 预声明所有共享 `[workspace.dependencies]` 依赖版本，避免后续 Worker 各自修改共享清单或争抢锁文件。
 
-### 阶段 A：仓库根虚拟 Workspace 并行接入（Wave 0 准入期）
-- **保留 `AiMemoryBrain/` 原地不动**：不修改 `AiMemoryBrain/Cargo.toml`、`AiMemoryBrain/Cargo.lock`、`AiMemoryBrain/src/**`、`AiMemoryBrain/tests/**` 与 `AiMemoryBrain/governance/**`。
-- **在仓库根目录引入独立 `Cargo.toml` + `crates/*`**：
-  - 根 `Cargo.toml` 声明 `[workspace]`，`resolver = "2"`，初始 `members = ["crates/memory-domain", "crates/bmcp-protocol"]`，并在 `[workspace]` 中通过 `exclude = ["AiMemoryBrain"]` 显式隔离 `AiMemoryBrain/`，使 `AiMemoryBrain/Cargo.lock` 与根 `Cargo.lock` 在迁移早期互不干扰。
-  - 新增独立 CI job（如 `workspace-build-and-test`）在仓库根执行 `cargo test --workspace --locked`，而既有 `build-and-test.yml` 继续在 `AiMemoryBrain/` 目录以原命令零改动运行。
-- **`d_unicode_validator` 挂接方式**：在 `wave_dag.json` 中以 `role: "legacy_anchor"` 归入 Wave 0（依赖 `[]`），其 D-contract Unicode 15.1.0 规范化与 `receipt.rs` 证据能力通过稳定接口或只读协议契约对接 `inv-applied-attestation`。
+**原子验收条件：** 根 Workspace manifest、单一权威锁文件、CI 缓存/证据路径与 14 个 crate 空壳必须同时存在且互相一致；任何部分迁移、双锁并存或 CI 证据路径未同步的提交均不可合并。
 
-### 阶段 B：逐波次成员注册与双锁受控演进（Wave 1 ~ Wave 4）
-- 每完成一个 Wave 的 crate 开发与测试，由单一持有 `L2` 锁（`l2-workspace-cargo-lock`）的集成任务将新 crate 注册进根 `Cargo.toml` 的 `members` 列表，并同步更新根 `Cargo.lock`。
-- `crates/` 下各 crate 统一继承根 `[workspace.package]`（`edition = "2024"`、`rust-version = "1.85"`、`license = "Apache-2.0"`）与 `[workspace.dependencies]`，避免传递依赖版本分叉。
-
-### 阶段 C：统一 Workspace 收敛（Wave 4 完成后，可选治理审批）
-- 当 14 个新 crate 在根 Workspace 全量绿灯且通过 BMCP 一致性套件后，如需将 `d_unicode_validator` 正式纳入根 Workspace `members`，须通过独立架构决策记录（新 `DEC-*` 文件，绝不修改 `DEC-RD-2026-11-20-001.md`）同步升级 `build-and-test.yml` 的工作目录与 `Cargo.lock` 摘要路径，确保单一原子提交内 `--locked` 与 `governance_gate.py` 同时绿灯。
+**Wave 1+ 并发边界：** 原子引导 PR 合入并冻结后，Worker 只允许修改分配给自己的 crate `src/` 与 `tests/`；共享 `Cargo.toml`、`Cargo.lock`、CI 与跨 crate 配置由持有 L2 锁的集成任务串行修改。这样 Wave 1+ 的功能并发不再争抢 Workspace 锁文件。
 
 ---
 

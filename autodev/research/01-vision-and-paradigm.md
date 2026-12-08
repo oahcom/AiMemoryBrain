@@ -6,7 +6,7 @@ normative_authority: none (non-normative background research; does not override 
 
 # AI 记忆基础设施的项目理念、产品范式与终局方向深度调研（截至 2026 年 12 月）
 
-> **调研目标**：服务于 `oahcom/AiMemoryBrain`（模型无关、可治理、持久化 AI Agent 记忆权威层）的顶层理念锚定、差异化定位与初期北极星指标设计。  
+> **调研目标**：服务于 `oahcom/AiMemoryBrain`（模型无关、可治理、持久化 AI Agent 记忆权威层）的顶层理念锚定、差异化定位与初期北极星指标设计。
 > **时间锚点**：截至 2026 年 12 月 9 日业界与学术前沿一手资料。
 
 ## 一、行业范式演进（2025–2026）：从“检索插件”到“记忆权威层”的四道分水岭
@@ -15,16 +15,16 @@ normative_authority: none (non-normative background research; does not override 
 
 在工程与产业界，这一演进呈现出四道清晰的分水岭：
 
-1. **召回准确率竞赛终结，战场转向成本、延迟、失效语义与合规边界**  
+1. **召回准确率竞赛终结，战场转向成本、延迟、失效语义与合规边界**
    2025 年行业争论的核心是“图结构能否在 LoCoMo / LongMemEval 上击败扁平向量检索”。到 2026 年下半年，[Particula Tech 的 2026 实测评估](https://particula.tech/blog/agent-memory-frameworks-tested-mem0-zep-letta-cognee-2026) 指出，LoCoMo 与 LongMemEval（平均约 115K tokens）均已在 90%–95% 区间饱和，真正拉开代差的已不再是刷榜分数，而是 **部署边界、单轮 Token 税与 p50 延迟、事实失效（Invalidation）发生的位置，以及企业级合规认证**。同时，在面向千万级 Token 长程对话的 **BEAM** 基准上，所有主流方案均出现断崖式下跌（如 10M 设置下 Mem0 降至 0.486，Cognee 经专项调参后最高仅 0.67），证明“数月级跨会话累积记忆”仍未被真正攻克。
 
-2. **“后台做梦 / 离线整理（Sleep-time / Dreaming）”成为全行业共识**  
+2. **“后台做梦 / 离线整理（Sleep-time / Dreaming）”成为全行业共识**
    单靠对话热路径（hot-path）实时写入已无法解决记忆陈旧与冲突。2025 年 4 月 Letta 提出 [Sleep-time Compute (arXiv:2504.13171)](https://www.letta.com/blog/sleep-time-compute/)；2026 年 5 月 Anthropic 在 Claude Managed Agents 中推出 [Dreams 研究预览](https://docs.anthropic.com/en/release-notes/overview)，后台读取记忆库与历史会话并重组、合并重复项、替换过期条目；2026 年 6 月 OpenAI 正式发布 [ChatGPT Dreaming V3](https://openai.com/index/chatgpt-memory-dreaming/)，将离线记忆合成算力成本压缩约 5 倍并自动推进时间态（如将“7 月去新加坡”在行程结束后改写为“2026 年 7 月去过新加坡”）。然而，[Graph-Native Cognitive Memory (arXiv:2603.17244)](https://arxiv.org/pdf/2603.17244) 警示：缺乏熔断、干跑校验与审计报告的离线重写极易导致静默记忆腐化。
 
-3. **“文件系统 + Git”反击专用记忆库，“零 Token 记忆操作”挑战生成式提取**  
+3. **“文件系统 + Git”反击专用记忆库，“零 Token 记忆操作”挑战生成式提取**
    2025 年 8 月 Letta 发表 [Is a Filesystem All You Need?](https://www.letta.com/blog/benchmarking-ai-agent-memory/)，证明仅用普通文件存储对话历史即可在 LoCoMo 拿到 74.0%；2026 年 2 月 Letta 彻底放弃服务端 `core_memory_replace` 工具，全面转向基于 Git 的 [Context Repositories (MemFS)](https://www.letta.com/blog/context-repositories/)。同期，面向跨工具开发者的开源项目 [AI Memory (akitaonrails/ai-memory)](https://ai.miraheze.org/wiki/AI_Memory) 以 Rust 单二进制 + Git Markdown Wiki + SQLite FTS5 在 2026 年 5–9 月迅速斩获约 9,100 Stars，默认 **零 LLM 调用**。学术界也在 2026 年 7 月提出 [Zero-Mem (arXiv:2607.29377)](https://arxiv.org/html/2607.29377v1)，通过保留原始交互轨迹并构建关系视图与时序视图，在不生成中间摘要的前提下消除记忆操作 Token 消耗并将延迟降低 57.6%。
 
-4. **“租用模型，拥有记忆（Rent the LLM, Own the Memory）”成为企业级终局共识**  
+4. **“租用模型，拥有记忆（Rent the LLM, Own the Memory）”成为企业级终局共识**
    随着 2026 年 8 月 **EU AI Act 高风险系统条款全面生效**（见 [Kestra 合规趋势分析](https://kestra.io/blogs/2025-data-engineering-and-ai-trends)），以及前沿模型快速商品化，[SuperLocalMemory 4.0 (arXiv:2608.08253)](https://arxiv.org/pdf/2608.08253) 精准概括了这一历史转向：基础模型正在收敛为可随时替换的“租用算力”，组织真正沉淀且必须掌控的核心资产是 **记忆本身（上下文、决策、实体、技能与溯源链）**；[Memory as Ontology (arXiv:2603.04740)](https://arxiv.org/html/2603.04740v1) 则进一步主张将记忆从“CRUD 工具模块”升格为内建治理、连续性与权利边界的底层本体。
 
 ## 二、主流标杆横向剖析（2026 最新格局）

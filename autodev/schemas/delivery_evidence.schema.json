@@ -21,7 +21,10 @@
     "public_api_changes",
     "clause_verification",
     "verdict",
-    "generated_at"
+    "generated_at",
+    "git_tree_sha",
+    "collector_mode",
+    "evidence_digest"
   ],
   "properties": {
     "schema_version": {
@@ -65,7 +68,7 @@
     },
     "spec_sha": {
       "type": "string",
-      "pattern": "^[0-9a-f]{40}$"
+      "pattern": "^(?!0{40}$)[0-9a-f]{40}$"
     },
     "commit_sha": {
       "type": "string",
@@ -98,7 +101,9 @@
           "command",
           "exit_code",
           "duration_ms",
-          "required"
+          "required",
+          "stdout_sha256",
+          "stderr_sha256"
         ],
         "properties": {
           "command": {
@@ -117,11 +122,15 @@
           },
           "stdout_sha256": {
             "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
+            "pattern": "^(?!0{64}$)[0-9a-f]{64}$"
           },
           "summary": {
             "type": "string",
             "maxLength": 512
+          },
+          "stderr_sha256": {
+            "type": "string",
+            "pattern": "^(?!0{64}$)[0-9a-f]{64}$"
           }
         }
       }
@@ -293,6 +302,18 @@
     "generated_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "git_tree_sha": {
+      "type": "string",
+      "pattern": "^(?!0{40}$)[0-9a-f]{40}$"
+    },
+    "collector_mode": {
+      "type": "string",
+      "const": "trusted_runner"
+    },
+    "evidence_digest": {
+      "type": "string",
+      "pattern": "^(?!0{64}$)[0-9a-f]{64}$"
     }
   },
   "allOf": [

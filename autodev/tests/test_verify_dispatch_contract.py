@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import hashlib
+import subprocess
 import json
 from pathlib import Path
 import shutil
@@ -84,7 +86,7 @@ def make_valid_reviewer_envelope() -> dict:
 
 
 def make_valid_evidence() -> dict:
-    return {
+    evidence = {
         "schema_version": "1.0.0",
         "evidence_id": "evi-wave01-t02-01",
         "envelope_id": "env-wave01-t02",
@@ -94,6 +96,9 @@ def make_valid_evidence() -> dict:
         "task_id": "task-pillar2-impl",
         "spec_sha": VALID_SPEC_SHA,
         "commit_sha": VALID_COMMIT_SHA,
+        "git_tree_sha": "a" * 40,
+        "collector_mode": "trusted_runner",
+        "evidence_digest": "b" * 64,
         "clause_ids": ["SPEC-MEM-001", "SPEC-MEM-002"],
         "changed_files": [
             "crates/amb-core/src/memory.rs",
@@ -106,6 +111,7 @@ def make_valid_evidence() -> dict:
                 "duration_ms": 1450,
                 "required": True,
                 "stdout_sha256": VALID_STDOUT_SHA256,
+                "stderr_sha256": "fedcba9876543210" * 4,
                 "summary": "12 passed; 0 failed",
             },
             {
@@ -114,6 +120,7 @@ def make_valid_evidence() -> dict:
                 "duration_ms": 25,
                 "required": True,
                 "stdout_sha256": VALID_STDOUT_SHA256,
+                "stderr_sha256": "fedcba9876543210" * 4,
                 "summary": "clean",
             },
         ],
@@ -142,6 +149,9 @@ def make_valid_evidence() -> dict:
         "spec_gap_report": None,
         "generated_at": "2026-12-09T00:05:00Z",
     }
+    payload = {k: v for k, v in evidence.items() if k != "evidence_digest"}
+    evidence["evidence_digest"] = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+    return evidence
 
 
 class TestTemplateSelfCheck(unittest.TestCase):
@@ -327,6 +337,84 @@ class TestEvidenceValidation(unittest.TestCase):
         self.assertFalse(rep.ok)
         self.assertTrue(any("FORGED_PASS_BLOCKING_FINDINGS" in e for e in rep.errors))
 
+
+    def test_git_binding_rejects_forged_commit_and_accepts_trusted_collector_output(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
+            (root / "tracked.txt").write_text("base\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "tracked.txt"], check=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+            base = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            (root / "tracked.txt").write_text("head\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "commit", "-am", "head"], check=True, capture_output=True)
+            head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            tree = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD^{tree}"], text=True).strip()
+            env = make_valid_worker_envelope()
+            env["allowed_write_globs"] = ["tracked.txt"]
+            env["required_commands"] = ["true"]
+            env_path = root / "envelope.json"
+            env_path.write_text(json.dumps(env), encoding="utf-8")
+            out = root / "evidence.json"
+            from collect_delivery_evidence import collect
+            from collect_delivery_evidence import canonical_digest
+            evi = collect(root, base, head, env_path)
+            self.assertEqual(evi["changed_files"], ["tracked.txt"])
+            rep = vdc.validate_evidence_data(evi, envelope=env, repo_root=root, base_sha=base, head_sha=head)
+            self.assertTrue(rep.ok, f"trusted collector evidence should bind to Git: {rep.errors}")
+            evidence_path = root / "evidence.json"
+            evidence_path.write_text(json.dumps(evi), encoding="utf-8")
+            self.assertEqual(vdc.main(["--validate-evidence", str(evidence_path), "--envelope", str(env_path), "--repo-root", str(root), "--base-sha", base, "--head-sha", head]), 0)
+            forged = copy.deepcopy(evi)
+            forged["commit_sha"] = "f" * 40
+            forged["evidence_digest"] = canonical_digest(forged)
+            rep = vdc.validate_evidence_data(forged, envelope=env, repo_root=root, base_sha=base, head_sha=head)
+            self.assertFalse(rep.ok)
+            self.assertTrue(any("EVIDENCE_COMMIT_MISMATCH" in e for e in rep.errors))
+            forged = copy.deepcopy(evi)
+            forged["changed_files"] = []
+            forged["evidence_digest"] = canonical_digest(forged)
+            rep = vdc.validate_evidence_data(forged, envelope=env, repo_root=root, base_sha=base, head_sha=head)
+            self.assertTrue(any("EVIDENCE_CHANGED_FILES_MISMATCH" in e for e in rep.errors))
+
+    def test_worker_self_reported_forged_pass_evidence_blocked_by_git_binding(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
+            (root / "tracked.txt").write_text("before\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "tracked.txt"], check=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+            base = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            (root / "tracked.txt").write_text("after\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "commit", "-am", "head"], check=True, capture_output=True)
+            head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            evidence = make_valid_evidence()
+            evidence["commit_sha"] = "f" * 40
+            evidence["git_tree_sha"] = "0" * 40
+            evidence["changed_files"] = ["tracked.txt"]
+            evidence["command_results"][0]["command"] = "not-actually-executed"
+            evidence["command_results"][0]["exit_code"] = 0
+            evidence["command_results"][0]["stdout_sha256"] = "0" * 64
+            evidence["command_results"][0]["stderr_sha256"] = "0" * 64
+            evidence["verdict"] = "PASS"
+            payload = {k: v for k, v in evidence.items() if k != "evidence_digest"}
+            evidence["evidence_digest"] = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+            rep = vdc.validate_evidence_data(evidence, repo_root=root, base_sha=base, head_sha=head)
+            self.assertFalse(rep.ok)
+            joined = "\n".join(rep.errors)
+            self.assertIn("EVIDENCE_COMMIT_MISMATCH", joined)
+            self.assertIn("PLACEHOLDER_HASH_FORBIDDEN", joined)
+
+    def test_all_zero_evidence_hashes_rejected(self) -> None:
+        evidence = make_valid_evidence()
+        evidence["git_tree_sha"] = "0" * 40
+        rep = vdc.validate_evidence_data(evidence)
+        self.assertFalse(rep.ok)
+        self.assertTrue(any("PLACEHOLDER_HASH_FORBIDDEN" in e for e in rep.errors))
 
     def test_anti_reward_hacking_blocks_worker_impl_acceptance_baseline_edits(self) -> None:
         env = make_valid_worker_envelope()

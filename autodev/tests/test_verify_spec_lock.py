@@ -248,6 +248,90 @@ class TestVerifySpecLock(unittest.TestCase):
         self.assertIn("GAP_REPORT_INVALID_WORKAROUNDS", codes)
         self.assertIn("GAP_REPORT_MISSING_FIELDS", codes)
 
+    def test_zero_placeholder_hash_rejected_even_without_upstream(self) -> None:
+        bad = copy.deepcopy(self.spec_lock)
+        bad["pinned_files"][0]["sha256"] = "0" * 64
+        self.spec_lock_path.write_text(json.dumps(bad), encoding="utf-8")
+        rc, findings = self._run()
+        self.assertNotEqual(rc, 0)
+        self.assertIn("SPEC_LOCK_PLACEHOLDER_SHA256", {f.code for f in findings})
+
+    def test_real_upstream_git_tag_and_object_bytes_verified(self) -> None:
+        upstream = self.root / "upstream"
+        upstream.mkdir()
+        _git(upstream, "init")
+        _git(upstream, "config", "user.name", "Upstream Test")
+        _git(upstream, "config", "user.email", "upstream@example.invalid")
+        lock = copy.deepcopy(self.spec_lock)
+        pinned = []
+        import hashlib
+        for item in lock["pinned_files"]:
+            rel = item["path"]
+            target = upstream / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            raw = ("authoritative bytes for " + rel + "\n").encode()
+            target.write_bytes(raw)
+            item["sha256"] = hashlib.sha256(raw).hexdigest()
+            pinned.append(rel)
+        _git(upstream, "add", ".")
+        _git(upstream, "commit", "-m", "upstream baseline")
+        commit = _git(upstream, "rev-parse", "HEAD")
+        _git(upstream, "tag", "v2026.12.09")
+        lock["upstream_repo"]["commit_sha"] = commit
+        lock["upstream_repo"]["tag"] = "v2026.12.09"
+        lock["spec_bump_history"][-1]["to_commit_sha"] = commit
+        lock["spec_bump_history"][-1]["tag"] = "v2026.12.09"
+        self.spec_lock_path.write_text(json.dumps(lock, indent=2), encoding="utf-8")
+        reg = copy.deepcopy(self.registry)
+        reg["upstream_commit_sha"] = commit
+        reg["upstream_tag"] = "v2026.12.09"
+        self.registry_path.write_text(json.dumps(reg, indent=2), encoding="utf-8")
+        rc, findings = self._run("--upstream-repo-root", str(upstream), "--require-upstream-verify")
+        self.assertEqual(rc, 0, f"real upstream objects should verify: {findings}")
+        target = upstream / pinned[0]
+        target.write_text("tampered working tree only\n", encoding="utf-8")
+        rc, findings = self._run("--upstream-repo-root", str(upstream), "--require-upstream-verify")
+        self.assertEqual(rc, 0, f"dirty upstream worktree must not affect Git-object verification: {findings}")
+        # A false digest must fail against immutable Git object bytes.
+        lock["pinned_files"][0]["sha256"] = "1" * 64
+        self.spec_lock_path.write_text(json.dumps(lock, indent=2), encoding="utf-8")
+        rc, findings = self._run("--upstream-repo-root", str(upstream), "--require-upstream-verify")
+        self.assertNotEqual(rc, 0)
+        self.assertIn("UPSTREAM_PINNED_HASH_MISMATCH", {f.code for f in findings})
+
+    def test_protected_clause_registry_and_gate_script_changes_blocked(self) -> None:
+        base = self._init_git_repo()
+        for rel in ("spec-lock/clause_registry.json", "autodev/scripts/verify_spec_lock.py"):
+            path = self.root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("modified\n", encoding="utf-8")
+        _git(self.root, "add", ".")
+        _git(self.root, "commit", "-m", "modify trust root")
+        head = _git(self.root, "rev-parse", "HEAD")
+        rc, findings = self._run("--base-sha", base, "--head-sha", head)
+        self.assertNotEqual(rc, 0)
+        self.assertIn("UNAUTHORIZED_SPEC_LOCK_CHANGE", {f.code for f in findings})
+
+    def test_initial_bootstrap_allowed_only_when_base_commit_lacks_spec_lock(self) -> None:
+        _git(self.root, "init")
+        _git(self.root, "config", "user.name", "Test Bot")
+        _git(self.root, "config", "user.email", "test@oahcom.local")
+        shutil.rmtree(self.root / "spec-lock")
+        _git(self.root, "add", ".")
+        _git(self.root, "commit", "-m", "pre-spec-lock baseline")
+        base = _git(self.root, "rev-parse", "HEAD")
+        shutil.copytree(REPO_ROOT / "spec-lock", self.root / "spec-lock")
+        _git(self.root, "add", "spec-lock")
+        _git(self.root, "commit", "-m", "bootstrap spec lock")
+        head = _git(self.root, "rev-parse", "HEAD")
+        rc, findings = self._run("--base-sha", base, "--head-sha", head)
+        self.assertEqual(rc, 0, f"verified initial bootstrap should pass: {findings}")
+
+    def test_missing_base_commit_fails_closed(self) -> None:
+        rc, findings = self._run("--base-sha", "f" * 40, "--head-sha", "HEAD")
+        self.assertNotEqual(rc, 0)
+        self.assertIn("MISSING_BASE_COMMIT", {f.code for f in findings})
+
     def test_incomplete_diff_args_fail_closed(self) -> None:
         rc, findings = self._run("--base-sha", "HEAD")
         self.assertNotEqual(rc, 0)

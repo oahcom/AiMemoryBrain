@@ -114,7 +114,7 @@
         },
         "protected_paths": {
           "type": "array",
-          "minItems": 2,
+          "minItems": 18,
           "uniqueItems": true,
           "items": {
             "type": "string",

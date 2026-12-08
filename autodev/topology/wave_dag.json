@@ -414,5 +414,37 @@
       ],
       "invariants": []
     }
-  ]
+  ],
+  "workspace_bootstrap": {
+    "mode": "ATOMIC_WORKSPACE_BOOTSTRAP",
+    "wave": 0,
+    "required_single_pr": true,
+    "single_authoritative_cargo_lock": true,
+    "forbid_parallel_old_and_new_cargo_lock": true,
+    "required_atomic_changes": [
+      "root Cargo.toml workspace manifest",
+      "single authoritative root Cargo.lock migration",
+      "build-and-test.yml cache key and SHA-256 evidence path migration",
+      "14 target crate empty shells",
+      "all [workspace.dependencies] declarations"
+    ],
+    "target_crates": [
+      "memory-domain",
+      "bmcp-protocol",
+      "memory-authorization",
+      "memory-storage",
+      "memory-event-store",
+      "memory-context",
+      "memory-store",
+      "memory-storage-sqlite",
+      "agent-integration",
+      "memory-event-store-sqlite",
+      "memory-runtime",
+      "memory-compiler",
+      "bmcp-server",
+      "brain-cli"
+    ],
+    "required_invariant": "The migration PR must switch manifests, lockfile, CI cache/evidence paths, and all crate skeletons atomically; no partial dual-lock state is mergeable.",
+    "post_bootstrap_worker_boundary": "Wave 1+ workers may modify only their assigned crate src/ and tests/ paths; Cargo.toml, Cargo.lock, and shared CI remain serialized L2-owned integration work."
+  }
 }

@@ -21,7 +21,23 @@
     "spec_bump_protocol_version": "1.0.0",
     "protected_paths": [
       "spec-lock/SPEC_LOCK.json",
-      "spec-lock/spec_lock.schema.json"
+      "spec-lock/spec_lock.schema.json",
+      "spec-lock/clause_registry.json",
+      ".github/workflows/autodev-gate.yml",
+      "autodev/scripts/verify_spec_lock.py",
+      "autodev/scripts/verify_dispatch_contract.py",
+      "autodev/scripts/verify_wave_topology.py",
+      "autodev/scripts/verify_alignment_gates.py",
+      "autodev/scripts/verify_autodev_control_plane.py",
+      "autodev/scripts/collect_delivery_evidence.py",
+      "autodev/schemas/dispatch_envelope.schema.json",
+      "autodev/schemas/delivery_evidence.schema.json",
+      "autodev/schemas/spec_gap_report.schema.json",
+      "autodev/topology/wave_dag.json",
+      "autodev/topology/mutex_domains.json",
+      "autodev/alignment/alignment_gates.json",
+      "autodev/scripts/dispatch_cli.py",
+      "autodev/scripts/dispatch_template_checks.py"
     ]
   },
   "pinned_files": [
