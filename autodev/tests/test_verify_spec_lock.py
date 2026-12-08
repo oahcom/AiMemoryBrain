@@ -344,6 +344,37 @@ class TestVerifySpecLock(unittest.TestCase):
         self.assertNotEqual(code, 0, "control-plane authorization must not unlock spec_lock_paths")
         self.assertTrue(any(f.code == "UNAUTHORIZED_SPEC_LOCK_CHANGE" for f in findings), findings)
 
+    def test_spec_lock_data_path_only_accepts_spec_bump(self) -> None:
+        base = self._init_git_repo()
+        lock = json.loads(self.spec_lock_path.read_text(encoding="utf-8"))
+        lock["generated_at_utc"] = "2026-12-08T19:00:00Z"
+        self.spec_lock_path.write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
+        _git(self.root, "add", ".")
+        _git(self.root, "commit", "-m", "update spec lock data")
+        head = _git(self.root, "rev-parse", "HEAD")
+        code, findings = self._run("--base-sha", base, "--head-sha", head, "--allow-spec-bump")
+        self.assertEqual(code, 0, findings)
+
+    def test_schema_and_unknown_spec_lock_files_require_control_plane_label(self) -> None:
+        for rel in ("spec-lock/spec_lock.schema.json", "spec-lock/new_unrecognized.json"):
+            with self.subTest(path=rel):
+                self.tearDown(); self.setUp()
+                base = self._init_git_repo()
+                target = self.root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if target.exists():
+                    target.write_text(target.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+                else:
+                    target.write_text("{}\n", encoding="utf-8")
+                _git(self.root, "add", ".")
+                _git(self.root, "commit", "-m", "change control plane")
+                head = _git(self.root, "rev-parse", "HEAD")
+                code, findings = self._run("--base-sha", base, "--head-sha", head, "--allow-spec-bump")
+                self.assertNotEqual(code, 0, findings)
+                self.assertIn("UNAUTHORIZED_CONTROL_PLANE_CHANGE", {f.code for f in findings})
+                code, findings = self._run("--base-sha", base, "--head-sha", head, "--allow-control-plane-change")
+                self.assertEqual(code, 0, findings)
+
     def test_incomplete_diff_args_fail_closed(self) -> None:
         rc, findings = self._run("--base-sha", "HEAD")
         self.assertNotEqual(rc, 0)

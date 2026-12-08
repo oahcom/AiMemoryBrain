@@ -194,7 +194,7 @@ def validate_spec_lock(spec_lock: dict[str, Any], lock_path: Path, findings: lis
             findings.append(
                 Finding("SPEC_LOCK_POLICY_VIOLATION", "authority_policy.spec_bump_protocol_version must be '1.0.0'", str(lock_path))
             )
-        expected_spec_paths = ["spec-lock/SPEC_LOCK.json", "spec-lock/spec_lock.schema.json", "spec-lock/clause_registry.json"]
+        expected_spec_paths = ["spec-lock/SPEC_LOCK.json", "spec-lock/clause_registry.json"]
         expected_prefixes = ["autodev/scripts/", "autodev/schemas/", "autodev/topology/", "autodev/alignment/", "spec-lock/", ".github/workflows/autodev-gate.yml"]
         if policy.get("spec_lock_paths") != expected_spec_paths:
             findings.append(Finding("SPEC_LOCK_POLICY_VIOLATION", "authority_policy.spec_lock_paths must exactly enumerate the three spec-lock authority files", str(lock_path)))
@@ -539,9 +539,10 @@ def validate_git_diff_protection(
 
     import posixpath
     changed_files = [posixpath.normpath(line.strip().replace("\\", "/")) for line in proc.stdout.splitlines() if line.strip()]
-    spec_paths = spec_lock_paths or {"spec-lock/SPEC_LOCK.json", "spec-lock/spec_lock.schema.json", "spec-lock/clause_registry.json"}
-    touched_spec = sorted(p for p in changed_files if p in spec_paths) if base_has_lock else []
-    touched_control = sorted(p for p in changed_files if any(p == prefix or p.startswith(prefix) for prefix in control_plane_prefixes) and p not in spec_paths) if base_has_lock else []
+    spec_paths = spec_lock_paths if spec_lock_paths is not None else {"spec-lock/SPEC_LOCK.json", "spec-lock/clause_registry.json"}
+    control_candidates = {p for p in changed_files if any(p == prefix or p.startswith(prefix) for prefix in control_plane_prefixes)} if base_has_lock else set()
+    touched_spec = sorted(set(changed_files) & spec_paths) if base_has_lock else []
+    touched_control = sorted(control_candidates - spec_paths)
     if touched_spec and not allow_spec_bump:
         findings.append(Finding("UNAUTHORIZED_SPEC_LOCK_CHANGE", "Spec-lock authority files require --allow-spec-bump: " + ", ".join(touched_spec), ", ".join(touched_spec)))
     if touched_control and not allow_control_plane_change:

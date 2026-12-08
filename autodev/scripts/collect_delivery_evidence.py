@@ -59,7 +59,15 @@ def collect(repo: Path, base: str, head: str, envelope_path: Path, hmac_key_env:
         if reason:
             raise ValueError(f"UNSAFE_REQUIRED_COMMAND: {reason}")
         argv = shlex.split(command, posix=True)
-        proc = subprocess.run(argv, cwd=repo, shell=False, capture_output=True, check=False)
+        secret_prefixes = ("AUTODEV_EVIDENCE_HMAC", "GITHUB_TOKEN", "GH_TOKEN")
+        secret_names = {"AUTODEV_EVIDENCE_HMAC_KEY"}
+        if hmac_key_env:
+            secret_names.add(hmac_key_env)
+        child_env = {
+            name: value for name, value in os.environ.items()
+            if name not in secret_names and not name.startswith(secret_prefixes)
+        }
+        proc = subprocess.run(argv, cwd=repo, env=child_env, shell=False, capture_output=True, check=False)
         duration = max(0, (time.monotonic_ns() - start) // 1_000_000)
         results.append({
             "command": command, "exit_code": proc.returncode, "duration_ms": duration,

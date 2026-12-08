@@ -434,6 +434,76 @@ class TestEvidenceValidation(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     collect(root, "0" * 40, "0" * 40, env_path)
 
+    def test_collector_strips_hmac_and_github_secrets_from_required_command(self) -> None:
+        import os
+        from unittest.mock import patch
+        from collect_delivery_evidence import collect
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
+            scripts = root / "autodev" / "scripts"
+            scripts.mkdir(parents=True)
+            check = scripts / "check_env.py"
+            check.write_text(
+                "import os,sys\n"
+                "names=('AUTODEV_EVIDENCE_HMAC_KEY','CUSTOM_COLLECTOR_KEY','AUTODEV_EVIDENCE_HMAC_EXTRA','GITHUB_TOKEN_X','GH_TOKEN_TEST')\n"
+                "sys.exit(1 if any(os.environ.get(n) for n in names) else 0)\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+            base = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            (root / "tracked.txt").write_text("head\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "tracked.txt"], check=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-m", "head"], check=True, capture_output=True)
+            head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+            env = make_valid_worker_envelope()
+            env["allowed_write_globs"] = ["tracked.txt"]
+            env["required_commands"] = ["python3 autodev/scripts/check_env.py"]
+            env_path = root / "envelope.json"
+            env_path.write_text(json.dumps(env), encoding="utf-8")
+            secrets = {
+                "AUTODEV_EVIDENCE_HMAC_KEY": "default-secret",
+                "CUSTOM_COLLECTOR_KEY": "custom-secret",
+                "AUTODEV_EVIDENCE_HMAC_EXTRA": "extra-secret",
+                "GITHUB_TOKEN_X": "github-secret",
+                "GH_TOKEN_TEST": "gh-secret",
+            }
+            with patch.dict(os.environ, secrets):
+                evidence = collect(root, base, head, env_path, hmac_key_env="CUSTOM_COLLECTOR_KEY", require_hmac=True)
+                report = vdc.validate_evidence_data(
+                    evidence, envelope=env, repo_root=root, base_sha=base, head_sha=head,
+                    require_provenance_mac=True, hmac_key_env="CUSTOM_COLLECTOR_KEY",
+                )
+            self.assertEqual(evidence["command_results"][0]["exit_code"], 0)
+            self.assertTrue(report.ok, report.errors)
+            evidence_path = root / "trusted-evidence.json"
+            evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
+            with patch.dict(os.environ, secrets):
+                self.assertEqual(
+                    vdc.main([
+                        "--validate-evidence", str(evidence_path), "--envelope", str(env_path),
+                        "--repo-root", str(root), "--base-sha", base, "--head-sha", head,
+                        "--require-provenance-mac", "--hmac-key-env", "CUSTOM_COLLECTOR_KEY",
+                    ]),
+                    0,
+                )
+
+    def test_git_config_and_cargo_config_overrides_are_rejected(self) -> None:
+        for command in (
+            "git -c core.pager=id status",
+            "git status --config-env=core.pager=EVIL",
+            "git --exec-path=/tmp status",
+            "git --git-dir=/tmp/repo status",
+            "git --work-tree=/tmp status",
+            "cargo --config /tmp/evil.toml test",
+            'cargo --config=alias.test=\"!id\" test',
+        ):
+            with self.subTest(command=command):
+                self.assertIsNotNone(vdc.validate_command_string(command), command)
+
     def test_worker_self_reported_forged_pass_evidence_blocked_by_git_binding(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

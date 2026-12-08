@@ -20,7 +20,7 @@ TRUST_ROOTS = {
     "autodev/alignment/alignment_gates.json",
 }
 IMMUTABLE = {"AiMemoryBrain/governance/decisions/DEC-RD-2026-11-20-001.md"}
-SPEC_LOCK_PATHS = {"spec-lock/SPEC_LOCK.json", "spec-lock/spec_lock.schema.json", "spec-lock/clause_registry.json"}
+SPEC_LOCK_PATHS = {"spec-lock/SPEC_LOCK.json", "spec-lock/clause_registry.json"}
 CONTROL_PLANE_PREFIXES = ("autodev/scripts/", "autodev/schemas/", "autodev/topology/", "autodev/alignment/", "spec-lock/", ".github/workflows/autodev-gate.yml")
 
 
@@ -95,9 +95,11 @@ def check_consistency(root: Path) -> list[str]:
     if missing:
         errors.append(f"SPEC_LOCK protected_paths omits trust roots: {missing}")
     if set(policy.get("spec_lock_paths", [])) != SPEC_LOCK_PATHS:
-        errors.append("SPEC_LOCK spec_lock_paths must exactly cover SPEC_LOCK.json, spec_lock.schema.json, and clause_registry.json")
+        errors.append("SPEC_LOCK spec_lock_paths must contain only SPEC_LOCK.json and clause_registry.json data locks")
     if policy.get("control_plane_prefixes") != list(CONTROL_PLANE_PREFIXES):
         errors.append("SPEC_LOCK control_plane_prefixes does not match required directory and workflow prefixes")
+    if not SPEC_LOCK_PATHS <= set(policy.get("spec_lock_paths", [])):
+        errors.append("SPEC_LOCK exact data paths must be explicitly carved out of the control-plane prefix set")
     # Walk every extant protected directory so newly added .py/.json assets inherit the prefix lock.
     for prefix in CONTROL_PLANE_PREFIXES:
         if prefix.endswith("/"):
@@ -135,12 +137,18 @@ def check_diff(root: Path, base: str, head: str, allow_spec_bump: bool, allow_co
         try:
             policy = load(root, "spec-lock/SPEC_LOCK.json")["authority_policy"]
             protected = set(policy["protected_paths"])
-            spec_paths = set(policy["spec_lock_paths"])
-            prefixes = tuple(policy["control_plane_prefixes"])
+            if set(policy["spec_lock_paths"]) != SPEC_LOCK_PATHS:
+                errors.append("SPEC_LOCK_UNAUTHORIZED_POLICY: spec_lock_paths must be exactly the two data-lock files")
+            if tuple(policy["control_plane_prefixes"]) != CONTROL_PLANE_PREFIXES:
+                errors.append("SPEC_LOCK_UNAUTHORIZED_POLICY: control_plane_prefixes differ from trusted control-plane roots")
+            # Use trusted constants for classification; policy values are checked, never trusted.
+            spec_paths = SPEC_LOCK_PATHS
+            prefixes = CONTROL_PLANE_PREFIXES
         except (OSError, ValueError, KeyError, TypeError) as exc:
             return errors + [f"SPEC_LOCK_UNREADABLE: {exc}"]
+        control_candidates = {p for p in changed if any(p == prefix or p.startswith(prefix) for prefix in prefixes)}
         touched_spec = sorted(set(changed) & spec_paths)
-        touched_control = sorted(p for p in changed if any(p == prefix or p.startswith(prefix) for prefix in prefixes) and p not in spec_paths)
+        touched_control = sorted(control_candidates - spec_paths)
         if touched_spec and not allow_spec_bump:
             errors.append(f"UNAUTHORIZED_SPEC_LOCK_CHANGE: {touched_spec}")
         if touched_control and not allow_control_plane_change:

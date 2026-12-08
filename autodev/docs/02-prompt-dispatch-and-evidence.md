@@ -171,3 +171,8 @@ flowchart LR
 3. **写边界越界**：派单信封 `allowed_write_globs` 触碰 `forbidden_paths` / 内置不可变文件；或交付证据 `changed_files` 超出 `allowed_write_globs`、包含 `..` 路径穿越、或修改禁止路径 -> 退出码非 0。
 4. **伪造绿灯**：`command_results` 中任意命令 `exit_code != 0`，或缺失必需命令，或存在未满足条款 / `P0`/`P1` 审阅缺陷，却宣称 `verdict: "PASS"` -> 退出码非 0。
 5. **上下文污染**：`context_allowlist` 命中 `context_denylist` 或包含 `draft` / `superseded` / `phase2` 路径 -> 退出码非 0。
+
+
+## 8. HMAC Key Custody (Trusted Orchestrator Boundary)
+
+The evidence HMAC key is a custody-only secret: it MUST be held exclusively by a trusted orchestrator or CI node that is operationally independent of every AI Worker sandbox. It MUST NOT be mounted, forwarded, or exposed to worker processes, worker test commands, prompt context, or worker-controlled environments. The trusted collector strips `AUTODEV_EVIDENCE_HMAC_KEY`, the configured `--hmac-key-env` variable, and all `AUTODEV_EVIDENCE_HMAC*`, `GITHUB_TOKEN*`, and `GH_TOKEN*` variables from required-command child environments before execution. A worker must never be able to request or inspect the signing key.

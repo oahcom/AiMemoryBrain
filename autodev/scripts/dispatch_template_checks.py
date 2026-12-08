@@ -186,8 +186,16 @@ def validate_command_string(command: str) -> str | None:
         return f"executable {exe!r} is not allowlisted"
     if exe == "git" and (len(argv) < 2 or argv[1] not in GIT_READ_ONLY_SUBCOMMANDS):
         return "git is restricted to read-only status/diff/rev-parse/show/cat-file subcommands"
+    if exe == "git" and any(
+        arg in {"-c", "--config-env", "--exec-path", "--git-dir", "--work-tree"}
+        or arg.startswith(("--config-env=", "--exec-path=", "--git-dir=", "--work-tree="))
+        for arg in argv[1:]
+    ):
+        return "git configuration and repository-location overrides are forbidden"
     if exe == "git" and any(arg == "--output" or arg.startswith("--output=") or arg in {"--ext-diff", "--textconv"} for arg in argv[2:]):
         return "git diff output redirection and external diff drivers are forbidden"
+    if exe == "cargo" and any(arg == "--config" or arg.startswith("--config=") for arg in argv[1:]):
+        return "cargo --config overrides are forbidden"
     if exe == "python3":
         if len(argv) >= 3 and argv[1] == "-m" and argv[2] in {"unittest", "pytest"}:
             pass

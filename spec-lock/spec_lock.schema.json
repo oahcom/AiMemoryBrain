@@ -127,7 +127,6 @@
           "type": "array",
           "const": [
             "spec-lock/SPEC_LOCK.json",
-            "spec-lock/spec_lock.schema.json",
             "spec-lock/clause_registry.json"
           ]
         },

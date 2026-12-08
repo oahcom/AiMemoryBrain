@@ -29,83 +29,89 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run autodev unittest suite
-        run: |
-          python3 -m unittest discover -s autodev/tests -p 'test_*.py' -v
-
-      - name: Verify Spec-Lock and control plane with immutable baseline verifiers
+      - name: Stage 1 - Baseline authorization and red-line arbitration (isolated)
+        if: github.event_name == 'pull_request'
         shell: bash
         env:
-          EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           ALLOW_SPEC_BUMP: ${{ contains(github.event.pull_request.labels.*.name, 'spec-bump') }}
           ALLOW_CONTROL_PLANE_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'control-plane-change') }}
         run: |
           set -euo pipefail
-          repo_root="$GITHUB_WORKSPACE"
-          verifier_root="$GITHUB_WORKSPACE"
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            git -C "$GITHUB_WORKSPACE" cat-file -e "$BASE_SHA^{commit}"
-            if git -C "$GITHUB_WORKSPACE" cat-file -e "$BASE_SHA:spec-lock/SPEC_LOCK.json" 2>/dev/null; then
-              # Non-bootstrap PRs are checked by scripts and policy extracted from BASE_SHA,
-              # never by PR-modified verifiers. The clone retains Git objects for BASE..HEAD diff.
-              verifier_root="$RUNNER_TEMP/trusted-baseline"
-              baseline_archive="$RUNNER_TEMP/baseline-autodev"
-              git clone --shared --no-checkout "$GITHUB_WORKSPACE" "$verifier_root"
-              git -C "$verifier_root" checkout --detach "$HEAD_SHA"
-              mkdir -p "$baseline_archive"
-              git -C "$GITHUB_WORKSPACE" archive "$BASE_SHA" autodev/scripts spec-lock | tar -x -C "$baseline_archive"
-              # Remove every PR-controlled script before placing baseline scripts in sys.path[0].
-              rm -rf "$verifier_root/autodev/scripts" "$verifier_root/spec-lock"
-              cp -a "$baseline_archive/autodev/scripts" "$verifier_root/autodev/scripts"
-              cp -a "$baseline_archive/spec-lock" "$verifier_root/spec-lock"
-            fi
+          workspace="$GITHUB_WORKSPACE"
+          baseline_root="/tmp/baseline-autodev"
+          trusted="$baseline_root/trusted"
+          verifier_repo="$baseline_root/repo"
+          mkdir -p "$trusted"
+          git -C "$workspace" cat-file -e "$BASE_SHA^{commit}"
+          git -C "$workspace" cat-file -e "$HEAD_SHA^{commit}"
+          if ! git -C "$workspace" cat-file -e "$BASE_SHA:spec-lock/SPEC_LOCK.json" 2>/dev/null; then
+            echo "PASS: first Spec-Lock bootstrap; no BASE_SHA authority exists to arbitrate"
+            exit 0
           fi
-          args=(--repo-root "$verifier_root")
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            args+=(--base-sha "$BASE_SHA" --head-sha "$HEAD_SHA")
-            # The BASE_SHA verifier predates tiered flags. Enforce the new tiers here before
-            # granting its legacy broad protected-path override; labels never replace CODEOWNERS.
-            changed_paths=$(git -C "$GITHUB_WORKSPACE" -c core.quotepath=false diff --no-renames --name-only "$BASE_SHA..$HEAD_SHA")
-            while IFS= read -r path; do
-              [ -n "$path" ] || continue
-              case "$path" in
-                spec-lock/SPEC_LOCK.json|spec-lock/spec_lock.schema.json|spec-lock/clause_registry.json)
-                  if [ "$ALLOW_SPEC_BUMP" != "true" ]; then echo "BLOCK: spec_lock_paths require spec-bump label: $path" >&2; exit 1; fi
-                  ;;
-                autodev/scripts/*|autodev/schemas/*|autodev/topology/*|autodev/alignment/*|spec-lock/*|.github/workflows/autodev-gate.yml)
-                  if [ "$ALLOW_CONTROL_PLANE_CHANGE" != "true" ]; then echo "BLOCK: control-plane path requires control-plane-change label and CODEOWNERS approval: $path" >&2; exit 1; fi
-                  ;;
-              esac
-            done <<< "$changed_paths"
-            if [ "$verifier_root" = "$GITHUB_WORKSPACE" ]; then
-              if [ "$ALLOW_SPEC_BUMP" = "true" ]; then args+=(--allow-spec-bump); fi
-              if [ "$ALLOW_CONTROL_PLANE_CHANGE" = "true" ]; then args+=(--allow-control-plane-change); fi
-            elif [ "$ALLOW_SPEC_BUMP" = "true" ] || [ "$ALLOW_CONTROL_PLANE_CHANGE" = "true" ]; then
-              # Legacy BASE_SHA verifier has one broad override; the path-tier preflight above
-              # prevents spec-bump from authorizing control-plane paths or vice versa.
-              args+=(--allow-spec-bump)
-            fi
+          # Keep all trusted BASE files outside GITHUB_WORKSPACE. The separate clone retains
+          # BASE..HEAD Git objects while never mutating the candidate HEAD worktree.
+          git -C "$workspace" archive "$BASE_SHA" autodev/scripts spec-lock autodev/schemas autodev/topology autodev/alignment | tar -x -C "$trusted"
+          git clone --shared --no-checkout "$workspace" "$verifier_repo"
+          git -C "$verifier_repo" checkout --detach "$HEAD_SHA"
+          for path in autodev/scripts spec-lock autodev/schemas autodev/topology autodev/alignment; do
+            rm -rf "$verifier_repo/$path"
+            mkdir -p "$(dirname "$verifier_repo/$path")"
+            cp -a "$trusted/$path" "$verifier_repo/$path"
+          done
+          changed_paths=$(git -C "$workspace" -c core.quotepath=false diff --no-renames --name-only "$BASE_SHA..$HEAD_SHA")
+          while IFS= read -r path; do
+            [ -n "$path" ] || continue
+            case "$path" in
+              spec-lock/SPEC_LOCK.json|spec-lock/clause_registry.json)
+                if [ "$ALLOW_SPEC_BUMP" != "true" ]; then echo "BLOCK: spec-lock data paths require spec-bump label: $path" >&2; exit 1; fi
+                ;;
+              autodev/scripts/*|autodev/schemas/*|autodev/topology/*|autodev/alignment/*|spec-lock/*|.github/workflows/autodev-gate.yml)
+                if [ "$ALLOW_CONTROL_PLANE_CHANGE" != "true" ]; then echo "BLOCK: control-plane path requires control-plane-change label and CODEOWNERS approval: $path" >&2; exit 1; fi
+                ;;
+            esac
+          done <<< "$changed_paths"
+          args=(--repo-root "$verifier_repo" --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA")
+          if [ "$ALLOW_SPEC_BUMP" = "true" ] || [ "$ALLOW_CONTROL_PLANE_CHANGE" = "true" ]; then
+            # The BASE verifier may predate split authorization flags. The exact-path/prefix
+            # preflight above has already enforced the two mutually exclusive label domains.
+            # Legacy baseline policy overlaps spec-lock/schema with the data-lock set;
+            # both legacy overrides are safe only after the mutually exclusive preflight.
+            args+=(--allow-spec-bump --allow-control-plane-change)
           fi
-          upstream_tag=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["upstream_repo"]["tag"])' "$verifier_root/spec-lock/SPEC_LOCK.json")
-          git clone --no-checkout https://github.com/oahcom/AiMemoryBrainArchitecture.git "$RUNNER_TEMP/upstream"
-          git -C "$RUNNER_TEMP/upstream" fetch --force origin "refs/tags/${upstream_tag}:refs/tags/${upstream_tag}"
-          git -C "$RUNNER_TEMP/upstream" checkout --detach "$upstream_tag"
-          python3 "$verifier_root/autodev/scripts/verify_spec_lock.py" "${args[@]}" --upstream-repo-root "$RUNNER_TEMP/upstream" --require-upstream-verify
-          python3 "$verifier_root/autodev/scripts/verify_autodev_control_plane.py" "${args[@]}" --check-consistency
+          upstream_tag=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["upstream_repo"]["tag"])' "$trusted/spec-lock/SPEC_LOCK.json")
+          git clone --no-checkout https://github.com/oahcom/AiMemoryBrainArchitecture.git "$RUNNER_TEMP/upstream-baseline"
+          git -C "$RUNNER_TEMP/upstream-baseline" fetch --force origin "refs/tags/${upstream_tag}:refs/tags/${upstream_tag}"
+          git -C "$RUNNER_TEMP/upstream-baseline" checkout --detach "$upstream_tag"
+          python3 -I "$trusted/autodev/scripts/verify_spec_lock.py" "${args[@]}" --upstream-repo-root "$RUNNER_TEMP/upstream-baseline" --require-upstream-verify
+          control_args=()
+          if [ "$ALLOW_SPEC_BUMP" = "true" ] || [ "$ALLOW_CONTROL_PLANE_CHANGE" = "true" ]; then
+            control_args+=(--allow-spec-bump --allow-control-plane-change)
+          fi
+          python3 -I "$trusted/autodev/scripts/verify_autodev_control_plane.py" --repo-root "$verifier_repo" --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" "${control_args[@]}"
 
-      - name: Verify Pillar 2 - Dispatch Contract & Evidence Templates
+      - name: Stage 2 - Candidate HEAD unit tests
+        run: python3 -m unittest discover -s autodev/tests -p 'test_*.py' -v
+
+      - name: Stage 2 - Pillar 1 Spec-Lock verification (HEAD)
+        shell: bash
         run: |
           set -euo pipefail
-          python3 autodev/scripts/verify_dispatch_contract.py --self-check-templates
+          upstream_tag=$(python3 -I -c 'import json; print(json.load(open("spec-lock/SPEC_LOCK.json"))["upstream_repo"]["tag"])')
+          git clone --no-checkout https://github.com/oahcom/AiMemoryBrainArchitecture.git "$RUNNER_TEMP/upstream-head"
+          git -C "$RUNNER_TEMP/upstream-head" fetch --force origin "refs/tags/${upstream_tag}:refs/tags/${upstream_tag}"
+          git -C "$RUNNER_TEMP/upstream-head" checkout --detach "$upstream_tag"
+          python3 -I autodev/scripts/verify_spec_lock.py --repo-root "$GITHUB_WORKSPACE" --upstream-repo-root "$RUNNER_TEMP/upstream-head" --require-upstream-verify
 
-      - name: Verify Pillar 3 - Wave Topology & DAG
-        run: |
-          set -euo pipefail
-          python3 autodev/scripts/verify_wave_topology.py --check-dag
+      - name: Stage 2 - Candidate HEAD control-plane self-consistency
+        run: python3 -I autodev/scripts/verify_autodev_control_plane.py --repo-root "$GITHUB_WORKSPACE" --check-consistency
 
-      - name: Verify Pillar 4 - Alignment Gates & Circuit Breakers
-        run: |
-          set -euo pipefail
-          python3 autodev/scripts/verify_alignment_gates.py --check-config
+      - name: Stage 2 - Pillar 2 Dispatch Contract & Evidence Templates (HEAD)
+        run: python3 autodev/scripts/verify_dispatch_contract.py --self-check-templates
+
+      - name: Stage 2 - Pillar 3 Wave Topology & DAG (HEAD)
+        run: python3 autodev/scripts/verify_wave_topology.py --check-dag
+
+      - name: Stage 2 - Pillar 4 Alignment Gates & Circuit Breakers (HEAD)
+        run: python3 autodev/scripts/verify_alignment_gates.py --check-config

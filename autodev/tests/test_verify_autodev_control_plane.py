@@ -80,5 +80,47 @@ class TestAutoDevControlPlane(unittest.TestCase):
             self.assertTrue(any("UNAUTHORIZED_CONTROL_PLANE_CHANGE" in e for e in errors), errors)
 
 
+    def test_spec_lock_data_vs_control_plane_prefix_difference(self):
+        for rel, allow_flag in (
+            ("spec-lock/SPEC_LOCK.json", "spec"),
+            ("spec-lock/spec_lock.schema.json", "control"),
+            ("spec-lock/new_unrecognized.json", "control"),
+        ):
+            with self.subTest(path=rel):
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    for source in ("spec-lock/SPEC_LOCK.json", "spec-lock/clause_registry.json", "autodev/topology/wave_dag.json"):
+                        target = root / source
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(ROOT / source, target)
+                    subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+                    subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
+                    subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
+                    subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+                    subprocess.run(["git", "-C", str(root), "commit", "-m", "base"], check=True, capture_output=True)
+                    base = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+                    target = root / rel
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    if rel.endswith("SPEC_LOCK.json"):
+                        lock = json.loads(target.read_text())
+                        lock["generated_at_utc"] = "2026-12-08T19:30:00Z"
+                        target.write_text(json.dumps(lock), encoding="utf-8")
+                    elif target.exists():
+                        target.write_text(target.read_text() + "\n", encoding="utf-8")
+                    else:
+                        target.write_text("{}\n", encoding="utf-8")
+                    subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+                    subprocess.run(["git", "-C", str(root), "commit", "-m", "change lock domain"], check=True, capture_output=True)
+                    head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+                    if allow_flag == "spec":
+                        errors = control.check_diff(root, base, head, allow_spec_bump=True)
+                        self.assertEqual(errors, [], errors)
+                    else:
+                        errors = control.check_diff(root, base, head, allow_spec_bump=True)
+                        self.assertTrue(any("UNAUTHORIZED_CONTROL_PLANE_CHANGE" in e for e in errors), errors)
+                        errors = control.check_diff(root, base, head, allow_spec_bump=False, allow_control_plane_change=True)
+                        self.assertEqual(errors, [], errors)
+
+
 if __name__ == "__main__":
     unittest.main()
