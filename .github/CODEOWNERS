@@ -1,4 +1,4 @@
-/.github/workflows/autodev-gate.yml @oahcom
+/.github/workflows/ @oahcom
 /.github/CODEOWNERS @oahcom
 /spec-lock/ @oahcom
 /autodev/scripts/ @oahcom

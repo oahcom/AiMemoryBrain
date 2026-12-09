@@ -29,6 +29,22 @@ def _matches_control_plane_path(path: str, prefix: str) -> bool:
     return path == prefix or (prefix.endswith("/") and path.startswith(prefix))
 
 
+def _check_codeowners(root: Path) -> list[str]:
+    """Require an explicit, owned CODEOWNERS rule for every control-plane prefix."""
+    path = root / ".github/CODEOWNERS"
+    if not path.is_file():
+        return ["CODEOWNERS_MISSING: .github/CODEOWNERS must declare every control-plane prefix"]
+    rules = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        fields = line.split()
+        if len(fields) >= 2 and not fields[0].startswith("#") and any(
+            owner.startswith("@") and len(owner) > 1 for owner in fields[1:]
+        ):
+            rules.add(fields[0])
+    missing = [prefix for prefix in CONTROL_PLANE_PREFIXES if f"/{prefix}" not in rules]
+    return [f"CODEOWNERS_PREFIX_UNCOVERED: {prefix}" for prefix in missing]
+
+
 def load(root: Path, rel: str):
     path = root / rel
     with path.open(encoding="utf-8") as stream:
@@ -60,6 +76,7 @@ def _collect_named_refs(value, key=""):
 
 def check_consistency(root: Path) -> list[str]:
     errors: list[str] = []
+    errors.extend(_check_codeowners(root))
     dag = load(root, "autodev/topology/wave_dag.json")
     mutex = load(root, "autodev/topology/mutex_domains.json")
     alignment = load(root, "autodev/alignment/alignment_gates.json")

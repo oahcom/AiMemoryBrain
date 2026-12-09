@@ -23,6 +23,9 @@ class TestAutoDevControlPlane(unittest.TestCase):
                 target = root / rel
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(ROOT / rel, target)
+            codeowners = root / ".github/CODEOWNERS"
+            codeowners.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / ".github/CODEOWNERS", codeowners)
             mutex_path = root / "autodev/topology/mutex_domains.json"
             mutex = json.loads(mutex_path.read_text())
             mutex["l1_crate_public_trait_domains"][0]["crate"] = "not-a-real-unit"

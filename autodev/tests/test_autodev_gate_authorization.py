@@ -23,6 +23,24 @@ def git(root: Path, *args: str) -> str:
 
 
 class TestAutodevGateAuthorization(unittest.TestCase):
+    def test_codeowners_covers_every_control_prefix_with_owner_and_fails_closed(self):
+        codeowners = ROOT / ".github/CODEOWNERS"
+        self.assertEqual(control._check_codeowners(ROOT), [])
+        original = codeowners.read_text(encoding="utf-8")
+        self.assertEqual(set(CONTROL_PREFIXES), set(control.CONTROL_PLANE_PREFIXES))
+        for broken in (
+            original.replace("/autodev/scripts/ @oahcom", "/autodev/scripts/verify.py @oahcom"),
+            original.replace("/autodev/scripts/ @oahcom\n", ""),
+            original.replace("/autodev/scripts/ @oahcom", "/autodev/scripts/"),
+        ):
+            with self.subTest(codeowners=broken), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                target = root / ".github/CODEOWNERS"
+                target.parent.mkdir(parents=True)
+                target.write_text(broken, encoding="utf-8")
+                errors = control._check_codeowners(root)
+                self.assertTrue(any("autodev/scripts/" in error for error in errors), errors)
+
     def test_workflow_static_shell_preflight_and_split_flags(self):
         source = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn(".github/workflows/*|.github/CODEOWNERS)", source)
