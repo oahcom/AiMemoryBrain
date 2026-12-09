@@ -25,7 +25,9 @@
     "git_tree_sha",
     "collector_mode",
     "worktree_integrity",
-    "evidence_digest"
+    "evidence_digest",
+    "git_binding",
+    "envelope_sha256"
   ],
   "properties": {
     "schema_version": {
@@ -366,6 +368,35 @@
           "pattern": "^[0-9a-f]{40}$"
         }
       }
+    },
+    "envelope_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Canonical SHA-256 of the exact dispatch envelope bound by the signer."
+    },
+    "unit_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$",
+      "description": "Optional dispatch unit identity, bound into envelope_sha256 and signed evidence."
+    },
+    "git_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "head_sha",
+        "tree_sha"
+      ],
+      "properties": {
+        "head_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "tree_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      },
+      "description": "Immutable commit/tree binding used by worktree_integrity."
     }
   },
   "allOf": [

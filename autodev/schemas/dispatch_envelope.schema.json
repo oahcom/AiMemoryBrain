@@ -195,6 +195,11 @@
       "type": "boolean",
       "default": false,
       "description": "Explicitly authorizes editing read-only acceptance baseline paths (spec-lock/**, tests/contracts/**, tests/snapshots/public-api.txt); only permitted for worker_conformance_test or spec_bump_reconciler."
+    },
+    "unit_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$",
+      "description": "Optional dispatch unit identity, bound into envelope_sha256 and signed evidence."
     }
   },
   "allOf": [

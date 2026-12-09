@@ -160,7 +160,8 @@ flowchart LR
 ### 7.1 核心文件职责映射
 - **`autodev/schemas/dispatch_envelope.schema.json`**：定义调度器下发给任意角色的派单信封标准结构（40 位 `spec_sha`、`base_commit_sha`、`wave_id`、`clause_ids`、`context_allowlist`、`context_denylist`、`allowed_write_globs`、`forbidden_paths`、`required_commands`、`double_blind` 等）。
 - **`autodev/schemas/delivery_evidence.schema.json`**：定义角色完成任务后返回的交付证据标准结构（`spec_sha`、`commit_sha`、`clause_ids`、`changed_files`、`command_results`、`public_api_changes`、`clause_verification`、`verdict`、`spec_gap_report`、`review_findings` 等）。
-- **`autodev/scripts/verify_dispatch_contract.py`**：纯 Python 标准库 Fail-Closed 校验器，零第三方依赖，支持：
+- **`autodev/scripts/evidence_provenance.py`**：纯标准库叶节点，集中处理规范化 JSON、digest/HMAC、worktree 完整性、Execute→Sign 安全交接、verdict 因果重算与 envelope 绑定；不导入任何仓库内部模块。
+- **`autodev/scripts/verify_dispatch_contract.py`**：小型门面，保留契约策略、校验编排、CLI 与原公共 API/re-export；同目录模块通过脚本文件自身的解析路径加载，兼容 `python3 -I`。
   - `python3 autodev/scripts/verify_dispatch_contract.py --self-check-templates`
   - `python3 autodev/scripts/verify_dispatch_contract.py --validate-envelope <envelope.json>`
   - `python3 autodev/scripts/verify_dispatch_contract.py --validate-evidence <evidence.json> [--envelope <envelope.json>]`
@@ -193,23 +194,24 @@ PYTHONDONTWRITEBYTECODE=1 python3 autodev/scripts/collect_delivery_evidence.py \
 
 ### 8.2 Phase B — isolated signing (`--phase sign`)
 
-Only after Phase A has exited, the trusted orchestrator starts a new OS process with the signing key injected. `--phase sign --input "$TRUSTED_ARTIFACT_DIR/execution_report.json" --output delivery_evidence.json` reads the report, computes its canonical `evidence_digest`, and emits `evidence_mac` using HMAC-SHA256. The signer MUST NOT start any subprocess or execute any worker-supplied command; it performs only report file I/O, in-memory validation/serialization and HMAC computation. Missing key is Fail-Closed by default. `--allow-unsigned` is permitted only for isolated tests/development and produces `unsealed_execution`, never `trusted_runner` evidence.
+Only after Phase A has exited, the trusted orchestrator starts a new OS process with the signing key injected. `--phase sign` MUST receive `--envelope` and exactly one handoff source: `--input -` (stdin/anonymous pipe), `--input-fd N` (`N >= 3`, regular file or FIFO), or `--input <path>`. File input is opened with `O_NOFOLLOW`, must be a regular file outside the repository, owned by the current user, and not group/world writable. The signer validates task/unit identity, canonical `envelope_sha256`, every required command and its allowlist status, `worktree_integrity`, and recomputes the verdict from command exit codes plus clause statuses; any declared/recomputed verdict mismatch fails with `VERDICT_MISMATCH`. It then computes the canonical `evidence_digest` and emits `evidence_mac` using HMAC-SHA256. The signer MUST NOT start any subprocess or execute any worker-supplied command; it performs only envelope/report file I/O, in-memory validation/serialization and HMAC computation. Execute supports `--output -` to stream JSON to stdout; path output is outside the checkout, created/replaced atomically with `O_NOFOLLOW` protections and mode `0600`. Signer output is a protected external file (not stdout). Missing key is Fail-Closed by default. `--allow-unsigned` is permitted only for isolated tests/development and produces `unsealed_execution`, never `trusted_runner` evidence.
 
 ```sh
 # A separate CI step / fresh process, after the execution step has fully exited.
 PYTHONDONTWRITEBYTECODE=1 python3 autodev/scripts/collect_delivery_evidence.py \
-  --phase sign --input "$TRUSTED_ARTIFACT_DIR/execution_report.json" --output delivery_evidence.json
+  --phase sign --input "$TRUSTED_ARTIFACT_DIR/execution_report.json" \
+  --envelope "$TRUSTED_ARTIFACT_DIR/dispatch_envelope.json" --output "$TRUSTED_ARTIFACT_DIR/delivery_evidence.json"
 ```
 
 The signed evidence is then checked by `verify_dispatch_contract.py` with the same HMAC key available only to the trusted verification/orchestration context. The signer process must not be the parent of any worker command. In particular, never combine execution and signing in one long-lived collector process: deleting a key from a child environment does not erase it from the collector's `/proc/$PPID/environ` image.
 
 ### 8.3 Command execution boundary
 
-Required commands use one shared `validate_command_string()` policy. `cargo` is limited to `test`, `check`, `clippy`, `fmt`, `metadata`, `tree`, and `verify-project`; `python3` is limited to `-m unittest` or the exact repository validation-script allowlist; `pytest` remains test-only; and `git` remains limited to read-only inspection subcommands. Shell metacharacters, Python inline-code options, unapproved Python scripts, Cargo `--config`, and Git configuration/repository overrides are rejected before execution.
+Required commands use one shared `validate_command_string()` policy and one `validate_repo_relative_path()` path checker. `cargo` is limited to `test`, `check`, `clippy`, `fmt`, `metadata`, `tree`, and `verify-project`; `fmt` requires `--check`, manifest/target paths must remain repository-relative, and config/unstable/no-run/list switches are denied. `python3 -m unittest discover` start/top-level directories must be repository-relative and help-only execution is denied; only exact validation scripts are otherwise allowed. `pytest` rejects plugin/configuration injection, collection/setup-only/help switches, and non-repository positional/ignore paths. `git` rejects `-C`, namespace/help/version, `diff --no-index`, and absolute/traversal pathspecs. Shell metacharacters and the enumerated forbidden option families are rejected before execution.
 
 
 ## 9. Default-deny evidence consumption and immutable worktree binding
 
 Evidence consumers accept only `collector_mode: "trusted_runner"` with a valid HMAC-SHA256 by default; `--require-provenance-mac` remains a compatibility flag. Offline drafts require an explicit consumer-side `--allow-unsigned-local` (or API `allow_unsigned_local=True`) and are limited to `manual`, `local_draft`, or `unsigned_*` modes. `unsealed_execution` is always rejected, and a `trusted_runner` report always requires a valid HMAC even when the local-draft switch is present.
 
-Phase A requires `git status --porcelain --untracked-files=all` to be empty and records `HEAD` plus `HEAD^{tree}` before execution. It repeats both checks after all required commands and fails with `WORKTREE_MUTATED_DURING_EXECUTION` if any tracked/untracked change or commit/tree drift occurred. `worktree_integrity` is included in the canonical digest and HMAC and is revalidated by the signer and consumer against `commit_sha` / `git_tree_sha`. Store the intermediate report outside the checkout. `cargo fmt` is permitted only with `--check`; pytest plugin/configuration injection flags are denied.
+Phase A requires `git status --porcelain --untracked-files=all` to be empty and records `HEAD` plus `HEAD^{tree}` before execution. It repeats both checks after all required commands and fails with `WORKTREE_MUTATED_DURING_EXECUTION` if any tracked/untracked change or commit/tree drift occurred. `git_binding.head_sha` / `git_binding.tree_sha`, `worktree_integrity`, and `envelope_sha256` are included in the canonical digest and HMAC. The signer and consumer require the pre/post worktree SHAs to equal that immutable Git binding and verify the exact dispatch envelope. `evidence_provenance.py` is protected automatically by the `autodev/scripts/` entry in `control_plane_prefixes`. Store the intermediate report outside the checkout. `cargo fmt` is permitted only with `--check`; pytest plugin/configuration injection flags are denied.

@@ -48,10 +48,12 @@ def collect_for_test(repo, base, head, envelope_path, hmac_key_env="AUTODEV_EVID
         try:
             with patch.dict(os.environ, {}, clear=True):
                 report = execute(repo, base, head, external_envelope, hmac_key_env)
+            envelope_data = json.loads(external_envelope.read_text(encoding="utf-8"))
         finally:
             if original_bytes is not None:
                 Path(envelope_path).write_bytes(original_bytes)
-    return sign_execution_report(report, key_text, collector_key_id, allow_unsigned)
+    from dispatch_template_checks import validate_command_string
+    return sign_execution_report(report, key_text, envelope_data, validate_command_string, collector_key_id, allow_unsigned)
 
 
 def make_valid_worker_envelope() -> dict:
@@ -126,7 +128,9 @@ def make_valid_evidence() -> dict:
         "spec_sha": VALID_SPEC_SHA,
         "commit_sha": VALID_COMMIT_SHA,
         "git_tree_sha": "1234567890abcdef1234567890abcdef12345678",
+        "git_binding": {"head_sha": VALID_COMMIT_SHA, "tree_sha": "1234567890abcdef1234567890abcdef12345678"},
         "collector_mode": "trusted_runner",
+        "envelope_sha256": vdc.envelope_digest(make_valid_worker_envelope()),
         "worktree_integrity": {"clean_before": True, "clean_after": True, "pre_head_sha": VALID_COMMIT_SHA, "post_head_sha": VALID_COMMIT_SHA, "pre_tree_sha": "1234567890abcdef1234567890abcdef12345678", "post_tree_sha": "1234567890abcdef1234567890abcdef12345678"},
         "evidence_digest": "b" * 64,
         "clause_ids": ["SPEC-MEM-001", "SPEC-MEM-002"],
@@ -474,7 +478,8 @@ class TestEvidenceValidation(unittest.TestCase):
             root = Path(tmp)
             env = make_valid_worker_envelope()
             env["required_commands"] = ["git status --short"]
-            env_path = root / "envelope.json"
+            env["allowed_write_globs"] = ["tracked.txt"]
+            env_path = Path(tmp).parent / f"{Path(tmp).name}-envelope.json"
             env_path.write_text(json.dumps(env), encoding="utf-8")
             subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
             subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
@@ -560,9 +565,10 @@ class TestEvidenceValidation(unittest.TestCase):
                 candidate.pop("worktree_integrity")
             else:
                 candidate["worktree_integrity"]["clean_after"] = False
+            expected_code = "INVALID_WORKTREE_INTEGRITY" if mutation == "missing" else "WORKTREE_INTEGRITY_MISMATCH"
             with self.subTest(mutation=mutation):
-                with self.assertRaisesRegex(ValueError, "INVALID_WORKTREE_INTEGRITY"):
-                    sign_execution_report(candidate, TEST_EVIDENCE_HMAC_KEY)
+                with self.assertRaisesRegex(ValueError, expected_code):
+                    sign_execution_report(candidate, TEST_EVIDENCE_HMAC_KEY, make_valid_worker_envelope())
 
     def test_execution_rejects_dirty_before_and_mutated_during(self) -> None:
         from collect_delivery_evidence import execute
@@ -613,6 +619,15 @@ class TestEvidenceValidation(unittest.TestCase):
     def test_worktree_integrity_is_required_and_bound(self) -> None:
         evidence = make_valid_evidence()
         self.assertTrue(vdc.validate_evidence_data(evidence).ok)
+        missing_envelope_hash = copy.deepcopy(evidence); missing_envelope_hash.pop("envelope_sha256")
+        report = vdc.validate_evidence_data(missing_envelope_hash)
+        self.assertTrue(any("envelope_sha256" in error for error in report.errors))
+        missing_binding = copy.deepcopy(evidence); missing_binding.pop("git_binding")
+        report = vdc.validate_evidence_data(missing_binding)
+        self.assertTrue(any("INVALID_GIT_BINDING" in error for error in report.errors))
+        changed_binding = copy.deepcopy(evidence); changed_binding["git_binding"]["head_sha"] = "f" * 40
+        report = vdc.validate_evidence_data(changed_binding)
+        self.assertTrue(any("GIT_BINDING_MISMATCH" in error for error in report.errors))
         for mutation in ("clean_before", "clean_after", "pre_head_sha", "post_head_sha", "pre_tree_sha", "post_tree_sha", "clean_integer"):
             candidate = copy.deepcopy(evidence)
             candidate["worktree_integrity"]["clean_after" if mutation == "clean_integer" else mutation] = (
@@ -750,8 +765,8 @@ class TestEvidenceValidation(unittest.TestCase):
         from collect_delivery_evidence import sign_execution_report, sign_from_environment
         invalid_report = {"collector_mode": "unsealed_execution", "schema_version": "1.0.0"}
         with patch("collect_delivery_evidence.subprocess.run") as run:
-            with self.assertRaisesRegex(ValueError, "INVALID_EXECUTION_REPORT"):
-                sign_execution_report(invalid_report, "signing-secret")
+            with self.assertRaisesRegex(ValueError, "INVALID_GIT_BINDING"):
+                sign_execution_report(invalid_report, "signing-secret", make_valid_worker_envelope())
             run.assert_not_called()
 
         report = make_valid_evidence()
@@ -763,7 +778,7 @@ class TestEvidenceValidation(unittest.TestCase):
             output_path = Path(tmp) / "delivery.json"
             input_path.write_text(json.dumps(report), encoding="utf-8")
             with patch("collect_delivery_evidence.subprocess.run") as run:
-                signed = sign_from_environment(input_path, output_path, "AUTODEV_EVIDENCE_HMAC_KEY", "test-signer", False)
+                signed = sign_from_environment(input_path, output_path, "AUTODEV_EVIDENCE_HMAC_KEY", "test-signer", False, make_valid_worker_envelope())
                 run.assert_not_called()
             self.assertEqual(signed["collector_mode"], "trusted_runner")
             self.assertTrue(output_path.is_file())
@@ -819,6 +834,8 @@ class TestEvidenceValidation(unittest.TestCase):
             ], env=clean_env, capture_output=True, text=True, check=False)
             self.assertEqual(execute_proc.returncode, 0, execute_proc.stdout + execute_proc.stderr)
             report = json.loads(execution_path.read_text(encoding="utf-8"))
+            self.assertEqual(execution_path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(report["envelope_sha256"], vdc.envelope_digest(envelope))
             self.assertEqual(report["collector_mode"], "unsealed_execution")
             self.assertEqual(report["command_results"][0]["exit_code"], 0)
             unsealed_validation = vdc.validate_evidence_data(report, envelope=envelope)
@@ -828,12 +845,14 @@ class TestEvidenceValidation(unittest.TestCase):
             signer_env = dict(clean_env, CUSTOM_COLLECTOR_KEY=TEST_EVIDENCE_HMAC_KEY)
             sign_proc = subprocess.run([
                 sys.executable, str(collector), "--phase", "sign", "--input", str(execution_path),
-                "--output", str(final_path), "--hmac-key-env", "CUSTOM_COLLECTOR_KEY",
+                "--envelope", str(envelope_path), "--output", str(final_path), "--hmac-key-env", "CUSTOM_COLLECTOR_KEY",
                 "--collector-key-id", "isolated-test-signer",
             ], env=signer_env, capture_output=True, text=True, check=False)
             self.assertEqual(sign_proc.returncode, 0, sign_proc.stdout + sign_proc.stderr)
             final_evidence = json.loads(final_path.read_text(encoding="utf-8"))
             self.assertEqual(final_evidence["collector_mode"], "trusted_runner")
+            self.assertEqual(final_path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(final_evidence["envelope_sha256"], vdc.envelope_digest(envelope))
             self.assertIn("evidence_digest", final_evidence)
             self.assertIn("evidence_mac", final_evidence)
             self.assertEqual(final_evidence["worktree_integrity"]["clean_before"], True)
@@ -968,11 +987,297 @@ class TestEvidenceValidation(unittest.TestCase):
         conf_evi["role"] = "worker_conformance_test"
         conf_evi["changed_files"] = ["tests/contracts/mem_clause_001.rs"]
         conf_evi["public_api_changes"] = []
+        conf_evi["envelope_sha256"] = vdc.envelope_digest(conf_env)
         digest_payload = {k: v for k, v in conf_evi.items() if k not in {"evidence_digest", "evidence_mac", "evidence_mac_alg", "collector_key_id"}}
         conf_evi["evidence_digest"] = hashlib.sha256(json.dumps(digest_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
         conf_evi["evidence_mac"] = hmac.new(TEST_EVIDENCE_HMAC_KEY.encode(), json.dumps({k: v for k, v in conf_evi.items() if k != "evidence_mac"}, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(), hashlib.sha256).hexdigest()
         conf_rep = vdc.validate_evidence_data(conf_evi, envelope=conf_env)
         self.assertTrue(conf_rep.ok, f"Expected authorized conformance test edit to pass: {conf_rep.errors}")
+
+
+    def test_module_line_budget_leaf_imports_and_isolated_help(self) -> None:
+        import ast
+        scripts = list((REPO_ROOT / "autodev/scripts").glob("*.py"))
+        for script in scripts:
+            self.assertLess(len(script.read_text(encoding="utf-8").splitlines()), 1000, script.name)
+        self.assertLess(len((SCRIPTS_DIR / "verify_dispatch_contract.py").read_text().splitlines()), 700)
+        leaf = SCRIPTS_DIR / "evidence_provenance.py"
+        self.assertLess(len(leaf.read_text().splitlines()), 700)
+        lock = json.loads((REPO_ROOT / "spec-lock/SPEC_LOCK.json").read_text(encoding="utf-8"))
+        prefixes = lock["authority_policy"]["control_plane_prefixes"]
+        self.assertTrue(any("autodev/scripts/evidence_provenance.py".startswith(prefix) for prefix in prefixes))
+        tree = ast.parse(leaf.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                self.assertFalse(any(alias.name.startswith(("autodev", "verify_dispatch_contract", "dispatch_template_checks")) for alias in node.names))
+            if isinstance(node, ast.ImportFrom):
+                self.assertEqual(node.level, 0)
+                self.assertFalse((node.module or "").startswith(("autodev", "verify_dispatch_contract", "dispatch_template_checks")))
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        for script in ("verify_dispatch_contract.py", "collect_delivery_evidence.py"):
+            proc = subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS_DIR / script), "--help"],
+                                  cwd=REPO_ROOT, env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_symmetric_four_toolchain_allowlist_and_repo_paths(self) -> None:
+        from dispatch_template_checks import validate_command_string, validate_repo_relative_path
+        accepted = (
+            "cargo test --manifest-path AiMemoryBrain/Cargo.toml --locked",
+            "cargo fmt --check",
+            "cargo fmt --all -- --check",
+            "cargo fmt --manifest-path AiMemoryBrain/Cargo.toml -- --check",
+            'python3 -m unittest discover -s autodev/tests -p "test_*.py" -v',
+            "pytest autodev/tests -q",
+            "git status --porcelain",
+        )
+        rejected = (
+            "cargo --config /tmp/evil.toml test", "cargo test --config /tmp/evil.toml", "cargo test --config=/tmp/evil.toml",
+            "cargo -Z unstable-options test", "cargo test -Z unstable-options", "cargo -Zunstable-options test",
+            "cargo --config-env FOO=BAR test", "cargo test --manifest-path /tmp/Cargo.toml",
+            "cargo --manifest-path=../outside/Cargo.toml test", "cargo --target-dir /tmp/target test",
+            "cargo fmt", "cargo test --no-run", "cargo test --list", "cargo test -- --list",
+            "python3 -m unittest discover -s /tmp", "python3 -m unittest discover -s../outside",
+            "python3 -m unittest discover -t ..", "python3 -m unittest discover --start-directory=/tmp",
+            "python3 -m unittest discover --top-level-directory=../outside", "python3 -m unittest discover /tmp",
+            "python3 -m unittest discover --help",
+            "pytest -p malicious_plugin autodev/tests", "pytest -p=malicious_plugin autodev/tests",
+            "pytest --plugins evil autodev/tests", "pytest --plugins=evil autodev/tests",
+            "pytest -o addopts=x autodev/tests", "pytest --override-ini addopts=x autodev/tests",
+            "pytest --override-ini=addopts=x autodev/tests", "pytest -c evil.ini autodev/tests",
+            "pytest --config-file evil.ini autodev/tests", "pytest --config-file=evil.ini autodev/tests",
+            "pytest --rootdir /tmp autodev/tests", "pytest --rootdir=/tmp autodev/tests",
+            "pytest --confcutdir /tmp autodev/tests", "pytest --confcutdir=/tmp autodev/tests",
+            "pytest --basetemp /tmp/x autodev/tests", "pytest --basetemp=/tmp/x autodev/tests",
+            "pytest --import-mode importlib autodev/tests", "pytest --import-mode=importlib autodev/tests",
+            "pytest --conftest evil.py autodev/tests", "pytest --conftest=evil.py autodev/tests",
+            "pytest --collect-only autodev/tests", "pytest --co autodev/tests",
+            "pytest --setup-only autodev/tests", "pytest --setup-plan autodev/tests",
+            "pytest --fixtures autodev/tests", "pytest -h", "pytest --help", "pytest -V",
+            "pytest ../outside", "pytest --deselect=../outside::test_bad", "git -C /tmp status", "git --namespace=evil status",
+            "git --help status", "git --version", "git status -C /tmp", "git status -C/tmp",
+            "git status --namespace", "git status --help", "git status --version", "git diff --no-index /tmp/a /tmp/b",
+            "git diff -- ../outside", "git status -- /tmp/outside", "git show HEAD:../outside", "git show HEAD:/tmp/outside",
+        )
+        for command in accepted:
+            with self.subTest(command=command):
+                self.assertIsNone(validate_command_string(command), command)
+        for command in rejected:
+            with self.subTest(command=command):
+                self.assertIsNotNone(validate_command_string(command), command)
+        for path in ("", "\x00", "~/.ssh", "C:\\outside", "/tmp/x", "../outside", "a/../b"):
+            with self.subTest(path=path):
+                self.assertIsNotNone(validate_repo_relative_path(path), path)
+        for path in ("autodev/tests", "AiMemoryBrain/Cargo.toml", "./relative/path"):
+            with self.subTest(path=path):
+                self.assertIsNone(validate_repo_relative_path(path), path)
+
+
+    def _clean_execution_fixture(self, artifact_dir: Path):
+        from unittest.mock import patch
+        from collect_delivery_evidence import execute
+        root = artifact_dir / "repo"
+        root.mkdir()
+        subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(root), "config", "user.name", "Wave8 Test"], check=True)
+        subprocess.run(["git", "-C", str(root), "config", "user.email", "wave8@example.invalid"], check=True)
+        (root / "tracked.txt").write_text("clean\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(root), "add", "tracked.txt"], check=True)
+        subprocess.run(["git", "-C", str(root), "commit", "-m", "fixture"], check=True, capture_output=True)
+        head = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+        envelope = make_valid_worker_envelope()
+        envelope["required_commands"] = ["git status --porcelain"]
+        envelope["allowed_write_globs"] = ["tracked.txt"]
+        envelope_path = artifact_dir / "envelope.json"
+        envelope_path.write_text(json.dumps(envelope), encoding="utf-8")
+        with patch.dict(os.environ, {}, clear=True):
+            report = execute(root, head, head, envelope_path)
+        return root, head, envelope, envelope_path, report
+
+    def test_execute_sign_stdout_stdin_pipeline_and_input_fd(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="amb-wave8-pipe-") as tmp:
+            artifact_dir = Path(tmp)
+            root, head, envelope, envelope_path, report = self._clean_execution_fixture(artifact_dir)
+            collector = SCRIPTS_DIR / "collect_delivery_evidence.py"
+            clean_env = {k: v for k, v in os.environ.items() if not k.startswith("AUTODEV_EVIDENCE_HMAC")}
+            clean_env["PYTHONDONTWRITEBYTECODE"] = "1"
+            execute_proc = subprocess.run([
+                sys.executable, "-I", "-B", str(collector), "--phase", "execute", "--repo-root", str(root),
+                "--base-sha", head, "--head-sha", head, "--envelope", str(envelope_path), "--output", "-",
+            ], cwd=REPO_ROOT, env=clean_env, capture_output=True, text=True, check=False)
+            self.assertEqual(execute_proc.returncode, 0, execute_proc.stderr)
+            streamed = json.loads(execute_proc.stdout)
+            self.assertEqual(streamed["collector_mode"], "unsealed_execution")
+            self.assertEqual(streamed["envelope_sha256"], vdc.envelope_digest(envelope))
+            self.assertEqual(streamed["worktree_integrity"]["clean_after"], True)
+
+            final_path = artifact_dir / "signed-pipe.json"
+            signer_env = dict(clean_env, AUTODEV_EVIDENCE_HMAC_KEY=TEST_EVIDENCE_HMAC_KEY)
+            sign_proc = subprocess.run([
+                sys.executable, "-I", "-B", str(collector), "--phase", "sign", "--input", "-",
+                "--envelope", str(envelope_path), "--repo-root", str(root), "--output", str(final_path),
+            ], cwd=REPO_ROOT, env=signer_env, input=execute_proc.stdout, capture_output=True, text=True, check=False)
+            self.assertEqual(sign_proc.returncode, 0, sign_proc.stderr)
+            signed = json.loads(final_path.read_text(encoding="utf-8"))
+            self.assertEqual(vdc.validate_evidence_data(signed, envelope=envelope,
+                hmac_key_env="AUTODEV_EVIDENCE_HMAC_KEY").ok, True)
+            self.assertEqual(final_path.stat().st_mode & 0o777, 0o600)
+
+            fd_input = artifact_dir / "execution.json"
+            fd_input.write_text(json.dumps(report), encoding="utf-8")
+            fd_output = artifact_dir / "signed-fd.json"
+            fd = os.open(fd_input, os.O_RDONLY)
+            try:
+                fd_proc = subprocess.run([
+                    sys.executable, "-I", "-B", str(collector), "--phase", "sign", "--input-fd", str(fd),
+                    "--envelope", str(envelope_path), "--repo-root", str(root), "--output", str(fd_output),
+                ], cwd=REPO_ROOT, env=signer_env, pass_fds=(fd,), capture_output=True, text=True, check=False)
+            finally:
+                os.close(fd)
+            self.assertEqual(fd_proc.returncode, 0, fd_proc.stderr)
+            self.assertEqual(json.loads(fd_output.read_text())["collector_mode"], "trusted_runner")
+
+    def test_handoff_input_rejects_conflict_fd0_symlink_repo_and_unsafe_mode(self) -> None:
+        from evidence_provenance import read_handoff_input
+        with tempfile.TemporaryDirectory(prefix="amb-wave8-handoff-") as tmp:
+            root = Path(tmp) / "repo"; root.mkdir()
+            external = Path(tmp) / "handoff.json"
+            external.write_text("{}", encoding="utf-8")
+            os.chmod(external, 0o600)
+            with self.assertRaisesRegex(ValueError, "HANDOFF_INPUT_CONFLICT"):
+                read_handoff_input(None, None, root)
+            with self.assertRaisesRegex(ValueError, "HANDOFF_INPUT_CONFLICT"):
+                read_handoff_input("-", 3, root)
+            with self.assertRaisesRegex(ValueError, "HANDOFF_FD_INVALID"):
+                read_handoff_input(None, 0, root)
+            link = Path(tmp) / "handoff-link.json"
+            link.symlink_to(external)
+            with self.assertRaisesRegex(ValueError, "HANDOFF_SYMLINK_REJECTED"):
+                read_handoff_input(str(link), None, root)
+            inside = root / "inside.json"; inside.write_text("{}", encoding="utf-8"); os.chmod(inside, 0o600)
+            with self.assertRaisesRegex(ValueError, "HANDOFF_INSIDE_REPO_REJECTED"):
+                read_handoff_input(str(inside), None, root)
+            os.chmod(external, 0o664)
+            with self.assertRaisesRegex(ValueError, "HANDOFF_UNSAFE_PERMISSIONS"):
+                read_handoff_input(str(external), None, root)
+            os.chmod(external, 0o600)
+            self.assertEqual(read_handoff_input(str(external), None, root), b"{}")
+            read_fd, write_fd = os.pipe()
+            try:
+                os.write(write_fd, b"pipe-data")
+                os.close(write_fd); write_fd = -1
+                self.assertEqual(read_handoff_input(None, read_fd, root), b"pipe-data")
+            finally:
+                os.close(read_fd)
+                if write_fd >= 0:
+                    os.close(write_fd)
+            from evidence_provenance import atomic_write_json, validate_external_output_path
+            output = Path(tmp) / "output.json"
+            validate_external_output_path(output, root)
+            atomic_write_json(output, {"ok": True}, repo_root=root, require_outside=True)
+            self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+            output_link = Path(tmp) / "output-link.json"; output_link.symlink_to(output)
+            with self.assertRaisesRegex(ValueError, "HANDOFF_SYMLINK_REJECTED"):
+                validate_external_output_path(output_link, root)
+            with self.assertRaisesRegex(ValueError, "EXECUTION_REPORT_MUST_BE_OUTSIDE_WORKTREE"):
+                validate_external_output_path(root / "inside-output.json", root)
+
+    def test_signer_requires_envelope_and_recomputes_verdict_and_binding(self) -> None:
+        from collect_delivery_evidence import sign_execution_report
+        from dispatch_template_checks import validate_command_string
+        with tempfile.TemporaryDirectory(prefix="amb-wave8-semantics-") as tmp:
+            artifact_dir = Path(tmp)
+            root, head, envelope, _, report = self._clean_execution_fixture(artifact_dir)
+            with self.assertRaisesRegex(ValueError, "ENVELOPE_REQUIRED"):
+                sign_execution_report(report, TEST_EVIDENCE_HMAC_KEY)
+            invalid_envelope = {"schema_version": "bad"}
+            with self.assertRaisesRegex(ValueError, "ENVELOPE_INVALID"):
+                sign_execution_report(report, TEST_EVIDENCE_HMAC_KEY, invalid_envelope)
+            identity = copy.deepcopy(report); identity["task_id"] = "different-task"
+            with self.assertRaisesRegex(ValueError, "ENVELOPE_IDENTITY_MISMATCH"):
+                sign_execution_report(identity, TEST_EVIDENCE_HMAC_KEY, envelope, validate_command_string)
+            clause_identity = copy.deepcopy(report); clause_identity["clause_ids"] = ["different-clause"]
+            with self.assertRaisesRegex(ValueError, "ENVELOPE_IDENTITY_MISMATCH"):
+                sign_execution_report(clause_identity, TEST_EVIDENCE_HMAC_KEY, envelope, validate_command_string)
+            from evidence_provenance import verify_evidence_against_envelope
+            duplicate_envelope = copy.deepcopy(envelope)
+            duplicate_envelope["required_commands"] = envelope["required_commands"] * 2
+            duplicate_evidence = copy.deepcopy(report)
+            duplicate_evidence["envelope_sha256"] = vdc.envelope_digest(duplicate_envelope)
+            duplicate_errors = verify_evidence_against_envelope(duplicate_evidence, duplicate_envelope, validate_command_string)
+            self.assertTrue(any(code == "REQUIRED_COMMAND_MISSING" for code, _ in duplicate_errors))
+            unit_envelope = copy.deepcopy(envelope); unit_envelope["unit_id"] = "unit-wave8"
+            unit_report = copy.deepcopy(report); unit_report["unit_id"] = "other-unit"
+            unit_report["envelope_sha256"] = vdc.envelope_digest(unit_envelope)
+            with self.assertRaisesRegex(ValueError, "ENVELOPE_IDENTITY_MISMATCH"):
+                sign_execution_report(unit_report, TEST_EVIDENCE_HMAC_KEY, unit_envelope, validate_command_string)
+            missing_command = copy.deepcopy(report); missing_command["command_results"] = []
+            with self.assertRaisesRegex(ValueError, "REQUIRED_COMMAND_MISSING"):
+                sign_execution_report(missing_command, TEST_EVIDENCE_HMAC_KEY, envelope, validate_command_string)
+            forbidden_command = copy.deepcopy(report)
+            forbidden_command["command_results"][0]["command"] = "cargo run --bin attacker"
+            with self.assertRaisesRegex(ValueError, "COMMAND_POLICY_VIOLATION"):
+                sign_execution_report(forbidden_command, TEST_EVIDENCE_HMAC_KEY, envelope, validate_command_string)
+            bad_git_binding = copy.deepcopy(report); bad_git_binding["git_binding"]["head_sha"] = "f" * 40
+            with self.assertRaisesRegex(ValueError, "GIT_BINDING_MISMATCH"):
+                sign_execution_report(bad_git_binding, TEST_EVIDENCE_HMAC_KEY, envelope, validate_command_string)
+            bad_hash = copy.deepcopy(report); bad_hash["envelope_sha256"] = "0" * 64
+            with self.assertRaisesRegex(ValueError, "ENVELOPE_IDENTITY_MISMATCH"):
+                sign_execution_report(bad_hash, TEST_EVIDENCE_HMAC_KEY, envelope, validate_command_string)
+            forged_failed = copy.deepcopy(report); forged_failed["verdict"] = "PASS"
+            forged_failed["command_results"][0]["exit_code"] = 1
+            with self.assertRaisesRegex(ValueError, "VERDICT_MISMATCH"):
+                sign_execution_report(forged_failed, TEST_EVIDENCE_HMAC_KEY, envelope, validate_command_string)
+            forged_unverified = copy.deepcopy(report); forged_unverified["verdict"] = "PASS"
+            with self.assertRaisesRegex(ValueError, "VERDICT_MISMATCH"):
+                sign_execution_report(forged_unverified, TEST_EVIDENCE_HMAC_KEY, envelope, validate_command_string)
+            incomplete_clauses = copy.deepcopy(report); incomplete_clauses["clause_verification"] = []
+            with self.assertRaisesRegex(ValueError, "INVALID_EXECUTION_REPORT"):
+                sign_execution_report(incomplete_clauses, TEST_EVIDENCE_HMAC_KEY, envelope, validate_command_string)
+
+    def test_sign_phase_cli_missing_or_invalid_envelope_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="amb-wave8-cli-") as tmp:
+            artifact_dir = Path(tmp)
+            root, head, envelope, envelope_path, report = self._clean_execution_fixture(artifact_dir)
+            input_path = artifact_dir / "execution.json"
+            input_path.write_text(json.dumps(report), encoding="utf-8")
+            output_path = artifact_dir / "signed.json"
+            collector = SCRIPTS_DIR / "collect_delivery_evidence.py"
+            env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", AUTODEV_EVIDENCE_HMAC_KEY=TEST_EVIDENCE_HMAC_KEY)
+            missing = subprocess.run([sys.executable, str(collector), "--phase", "sign", "--input", str(input_path),
+                                      "--repo-root", str(root), "--output", str(output_path)],
+                                     env=env, capture_output=True, text=True, check=False)
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("ENVELOPE_REQUIRED", missing.stderr)
+            fd_zero = subprocess.run([sys.executable, str(collector), "--phase", "sign", "--input-fd", "0",
+                                      "--envelope", str(envelope_path), "--repo-root", str(root), "--output", str(output_path)],
+                                     env=env, input="{}", capture_output=True, text=True, check=False)
+            self.assertNotEqual(fd_zero.returncode, 0)
+            self.assertIn("HANDOFF_FD_INVALID", fd_zero.stderr)
+            conflict = subprocess.run([sys.executable, str(collector), "--phase", "sign", "--input", str(input_path),
+                                       "--input-fd", "3", "--envelope", str(envelope_path), "--repo-root", str(root),
+                                       "--output", str(output_path)], env=env, capture_output=True, text=True, check=False)
+            self.assertNotEqual(conflict.returncode, 0)
+            self.assertIn("HANDOFF_INPUT_CONFLICT", conflict.stderr)
+            invalid_path = artifact_dir / "invalid-envelope.json"; invalid_path.write_text("{}", encoding="utf-8")
+            invalid = subprocess.run([sys.executable, str(collector), "--phase", "sign", "--input", str(input_path),
+                                      "--envelope", str(invalid_path), "--repo-root", str(root), "--output", str(output_path)],
+                                     env=env, capture_output=True, text=True, check=False)
+            self.assertNotEqual(invalid.returncode, 0)
+            self.assertIn("ENVELOPE_INVALID", invalid.stderr)
+            for mutation in ("missing", "tampered"):
+                bad_report = copy.deepcopy(report)
+                if mutation == "missing":
+                    bad_report.pop("worktree_integrity")
+                else:
+                    bad_report["worktree_integrity"]["clean_after"] = False
+                bad_path = artifact_dir / f"{mutation}-worktree.json"
+                bad_path.write_text(json.dumps(bad_report), encoding="utf-8")
+                blocked = subprocess.run([sys.executable, str(collector), "--phase", "sign", "--input", str(bad_path),
+                                          "--envelope", str(envelope_path), "--repo-root", str(root), "--output", str(output_path)],
+                                         env=env, capture_output=True, text=True, check=False)
+                self.assertNotEqual(blocked.returncode, 0)
+                expected_code = "INVALID_WORKTREE_INTEGRITY" if mutation == "missing" else "WORKTREE_INTEGRITY_MISMATCH"
+                self.assertIn(expected_code, blocked.stderr)
 
 
 class TestCliIntegration(unittest.TestCase):

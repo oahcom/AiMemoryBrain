@@ -22,12 +22,10 @@ Supported CLI modes:
 from __future__ import annotations
 
 import argparse
-import hashlib
-import os
+import importlib.util
 import posixpath
-from dispatch_template_checks import validate_command_string, provenance_mac_error
-from dataclasses import dataclass, field
 from datetime import datetime
+from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import re
@@ -35,32 +33,54 @@ import subprocess
 import sys
 from typing import Any
 
-SCHEMA_VERSION = "1.0.0"
+sys.modules.setdefault("verify_dispatch_contract", sys.modules[__name__])
 
-SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
-SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
-ENVELOPE_ID_RE = re.compile(r"^env-[a-z0-9][a-z0-9._-]{3,63}$")
-EVIDENCE_ID_RE = re.compile(r"^evi-[a-z0-9][a-z0-9._-]{3,63}$")
-GAP_ID_RE = re.compile(r"^gap-[a-z0-9][a-z0-9._-]{2,63}$")
-ID_TOKEN_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$")
-CLAUSE_ID_RE = re.compile(r"^[A-Z0-9][A-Z0-9._-]{1,63}$")
+def _load_sibling_module(module_name: str):
+    """Load sibling modules from this file's directory, independent of cwd/PYTHONPATH."""
+    try:
+        if __package__:
+            return __import__(f"{__package__}.{module_name}", fromlist=[module_name])
+    except (ImportError, ValueError):
+        pass
+    existing = sys.modules.get(module_name)
+    if existing is not None:
+        return existing
+    module_path = Path(__file__).resolve().parent / f"{module_name}.py"
+    spec = importlib.util.spec_from_file_location(module_name, module_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load sibling module {module_name} from {module_path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        sys.modules.pop(module_name, None)
+        raise
+    return module
 
-VALID_ROLES = frozenset(
-    {
-        "worker_crate_impl",
-        "worker_conformance_test",
-        "reviewer_cold_start",
-        "spec_bump_reconciler",
-    }
-)
-VALID_ENGINES = frozenset({"gemini", "chatgpt", "claude", "codex", "other"})
-VALID_VERDICTS = frozenset({"PASS", "FAIL", "SPEC_GAP_REPORT", "BLOCKED"})
-VALID_API_KINDS = frozenset({"added", "modified", "removed", "deprecated"})
-VALID_CLAUSE_STATUSES = frozenset({"SATISFIED", "FAILED", "GAP", "UNVERIFIED"})
-VALID_SEVERITIES = frozenset({"P0", "P1", "P2"})
-VALID_DOUBLE_BLIND_INPUTS = frozenset(
-    {"SPEC_LOCK", "CLAUSE_IDS", "WRITE_BOUNDARIES", "GIT_DIFF", "COMMAND_RESULTS"}
-)
+_dispatch_checks = _load_sibling_module("dispatch_template_checks")
+validate_command_string = _dispatch_checks.validate_command_string
+_provenance = _load_sibling_module("evidence_provenance")
+
+# Public evidence API and provenance primitives are re-exported explicitly.
+def validate_evidence_data(
+    data: dict[str, Any], envelope: dict[str, Any] | None = None, source: str = "<evidence>",
+    repo_root: Path | None = None, base_sha: str | None = None, head_sha: str | None = None,
+    require_provenance_mac: bool = False, hmac_key_env: str = "AUTODEV_EVIDENCE_HMAC_KEY",
+    allow_unsigned_local: bool = False,
+) -> ValidationReport:
+    return _provenance.validate_evidence_data(
+        data, envelope=envelope, source=source, repo_root=repo_root, base_sha=base_sha, head_sha=head_sha,
+        require_provenance_mac=require_provenance_mac, hmac_key_env=hmac_key_env,
+        allow_unsigned_local=allow_unsigned_local, command_validator=validate_command_string,
+    )
+provenance_mac_error = _provenance.provenance_mac_error
+verify_worktree_integrity = _provenance.verify_worktree_integrity
+recompute_evidence_verdict = _provenance.recompute_evidence_verdict
+verify_evidence_against_envelope = _provenance.verify_evidence_against_envelope
+canonical_json_bytes = _provenance.canonical_json_bytes
+canonical_digest = _provenance.canonical_digest
+envelope_digest = _provenance.envelope_digest
 
 MANDATORY_CONTRACT_BLOCKS: tuple[str, ...] = (
     "## 1. 派单身份与规范锁（Dispatch Identity & Spec Lock）",
@@ -125,8 +145,6 @@ READONLY_ACCEPTANCE_BASELINE_GLOBS: tuple[str, ...] = (
     "tests/snapshots/public-api.txt",
 )
 
-CONTRACT_TEST_EDIT_ROLES = frozenset({"worker_conformance_test", "spec_bump_reconciler"})
-
 CONTAMINATED_CONTEXT_MARKERS: tuple[str, ...] = (
     "draft",
     "superseded",
@@ -144,6 +162,61 @@ PLACEHOLDER_RE = re.compile(r"\{\{([A-Z][A-Z0-9_]*)\}\}")
 ANY_MUSTACHE_RE = re.compile(r"\{\{([^{}]*)\}\}")
 UNCLOSED_MUSTACHE_RE = re.compile(r"\{\{(?![A-Z][A-Z0-9_]*\}\})")
 
+def _load_json_file(path: Path, report: ValidationReport) -> dict[str, Any] | None:
+    if not path.is_file():
+        report.add_error("FILE_NOT_FOUND", f"File does not exist: {path}")
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        report.add_error("INVALID_JSON", f"Failed to parse JSON {path}: {exc}")
+        return None
+    if not isinstance(data, dict):
+        report.add_error("INVALID_ROOT_TYPE", f"JSON root must be an object: {path}")
+        return None
+    return data
+
+SCHEMA_VERSION = "1.0.0"
+
+SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
+
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+ENVELOPE_ID_RE = re.compile(r"^env-[a-z0-9][a-z0-9._-]{3,63}$")
+
+EVIDENCE_ID_RE = re.compile(r"^evi-[a-z0-9][a-z0-9._-]{3,63}$")
+
+GAP_ID_RE = re.compile(r"^gap-[a-z0-9][a-z0-9._-]{2,63}$")
+
+ID_TOKEN_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$")
+
+CLAUSE_ID_RE = re.compile(r"^[A-Z0-9][A-Z0-9._-]{1,63}$")
+
+VALID_ROLES = frozenset(
+    {
+        "worker_crate_impl",
+        "worker_conformance_test",
+        "reviewer_cold_start",
+        "spec_bump_reconciler",
+    }
+)
+
+VALID_ENGINES = frozenset({"gemini", "chatgpt", "claude", "codex", "other"})
+
+VALID_VERDICTS = frozenset({"PASS", "FAIL", "SPEC_GAP_REPORT", "BLOCKED"})
+
+VALID_API_KINDS = frozenset({"added", "modified", "removed", "deprecated"})
+
+VALID_CLAUSE_STATUSES = frozenset({"SATISFIED", "FAILED", "GAP", "UNVERIFIED"})
+
+VALID_SEVERITIES = frozenset({"P0", "P1", "P2"})
+
+VALID_DOUBLE_BLIND_INPUTS = frozenset(
+    {"SPEC_LOCK", "CLAUSE_IDS", "WRITE_BOUNDARIES", "GIT_DIFF", "COMMAND_RESULTS"}
+)
+
+CONTRACT_TEST_EDIT_ROLES = frozenset({"worker_conformance_test", "spec_bump_reconciler"})
+
 ENVELOPE_ALLOWED_KEYS = frozenset(
     {
         "schema_version",
@@ -152,6 +225,7 @@ ENVELOPE_ALLOWED_KEYS = frozenset(
         "engine",
         "wave_id",
         "task_id",
+        "unit_id",
         "repo",
         "base_commit_sha",
         "spec_sha",
@@ -180,11 +254,14 @@ EVIDENCE_ALLOWED_KEYS = frozenset(
         "engine",
         "wave_id",
         "task_id",
+        "unit_id",
         "spec_sha",
         "commit_sha",
         "git_tree_sha",
+        "git_binding",
         "collector_mode",
         "worktree_integrity",
+        "envelope_sha256",
         "evidence_digest",
         "evidence_mac",
         "evidence_mac_alg",
@@ -322,25 +399,6 @@ def _is_str_list(value: Any) -> bool:
 def _has_duplicates(items: list[str]) -> bool:
     return len(items) != len(set(items))
 
-def _load_json_file(path: Path, report: ValidationReport) -> dict[str, Any] | None:
-    if not path.is_file():
-        report.add_error("FILE_NOT_FOUND", f"File does not exist: {path}")
-        return None
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        report.add_error("INVALID_JSON", f"Failed to parse JSON {path}: {exc}")
-        return None
-    if not isinstance(data, dict):
-        report.add_error("INVALID_ROOT_TYPE", f"JSON root must be an object: {path}")
-        return None
-    return data
-
-def self_check_templates(repo_root: Path) -> ValidationReport:
-    from dispatch_template_checks import self_check_templates as check
-    return check(repo_root)
-
-
 def validate_envelope_data(data: dict[str, Any], source: str = "<envelope>") -> ValidationReport:
     """Validate a dispatch envelope dictionary fail-closed."""
     report = ValidationReport(target=source)
@@ -403,6 +461,8 @@ def validate_envelope_data(data: dict[str, Any], source: str = "<envelope>") -> 
         val = data.get(field_name)
         if not isinstance(val, str) or not ID_TOKEN_RE.fullmatch(val):
             report.add_error(f"INVALID_{field_name.upper()}", f"Invalid {field_name}: {val!r}.")
+    if "unit_id" in data and (not isinstance(data["unit_id"], str) or not ID_TOKEN_RE.fullmatch(data["unit_id"])):
+        report.add_error("INVALID_UNIT_ID", f"Invalid unit_id: {data.get('unit_id')!r}.")
 
     for field_name in ("repo", "branch_name", "worktree_path"):
         val = data.get(field_name)
@@ -577,452 +637,57 @@ def validate_envelope_data(data: dict[str, Any], source: str = "<envelope>") -> 
 
     return report
 
-def validate_evidence_data(
-    data: dict[str, Any],
-    envelope: dict[str, Any] | None = None,
-    source: str = "<evidence>",
-    repo_root: Path | None = None,
-    base_sha: str | None = None,
-    head_sha: str | None = None,
-    require_provenance_mac: bool = False,
-    hmac_key_env: str = "AUTODEV_EVIDENCE_HMAC_KEY",
-    allow_unsigned_local: bool = False,
-) -> ValidationReport:
-    """Validate a delivery evidence dictionary fail-closed, optionally against its envelope."""
-    report = ValidationReport(target=source)
-    report.checked_items.append(source)
+_provenance.configure_validation_policy({
+    "CLAUSE_ID_RE": CLAUSE_ID_RE,
+    "CONTRACT_TEST_EDIT_ROLES": CONTRACT_TEST_EDIT_ROLES,
+    "ENVELOPE_ALLOWED_KEYS": ENVELOPE_ALLOWED_KEYS,
+    "ENVELOPE_ID_RE": ENVELOPE_ID_RE,
+    "EVIDENCE_ALLOWED_KEYS": EVIDENCE_ALLOWED_KEYS,
+    "EVIDENCE_ID_RE": EVIDENCE_ID_RE,
+    "GAP_ID_RE": GAP_ID_RE,
+    "ID_TOKEN_RE": ID_TOKEN_RE,
+    "SCHEMA_VERSION": SCHEMA_VERSION,
+    "SHA256_RE": SHA256_RE,
+    "SHA40_RE": SHA40_RE,
+    "VALID_API_KINDS": VALID_API_KINDS,
+    "VALID_CLAUSE_STATUSES": VALID_CLAUSE_STATUSES,
+    "VALID_DOUBLE_BLIND_INPUTS": VALID_DOUBLE_BLIND_INPUTS,
+    "VALID_ENGINES": VALID_ENGINES,
+    "VALID_ROLES": VALID_ROLES,
+    "VALID_SEVERITIES": VALID_SEVERITIES,
+    "VALID_VERDICTS": VALID_VERDICTS,
+    "ValidationReport": ValidationReport,
+    "_glob_to_regex": _glob_to_regex,
+    "_has_duplicates": _has_duplicates,
+    "_has_unsafe_path_syntax": _has_unsafe_path_syntax,
+    "_is_builtin_immutable": _is_builtin_immutable,
+    "_is_iso8601_datetime": _is_iso8601_datetime,
+    "_is_non_empty_str_list": _is_non_empty_str_list,
+    "_is_readonly_acceptance_baseline": _is_readonly_acceptance_baseline,
+    "_is_str_list": _is_str_list,
+    "_normalize_rel_path": _normalize_rel_path,
+    "_patterns_overlap": _patterns_overlap,
+    "glob_match": glob_match,
+})
 
-    unknown_keys = sorted(set(data.keys()) - EVIDENCE_ALLOWED_KEYS)
-    if unknown_keys:
-        report.add_error("UNKNOWN_FIELDS", f"Unexpected evidence fields: {unknown_keys}")
-
-    required_fields = (
-        "schema_version",
-        "evidence_id",
-        "envelope_id",
-        "role",
-        "engine",
-        "wave_id",
-        "task_id",
-        "spec_sha",
-        "commit_sha",
-        "git_tree_sha",
-        "collector_mode",
-        "worktree_integrity",
-        "evidence_digest",
-        "clause_ids",
-        "changed_files",
-        "command_results",
-        "public_api_changes",
-        "clause_verification",
-        "verdict",
-        "generated_at",
-    )
-    for key in required_fields:
-        if key not in data:
-            report.add_error("MISSING_REQUIRED_FIELD", f"Missing required field '{key}'.")
-
-    if data.get("schema_version") != SCHEMA_VERSION:
-        report.add_error(
-            "INVALID_SCHEMA_VERSION",
-            f"schema_version must be '{SCHEMA_VERSION}', got {data.get('schema_version')!r}.",
-        )
-
-    evidence_id = data.get("evidence_id")
-    if not isinstance(evidence_id, str) or not EVIDENCE_ID_RE.fullmatch(evidence_id):
-        report.add_error("INVALID_EVIDENCE_ID", f"Invalid evidence_id: {evidence_id!r}.")
-
-    envelope_id = data.get("envelope_id")
-    if not isinstance(envelope_id, str) or not ENVELOPE_ID_RE.fullmatch(envelope_id):
-        report.add_error("INVALID_ENVELOPE_ID", f"Invalid envelope_id: {envelope_id!r}.")
-
-    role = data.get("role")
-    if role not in VALID_ROLES:
-        report.add_error("INVALID_ROLE", f"Invalid role: {role!r}.")
-
-    if data.get("engine") not in VALID_ENGINES:
-        report.add_error("INVALID_ENGINE", f"Invalid engine: {data.get('engine')!r}.")
-
-    for field_name in ("wave_id", "task_id"):
-        val = data.get(field_name)
-        if not isinstance(val, str) or not ID_TOKEN_RE.fullmatch(val):
-            report.add_error(f"INVALID_{field_name.upper()}", f"Invalid {field_name}: {val!r}.")
-
-    for sha_field in ("spec_sha", "commit_sha"):
-        sha_val = data.get(sha_field)
-        if not isinstance(sha_val, str) or not SHA40_RE.fullmatch(sha_val):
-            report.add_error(
-                f"INVALID_{sha_field.upper()}",
-                f"{sha_field} must be a 40-char lowercase hex SHA, got {sha_val!r}.",
-            )
-    for sha_field in ("spec_sha", "commit_sha", "git_tree_sha", "evidence_digest"):
-        value = data.get(sha_field)
-        expected_len = 40 if sha_field in ("spec_sha", "commit_sha", "git_tree_sha") else 64
-        if isinstance(value, str) and len(value) == expected_len and set(value) == {"0"}:
-            report.add_error("PLACEHOLDER_HASH_FORBIDDEN", f"{sha_field} must not be an all-zero placeholder.")
-        if value is not None and (not isinstance(value, str) or len(value) != expected_len or not re.fullmatch(r"[0-9a-f]+", value)):
-            report.add_error(f"INVALID_{sha_field.upper()}", f"{sha_field} must be a {expected_len}-character lowercase hexadecimal digest.")
-    collector_mode = data.get("collector_mode")
-    if collector_mode != "trusted_runner":
-        local_mode_allowed = collector_mode in {"manual", "local_draft"} or (
-            isinstance(collector_mode, str) and collector_mode.startswith("unsigned_")
-        )
-        if not allow_unsigned_local or collector_mode == "unsealed_execution" or not local_mode_allowed:
-            report.add_error("UNTRUSTED_COLLECTOR_MODE_REJECTED", "Only trusted_runner evidence is accepted by default; explicit local opt-in permits manual/local_draft/unsigned_* drafts, never unsealed_execution.")
-    integrity = data.get("worktree_integrity")
-    if not isinstance(integrity, dict):
-        report.add_error("INVALID_WORKTREE_INTEGRITY", "worktree_integrity must be a complete object.")
-    else:
-        expected_integrity = {
-            "clean_before": True, "clean_after": True,
-            "pre_head_sha": data.get("commit_sha"), "post_head_sha": data.get("commit_sha"),
-            "pre_tree_sha": data.get("git_tree_sha"), "post_tree_sha": data.get("git_tree_sha"),
-        }
-        for field, expected in expected_integrity.items():
-            actual = integrity.get(field)
-            if field in {"clean_before", "clean_after"}:
-                matches = actual is True
-            else:
-                matches = actual == expected
-            if not matches:
-                report.add_error("WORKTREE_INTEGRITY_MISMATCH", f"worktree_integrity.{field} must equal {expected!r}.")
-        if set(integrity) != set(expected_integrity):
-            report.add_error("INVALID_WORKTREE_INTEGRITY", "worktree_integrity contains missing or unexpected fields.")
-
-    for idx, item in enumerate(data.get("command_results", []) if isinstance(data.get("command_results"), list) else []):
-        if isinstance(item, dict):
-            for field in ("stdout_sha256", "stderr_sha256"):
-                digest = item.get(field)
-                if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest) or digest == "0" * 64:
-                    report.add_error("INVALID_COMMAND_OUTPUT_DIGEST", f"command_results[{idx}].{field} must be a nonzero SHA-256 digest.")
-    supplied_digest = data.get("evidence_digest")
-    digest_payload = {k: v for k, v in data.items() if k not in {"evidence_digest", "evidence_mac", "evidence_mac_alg", "collector_key_id"}}
-    canonical = json.dumps(digest_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    key_text = os.environ.get(hmac_key_env) if hmac_key_env else None
-    if key_text is not None and not key_text.strip():
-        key_text = None
-    mac_metadata_present = any(key in data for key in ("evidence_mac", "evidence_mac_alg", "collector_key_id"))
-    mac_required = require_provenance_mac or collector_mode == "trusted_runner" or mac_metadata_present
-    if (repo_root is not None or mac_required) and isinstance(supplied_digest, str) and hashlib.sha256(canonical).hexdigest() != supplied_digest:
-        report.add_error("EVIDENCE_DIGEST_MISMATCH", "evidence_digest does not match canonical evidence payload.")
-    mac_error = provenance_mac_error(data, key_text, mac_required)
-    if mac_error:
-        report.add_error(mac_error[0], mac_error[1])
-
-    clause_ids = data.get("clause_ids")
-    valid_clauses = _is_non_empty_str_list(clause_ids)
-    if not valid_clauses:
-        report.add_error("INVALID_CLAUSE_IDS", "clause_ids must be a non-empty list of strings.")
-    else:
-        if _has_duplicates(clause_ids):
-            report.add_error("DUPLICATE_CLAUSE_IDS", "clause_ids must not contain duplicates.")
-        bad_clauses = [c for c in clause_ids if not CLAUSE_ID_RE.fullmatch(c)]
-        if bad_clauses:
-            report.add_error("MALFORMED_CLAUSE_IDS", f"Malformed clause_ids: {bad_clauses}.")
-
-    # changed_files safety
-    changed_files = data.get("changed_files")
-    if not _is_str_list(changed_files):
-        report.add_error("INVALID_CHANGED_FILES", "changed_files must be a list of relative paths.")
-    else:
-        if _has_duplicates(changed_files):
-            report.add_error("DUPLICATE_CHANGED_FILES", "changed_files must not contain duplicates.")
-        if role == "reviewer_cold_start" and len(changed_files) > 0:
-            report.add_error(
-                "REVIEWER_MODIFIED_FILES",
-                f"reviewer_cold_start must not modify files, found: {changed_files}.",
-            )
-        for rel_file in changed_files:
-            if _has_unsafe_path_syntax(rel_file):
-                report.add_error(
-                    "UNSAFE_CHANGED_FILE",
-                    f"changed_files entry '{rel_file}' uses absolute path or '..' traversal.",
-                )
-            elif _is_builtin_immutable(rel_file):
-                report.add_error(
-                    "IMMUTABLE_FILE_MODIFIED",
-                    f"changed_files entry '{rel_file}' violates built-in immutable redline.",
-                )
-            elif _is_readonly_acceptance_baseline(rel_file):
-                can_edit_acceptance = (
-                    envelope is not None
-                    and envelope.get("allow_contract_test_edit") is True
-                    and role in CONTRACT_TEST_EDIT_ROLES
-                )
-                if not can_edit_acceptance:
-                    report.add_error(
-                        "ANTI_REWARD_HACKING_VIOLATION",
-                        f"changed_files entry '{rel_file}' modifies read-only acceptance baseline "
-                        f"(role={role!r}, allow_contract_test_edit requires authorized role).",
-                    )
-
-    # verdict
-    verdict = data.get("verdict")
-    if verdict not in VALID_VERDICTS:
-        report.add_error("INVALID_VERDICT", f"Invalid verdict: {verdict!r}.")
-
-    # command_results and anti-forged-PASS check
-    command_results = data.get("command_results")
-    executed_commands: set[str] = set()
-    nonzero_commands: list[str] = []
-    if not isinstance(command_results, list) or len(command_results) == 0:
-        report.add_error(
-            "INVALID_COMMAND_RESULTS", "command_results must be a non-empty list of command records."
-        )
-    else:
-        for idx, item in enumerate(command_results):
-            if not isinstance(item, dict):
-                report.add_error("INVALID_COMMAND_ENTRY", f"command_results[{idx}] must be an object.")
-                continue
-            cmd = item.get("command")
-            exit_code = item.get("exit_code")
-            duration_ms = item.get("duration_ms")
-            required_flag = item.get("required")
-            if not isinstance(cmd, str) or not cmd.strip():
-                report.add_error("INVALID_COMMAND", f"command_results[{idx}].command must be non-empty.")
-            else:
-                executed_commands.add(cmd)
-            if isinstance(exit_code, bool) or not isinstance(exit_code, int):
-                report.add_error(
-                    "INVALID_EXIT_CODE", f"command_results[{idx}].exit_code must be an integer."
-                )
-            elif exit_code != 0:
-                nonzero_commands.append(f"{cmd} (exit_code={exit_code})")
-            if isinstance(duration_ms, bool) or not isinstance(duration_ms, int) or duration_ms < 0:
-                report.add_error(
-                    "INVALID_DURATION_MS",
-                    f"command_results[{idx}].duration_ms must be a non-negative integer.",
-                )
-            if not isinstance(required_flag, bool):
-                report.add_error(
-                    "INVALID_REQUIRED_FLAG",
-                    f"command_results[{idx}].required must be a boolean.",
-                )
-            if "stdout_sha256" in item and (
-                not isinstance(item["stdout_sha256"], str)
-                or not SHA256_RE.fullmatch(item["stdout_sha256"])
-            ):
-                report.add_error(
-                    "INVALID_STDOUT_SHA256",
-                    f"command_results[{idx}].stdout_sha256 must be a 64-char hex digest.",
-                )
-
-    if verdict == "PASS" and nonzero_commands:
-        report.add_error(
-            "FORGED_PASS_NONZERO_EXIT",
-            f"verdict='PASS' is forbidden when command_results has non-zero exit codes: {nonzero_commands}.",
-        )
-
-    # public_api_changes
-    api_changes = data.get("public_api_changes")
-    if not isinstance(api_changes, list):
-        report.add_error("INVALID_PUBLIC_API_CHANGES", "public_api_changes must be a list.")
-    else:
-        for idx, entry in enumerate(api_changes):
-            if not isinstance(entry, dict):
-                report.add_error(
-                    "INVALID_PUBLIC_API_ENTRY", f"public_api_changes[{idx}] must be an object."
-                )
-                continue
-            if not isinstance(entry.get("symbol"), str) or not entry["symbol"].strip():
-                report.add_error("INVALID_API_SYMBOL", f"public_api_changes[{idx}].symbol invalid.")
-            if entry.get("kind") not in VALID_API_KINDS:
-                report.add_error("INVALID_API_KIND", f"public_api_changes[{idx}].kind invalid.")
-            if not isinstance(entry.get("file"), str) or _has_unsafe_path_syntax(entry["file"]):
-                report.add_error("INVALID_API_FILE", f"public_api_changes[{idx}].file invalid.")
-            if not isinstance(entry.get("clause_id"), str) or not CLAUSE_ID_RE.fullmatch(
-                entry["clause_id"]
-            ):
-                report.add_error("INVALID_API_CLAUSE", f"public_api_changes[{idx}].clause_id invalid.")
-            if not isinstance(entry.get("breaking"), bool):
-                report.add_error("INVALID_API_BREAKING", f"public_api_changes[{idx}].breaking invalid.")
-
-    # clause_verification
-    clause_verif = data.get("clause_verification")
-    verified_map: dict[str, tuple[str, list[str]]] = {}
-    if not isinstance(clause_verif, list) or len(clause_verif) == 0:
-        report.add_error(
-            "INVALID_CLAUSE_VERIFICATION", "clause_verification must be a non-empty list."
-        )
-    else:
-        for idx, entry in enumerate(clause_verif):
-            if not isinstance(entry, dict):
-                report.add_error(
-                    "INVALID_CLAUSE_VERIF_ENTRY", f"clause_verification[{idx}] must be an object."
-                )
-                continue
-            cid = entry.get("clause_id")
-            status = entry.get("status")
-            test_refs = entry.get("test_refs")
-            if not isinstance(cid, str) or not CLAUSE_ID_RE.fullmatch(cid):
-                report.add_error("INVALID_VERIF_CLAUSE_ID", f"clause_verification[{idx}].clause_id invalid.")
-                continue
-            if status not in VALID_CLAUSE_STATUSES:
-                report.add_error("INVALID_VERIF_STATUS", f"clause_verification[{idx}].status invalid.")
-            if not _is_str_list(test_refs):
-                report.add_error("INVALID_TEST_REFS", f"clause_verification[{idx}].test_refs invalid.")
-            else:
-                verified_map[cid] = (str(status), test_refs)
-
-    if verdict == "PASS" and valid_clauses:
-        for cid in clause_ids:
-            if cid not in verified_map:
-                report.add_error(
-                    "UNVERIFIED_CLAUSE_ON_PASS",
-                    f"verdict='PASS' requires clause_verification entry for '{cid}'.",
-                )
-            else:
-                status, test_refs = verified_map[cid]
-                if status != "SATISFIED" or len(test_refs) == 0:
-                    report.add_error(
-                        "UNSATISFIED_CLAUSE_ON_PASS",
-                        f"verdict='PASS' requires clause '{cid}' to be SATISFIED with non-empty test_refs.",
-                    )
-
-    # review_findings check
-    review_findings = data.get("review_findings")
-    if review_findings is not None:
-        if not isinstance(review_findings, list):
-            report.add_error("INVALID_REVIEW_FINDINGS", "review_findings must be a list.")
-        else:
-            blocking_findings: list[str] = []
-            for idx, finding in enumerate(review_findings):
-                if not isinstance(finding, dict):
-                    report.add_error("INVALID_FINDING_ENTRY", f"review_findings[{idx}] must be an object.")
-                    continue
-                sev = finding.get("severity")
-                if sev not in VALID_SEVERITIES:
-                    report.add_error("INVALID_FINDING_SEVERITY", f"review_findings[{idx}].severity invalid.")
-                elif sev in ("P0", "P1"):
-                    blocking_findings.append(f"{sev}:{finding.get('summary', '')}")
-            if verdict == "PASS" and blocking_findings:
-                report.add_error(
-                    "FORGED_PASS_BLOCKING_FINDINGS",
-                    f"verdict='PASS' is forbidden with P0/P1 findings: {blocking_findings}.",
-                )
-
-    # spec_gap_report check
-    gap_report = data.get("spec_gap_report")
-    if verdict == "SPEC_GAP_REPORT":
-        if not isinstance(gap_report, dict):
-            report.add_error(
-                "MISSING_SPEC_GAP_REPORT",
-                "verdict='SPEC_GAP_REPORT' requires a non-null spec_gap_report object.",
-            )
-        else:
-            gap_id = gap_report.get("gap_id")
-            if not isinstance(gap_id, str) or not GAP_ID_RE.fullmatch(gap_id):
-                report.add_error("INVALID_GAP_ID", f"Invalid spec_gap_report.gap_id: {gap_id!r}.")
-            if not _is_non_empty_str_list(gap_report.get("conflicting_clauses")):
-                report.add_error(
-                    "INVALID_CONFLICTING_CLAUSES",
-                    "spec_gap_report.conflicting_clauses must be a non-empty list.",
-                )
-            for txt_field in ("summary", "blocking_reason"):
-                if not isinstance(gap_report.get(txt_field), str) or not gap_report[txt_field].strip():
-                    report.add_error(
-                        f"INVALID_GAP_{txt_field.upper()}",
-                        f"spec_gap_report.{txt_field} must be a non-empty string.",
-                    )
-            if not _is_non_empty_str_list(gap_report.get("proposed_resolutions")):
-                report.add_error(
-                    "INVALID_PROPOSED_RESOLUTIONS",
-                    "spec_gap_report.proposed_resolutions must be a non-empty list.",
-                )
-    elif gap_report is not None:
-        if not isinstance(gap_report, dict):
-            report.add_error("INVALID_SPEC_GAP_REPORT", "spec_gap_report must be an object or null.")
-
-    if not _is_iso8601_datetime(data.get("generated_at")):
-        report.add_error("INVALID_GENERATED_AT", "generated_at must be a valid ISO-8601 datetime.")
-
-    # Cross-validate against dispatch envelope if provided
-    if envelope is not None:
-        for match_field in ("envelope_id", "role", "wave_id", "task_id", "spec_sha"):
-            if data.get(match_field) != envelope.get(match_field):
-                report.add_error(
-                    "ENVELOPE_MISMATCH",
-                    f"Evidence {match_field}={data.get(match_field)!r} does not match "
-                    f"envelope {match_field}={envelope.get(match_field)!r}.",
-                )
-
-        if valid_clauses and _is_non_empty_str_list(envelope.get("clause_ids")):
-            if set(clause_ids) != set(envelope["clause_ids"]):
-                report.add_error(
-                    "CLAUSE_SET_MISMATCH",
-                    f"Evidence clause_ids {sorted(clause_ids)} != envelope clause_ids {sorted(envelope['clause_ids'])}.",
-                )
-
-        allowed_globs = envelope.get("allowed_write_globs", [])
-        forbidden_paths = envelope.get("forbidden_paths", [])
-        if _is_str_list(changed_files) and _is_str_list(allowed_globs) and _is_str_list(forbidden_paths):
-            for rel_file in changed_files:
-                if any(glob_match(rel_file, forb) for forb in forbidden_paths):
-                    report.add_error(
-                        "FORBIDDEN_FILE_MODIFIED",
-                        f"Changed file '{rel_file}' matches envelope forbidden_paths.",
-                    )
-                if not any(glob_match(rel_file, glob_pat) for glob_pat in allowed_globs):
-                    report.add_error(
-                        "OUT_OF_BOUNDS_WRITE",
-                        f"Changed file '{rel_file}' is outside envelope allowed_write_globs {allowed_globs}.",
-                    )
-
-        if verdict == "PASS" and _is_non_empty_str_list(envelope.get("required_commands")):
-            missing_cmds = [
-                cmd for cmd in envelope["required_commands"] if cmd not in executed_commands
-            ]
-            if missing_cmds:
-                report.add_error(
-                    "MISSING_REQUIRED_COMMAND_EVIDENCE",
-                    f"verdict='PASS' missing required_commands in command_results: {missing_cmds}.",
-                )
-
-    if bool(base_sha) != bool(head_sha) or (repo_root is not None and (not base_sha or not head_sha)):
-        report.add_error("INCOMPLETE_GIT_BINDING", "Git binding requires --repo-root, --base-sha, and --head-sha together.")
-    elif repo_root is not None and base_sha and head_sha:
-        def git_out(*args: str) -> bytes | None:
-            proc = subprocess.run(["git", "-C", str(repo_root), *args], capture_output=True, check=False)
-            if proc.returncode != 0:
-                report.add_error("GIT_BINDING_FAILED", f"git {' '.join(args)} failed: {proc.stderr.decode(errors='replace').strip()}")
-                return None
-            return proc.stdout
-        head_obj = git_out("rev-parse", f"{head_sha}^{{commit}}")
-        base_obj = git_out("rev-parse", f"{base_sha}^{{commit}}")
-        if head_obj is not None and base_obj is not None:
-            actual_head = head_obj.decode().strip()
-            if data.get("commit_sha") != actual_head:
-                report.add_error("EVIDENCE_COMMIT_MISMATCH", "commit_sha must equal the supplied head commit.")
-            tree_obj = git_out("rev-parse", f"{actual_head}^{{tree}}")
-            if tree_obj is not None and data.get("git_tree_sha") != tree_obj.decode().strip():
-                report.add_error("EVIDENCE_TREE_MISMATCH", "git_tree_sha does not match the actual commit tree.")
-            diff_obj = git_out("-c", "core.quotepath=false", "diff", "--no-renames", "--name-only", f"{base_obj.decode().strip()}..{actual_head}")
-            if diff_obj is not None:
-                actual_files = sorted(posixpath.normpath(line.replace("\\", "/")) for line in diff_obj.decode().splitlines() if line)
-                reported_files = sorted(data.get("changed_files", [])) if _is_str_list(data.get("changed_files")) else []
-                if reported_files != actual_files:
-                    report.add_error("EVIDENCE_CHANGED_FILES_MISMATCH", "changed_files does not exactly match the Git diff.")
-
-    return report
+def self_check_templates(repo_root: Path) -> ValidationReport:
+    return _dispatch_checks.self_check_templates(repo_root)
 
 def validate_envelope_file(path: Path) -> ValidationReport:
-    from dispatch_cli import validate_envelope_file as validate
-    return validate(path)
+    return _load_sibling_module("dispatch_cli").validate_envelope_file(path)
 
 def validate_evidence_file(path: Path, envelope_path: Path | None = None, repo_root: Path | None = None, base_sha: str | None = None, head_sha: str | None = None, require_provenance_mac: bool = False, hmac_key_env: str = "AUTODEV_EVIDENCE_HMAC_KEY", allow_unsigned_local: bool = False) -> ValidationReport:
-    from dispatch_cli import validate_evidence_file as validate
+    validate = _load_sibling_module("dispatch_cli").validate_evidence_file
     return validate(path, envelope_path=envelope_path, repo_root=repo_root, base_sha=base_sha, head_sha=head_sha, require_provenance_mac=require_provenance_mac, hmac_key_env=hmac_key_env, allow_unsigned_local=allow_unsigned_local)
 
 def _default_repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 def _build_parser() -> argparse.ArgumentParser:
-    from dispatch_cli import _build_parser as build
-    return build()
+    return _load_sibling_module("dispatch_cli")._build_parser()
 
 def main(argv: list[str] | None = None) -> int:
-    from dispatch_cli import main as run
-    return run(argv)
+    return _load_sibling_module("dispatch_cli").main(argv)
 
 if __name__ == "__main__":
     sys.exit(main())

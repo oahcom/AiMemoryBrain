@@ -64,8 +64,13 @@ def check_consistency(root: Path) -> list[str]:
         errors.append("missing trust root autodev/scripts/verify_dispatch_contract.py")
     else:
         consumer_source = consumer_path.read_text(encoding="utf-8")
-        if "UNTRUSTED_COLLECTOR_MODE_REJECTED" not in consumer_source or "allow_unsigned_local" not in consumer_source:
+        provenance_path = root / "autodev/scripts/evidence_provenance.py"
+        provenance_source = provenance_path.read_text(encoding="utf-8") if provenance_path.is_file() else ""
+        if "UNTRUSTED_COLLECTOR_MODE_REJECTED" not in provenance_source or "allow_unsigned_local" not in consumer_source:
             errors.append("evidence consumer must default-deny collector modes and expose explicit local opt-in")
+    provenance_path = root / "autodev/scripts/evidence_provenance.py"
+    if not provenance_path.is_file() or not any("autodev/scripts/evidence_provenance.py".startswith(prefix) for prefix in CONTROL_PLANE_PREFIXES):
+        errors.append("evidence_provenance.py must exist under the protected autodev/scripts/ control-plane prefix")
     schema_path = root / "autodev/schemas/delivery_evidence.schema.json"
     if not schema_path.is_file():
         errors.append("missing trust root autodev/schemas/delivery_evidence.schema.json")

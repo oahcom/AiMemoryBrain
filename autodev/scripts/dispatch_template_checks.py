@@ -1,8 +1,5 @@
 from __future__ import annotations
 import re
-import hashlib
-import hmac
-import json
 import shlex
 from pathlib import Path
 from typing import Any
@@ -178,8 +175,79 @@ PYTHON_VALIDATION_SCRIPTS = {
 }
 
 
+def validate_repo_relative_path(raw: str) -> str | None:
+    """Reject paths that can escape or refer outside the repository namespace."""
+    if not isinstance(raw, str) or not raw or not raw.strip():
+        return "path must be non-empty"
+    if "\x00" in raw:
+        return "NUL byte in path"
+    normalized = raw.replace("\\", "/")
+    if normalized.startswith("/") or normalized.startswith("~") or re.match(r"^[A-Za-z]:", normalized):
+        return "absolute, home-relative, and drive-qualified paths are forbidden"
+    if ".." in normalized.split("/"):
+        return "parent traversal segments are forbidden"
+    return None
+
+
+def _option_values(argv: list[str], long_options: set[str], short_options: set[str]) -> tuple[list[str], list[str]]:
+    """Extract option values and missing-option errors, including attached forms."""
+    values: list[str] = []
+    errors: list[str] = []
+    index = 0
+    while index < len(argv):
+        arg = argv[index]
+        matched = next((opt for opt in long_options if arg == opt or arg.startswith(opt + "=")), None)
+        if matched is not None:
+            if arg == matched:
+                if index + 1 >= len(argv):
+                    errors.append(f"{matched} requires a value")
+                else:
+                    values.append(argv[index + 1]); index += 1
+            else:
+                values.append(arg[len(matched) + 1:])
+        else:
+            matched_short = next((opt for opt in short_options if arg == opt or (arg.startswith(opt) and len(arg) > len(opt))), None)
+            if matched_short is not None:
+                if arg == matched_short:
+                    if index + 1 >= len(argv):
+                        errors.append(f"{matched_short} requires a value")
+                    else:
+                        values.append(argv[index + 1]); index += 1
+                else:
+                    attached = arg[len(matched_short):]
+                    values.append(attached[1:] if attached.startswith("=") else attached)
+        index += 1
+    return values, errors
+
+
+def _cargo_subcommand(argv: list[str]) -> tuple[str | None, int]:
+    value_options = {"--manifest-path", "--target-dir", "--config", "--config-env", "-Z"}
+    index = 1
+    while index < len(argv):
+        arg = argv[index]
+        if arg in value_options:
+            index += 2
+            continue
+        if arg.startswith(("--manifest-path=", "--target-dir=", "--config=", "--config-env=")) or (arg.startswith("-Z") and arg != "-Z"):
+            index += 1
+            continue
+        if arg.startswith("-"):
+            index += 1
+            continue
+        return arg, index
+    return None, -1
+
+
+def _validate_path_values(values: list[str], option_label: str) -> str | None:
+    for value in values:
+        reason = validate_repo_relative_path(value)
+        if reason:
+            return f"{option_label} path {value!r} rejected: {reason}"
+    return None
+
+
 def validate_command_string(command: str) -> str | None:
-    """Return a rejection reason unless executable and its subcommand are allowlisted."""
+    """Return a rejection reason unless executable, subcommand, and arguments are allowlisted."""
     if not isinstance(command, str) or not command.strip():
         return "command must be a non-empty string"
     if any(ch in SHELL_META for ch in command) or "$(`" in command:
@@ -195,68 +263,124 @@ def validate_command_string(command: str) -> str | None:
         return f"executable {exe!r} is not allowlisted"
 
     if exe == "cargo":
-        if len(argv) < 2 or argv[1] not in CARGO_READ_ONLY_SUBCOMMANDS:
+        for arg in argv[1:]:
+            if arg in {"--config", "--config-env", "-Z"} or arg.startswith(("--config=", "--config-env=", "-Z")):
+                return "cargo --config/--config-env/-Z overrides are forbidden"
+        subcommand, sub_index = _cargo_subcommand(argv)
+        if subcommand not in CARGO_READ_ONLY_SUBCOMMANDS:
             return "cargo is restricted to test/check/clippy/fmt/metadata/tree/verify-project subcommands"
-        if any(arg == "--config" or arg.startswith("--config=") for arg in argv[1:]):
-            return "cargo --config overrides are forbidden"
-        if argv[1] == "fmt" and "--check" not in argv[2:]:
+        manifest_values, errors = _option_values(argv[1:], {"--manifest-path"}, set())
+        if errors:
+            return errors[0]
+        reason = _validate_path_values(manifest_values, "--manifest-path")
+        if reason:
+            return reason
+        target_values, errors = _option_values(argv[1:], {"--target-dir"}, set())
+        if errors:
+            return errors[0]
+        reason = _validate_path_values(target_values, "--target-dir")
+        if reason:
+            return reason
+        if subcommand == "fmt" and "--check" not in argv[sub_index + 1:]:
             return "cargo fmt requires --check to prevent source mutation"
+        if subcommand == "test" and any(arg in {"--no-run", "--list"} for arg in argv[sub_index + 1:]):
+            return "cargo test --no-run/--list is forbidden because it does not execute tests"
 
-    if exe == "git" and (len(argv) < 2 or argv[1] not in GIT_READ_ONLY_SUBCOMMANDS):
-        return "git is restricted to read-only status/diff/rev-parse/show/cat-file subcommands"
-    if exe == "git" and any(
-        arg in {"-c", "--config-env", "--exec-path", "--git-dir", "--work-tree"}
-        or arg.startswith(("--config-env=", "--exec-path=", "--git-dir=", "--work-tree="))
-        for arg in argv[1:]
-    ):
-        return "git configuration and repository-location overrides are forbidden"
-    if exe == "git" and any(
-        arg == "--output" or arg.startswith("--output=") or arg in {"--ext-diff", "--textconv"}
-        for arg in argv[2:]
-    ):
-        return "git diff output redirection and external diff drivers are forbidden"
-
-    if exe == "python3":
+    elif exe == "python3":
         if any(arg in {"-c", "-e", "--"} for arg in argv[1:]):
-            return "python3 code execution and option-boundary injection are forbidden"
+            return "python3 inline execution and option-boundary injection are forbidden"
         if len(argv) >= 3 and argv[1] == "-m" and argv[2] == "unittest":
-            pass
+            args = argv[3:]
+            if any(arg in {"-h", "--help"} for arg in args):
+                return "unittest help-only commands are forbidden"
+            if "discover" in args:
+                start_values, errors = _option_values(args, {"--start-directory"}, {"-s"})
+                if errors:
+                    return errors[0]
+                reason = _validate_path_values(start_values, "unittest start-directory")
+                if reason:
+                    return reason
+                top_values, errors = _option_values(args, {"--top-level-directory"}, {"-t"})
+                if errors:
+                    return errors[0]
+                reason = _validate_path_values(top_values, "unittest top-level-directory")
+                if reason:
+                    return reason
+                pattern_values, pattern_errors = _option_values(args, {"--pattern"}, {"-p"})
+                if pattern_errors:
+                    return pattern_errors[0]
+                consumed = set(start_values + top_values + pattern_values)
+                positional = [arg for arg in args[args.index("discover") + 1:] if not arg.startswith("-") and arg not in consumed]
+                if positional:
+                    reason = validate_repo_relative_path(positional[0])
+                    if reason:
+                        return f"unittest positional start-directory {positional[0]!r} rejected: {reason}"
         elif len(argv) >= 2 and argv[1] in PYTHON_VALIDATION_SCRIPTS:
             pass
         else:
             return "python3 permits only -m unittest or the exact repository validation-script allowlist"
 
-    if exe == "pytest":
-        forbidden_pytest_options = {
+    elif exe == "pytest":
+        forbidden = {
             "-p", "--plugins", "-c", "--config-file", "-o", "--override-ini",
             "--rootdir", "--confcutdir", "--basetemp", "--import-mode", "--conftest",
+            "--collect-only", "--co", "--setup-only", "--setup-plan", "--fixtures",
+            "-h", "--help", "-V",
         }
-        if len(argv) < 2 or "--" in argv[1:] or any(
-            arg in forbidden_pytest_options
-            or any(arg.startswith(option + "=") for option in forbidden_pytest_options)
-            for arg in argv[1:]
-        ):
-            return "pytest plugin/configuration override options are forbidden"
+        for arg in argv[1:]:
+            if arg in forbidden or any(arg.startswith(opt + "=") for opt in forbidden if opt.startswith("--")):
+                return "pytest plugin/configuration/collection override options are forbidden"
+            if any(arg.startswith(opt) and arg != opt for opt in {"-p", "-c", "-o"}):
+                return "pytest short plugin/configuration override options are forbidden"
+        if "--" in argv[1:]:
+            return "pytest option-boundary injection is forbidden"
+        path_values, path_errors = _option_values(argv[1:], {"--ignore", "--ignore-glob"}, set())
+        if path_errors:
+            return path_errors[0]
+        reason = _validate_path_values(path_values, "pytest ignore")
+        if reason:
+            return reason
+        deselect_values, deselect_errors = _option_values(argv[1:], {"--deselect"}, set())
+        if deselect_errors:
+            return deselect_errors[0]
+        reason = _validate_path_values([value.split("::", 1)[0] for value in deselect_values], "pytest deselect")
+        if reason:
+            return reason
+        value_options = {"-k", "-m", "--maxfail", "--tb", "--durations", "--capture", "--color", "--ignore", "--ignore-glob", "--deselect"}
+        short_values = {"-k", "-m"}
+        consumed: set[int] = set()
+        for i, arg in enumerate(argv[1:], 1):
+            if arg in value_options and i + 1 < len(argv):
+                consumed.add(i + 1)
+            elif any(arg.startswith(opt + "=") for opt in value_options if opt.startswith("--")):
+                continue
+        for i, arg in enumerate(argv[1:], 1):
+            if i in consumed or arg.startswith("-"):
+                continue
+            reason = validate_repo_relative_path(arg)
+            if reason:
+                return f"pytest path {arg!r} rejected: {reason}"
 
-    return None
+    elif exe == "git":
+        if len(argv) < 2 or argv[1] not in GIT_READ_ONLY_SUBCOMMANDS:
+            return "git is restricted to read-only status/diff/rev-parse/show/cat-file subcommands"
+        forbidden = {"-C", "--namespace", "-h", "--help", "--version", "-c", "--config-env", "--exec-path", "--git-dir", "--work-tree"}
+        for arg in argv[1:]:
+            if arg in forbidden or (arg.startswith("-C") and arg != "-C") or arg.startswith(("--namespace=", "--config-env=", "--exec-path=", "--git-dir=", "--work-tree=")):
+                return "git location/configuration/help/version overrides are forbidden"
+        if argv[1] == "diff" and "--no-index" in argv[2:]:
+            return "git diff --no-index is forbidden"
+        if any(arg in {"--output", "--ext-diff", "--textconv"} or arg.startswith("--output=") for arg in argv[2:]):
+            return "git diff output redirection and external diff drivers are forbidden"
+        path_mode = False
+        for arg in argv[2:]:
+            if arg == "--":
+                path_mode = True
+                continue
+            candidate = arg.split(":", 1)[1] if ":" in arg and not re.match(r"^[A-Za-z]:", arg) else arg
+            if path_mode or candidate.startswith(("/", "~")) or ".." in candidate.replace("\\", "/").split("/"):
+                reason = validate_repo_relative_path(candidate)
+                if reason:
+                    return f"git path {arg!r} rejected: {reason}"
 
-
-
-def provenance_mac_error(data: dict[str, Any], key_text: str | None, required: bool) -> tuple[str, str] | None:
-    required = required or data.get("collector_mode") == "trusted_runner"
-    supplied = data.get("evidence_mac")
-    present = any(k in data for k in ("evidence_mac", "evidence_mac_alg", "collector_key_id"))
-    if present and (not isinstance(supplied, str) or not re.fullmatch(r"[0-9a-f]{64}", supplied) or data.get("evidence_mac_alg") != "hmac-sha256" or not isinstance(data.get("collector_key_id"), str) or not data.get("collector_key_id", "").strip()):
-        return ("MISSING_PROVENANCE_MAC", "Provenance MAC metadata must be complete and correctly formatted.")
-    if not required:
-        return None
-    if not isinstance(supplied, str) or not re.fullmatch(r"[0-9a-f]{64}", supplied) or not data.get("collector_key_id") or data.get("evidence_mac_alg") != "hmac-sha256":
-        return ("MISSING_PROVENANCE_MAC", "Trusted evidence requires evidence_mac, evidence_mac_alg='hmac-sha256', and collector_key_id.")
-    if not key_text:
-        return ("MISSING_PROVENANCE_MAC", "Required HMAC key environment variable is not configured.")
-    payload = {k: v for k, v in data.items() if k != "evidence_mac"}
-    raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    expected = hmac.new(key_text.encode("utf-8"), raw, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, supplied):
-        return ("INVALID_PROVENANCE_MAC", "evidence_mac does not authenticate the canonical evidence payload.")
     return None
