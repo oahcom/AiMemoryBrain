@@ -2,7 +2,6 @@ from __future__ import annotations
 import re
 import shlex
 from pathlib import Path
-from typing import Any
 
 
 def self_check_templates(repo_root: Path):
@@ -316,7 +315,8 @@ def validate_command_string(command: str) -> str | None:
                     if reason:
                         return f"unittest positional start-directory {positional[0]!r} rejected: {reason}"
         elif len(argv) >= 2 and argv[1] in PYTHON_VALIDATION_SCRIPTS:
-            pass
+            if any(arg in {"-h", "--help"} for arg in argv[2:]):
+                return "Python validation scripts must execute validation, not help-only invocations"
         else:
             return "python3 permits only -m unittest or the exact repository validation-script allowlist"
 
@@ -325,7 +325,7 @@ def validate_command_string(command: str) -> str | None:
             "-p", "--plugins", "-c", "--config-file", "-o", "--override-ini",
             "--rootdir", "--confcutdir", "--basetemp", "--import-mode", "--conftest",
             "--collect-only", "--co", "--setup-only", "--setup-plan", "--fixtures",
-            "-h", "--help", "-V",
+            "--version", "--markers", "--cache-show", "-h", "--help", "-V",
         }
         for arg in argv[1:]:
             if arg in forbidden or any(arg.startswith(opt + "=") for opt in forbidden if opt.startswith("--")):

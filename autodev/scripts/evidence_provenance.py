@@ -12,8 +12,6 @@ import posixpath
 import re
 import stat
 import subprocess
-from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
@@ -229,22 +227,7 @@ def read_handoff_input(source: str | None, input_fd: int | None, repo_root: Path
         raise ValueError("HANDOFF_INPUT_CONFLICT: missing handoff input")
     return secure_read_handoff(Path(source), repo_root)
 
-def validate_evidence_data(
-    data: dict[str, Any],
-    envelope: dict[str, Any] | None = None,
-    source: str = "<evidence>",
-    repo_root: Path | None = None,
-    base_sha: str | None = None,
-    head_sha: str | None = None,
-    require_provenance_mac: bool = False,
-    hmac_key_env: str = "AUTODEV_EVIDENCE_HMAC_KEY",
-    allow_unsigned_local: bool = False,
-    command_validator: Callable[[str], str | None] | None = None,
-) -> ValidationReport:
-    """Validate a delivery evidence dictionary fail-closed, optionally against its envelope."""
-    report = ValidationReport(target=source)
-    report.checked_items.append(source)
-
+def _validate_evidence_header_and_metadata(data: dict[str, Any], report: ValidationReport, allow_unsigned_local: bool) -> tuple[Any, Any]:
     unknown_keys = sorted(set(data.keys()) - EVIDENCE_ALLOWED_KEYS)
     if unknown_keys:
         report.add_error("UNKNOWN_FIELDS", f"Unexpected evidence fields: {unknown_keys}")
@@ -329,7 +312,9 @@ def validate_evidence_data(
     integrity_error = verify_worktree_integrity(data)
     if integrity_error:
         report.add_error(integrity_error[0], integrity_error[1])
+    return role, collector_mode
 
+def _validate_evidence_provenance_and_mac(data: dict[str, Any], report: ValidationReport, repo_root: Path | None, require_provenance_mac: bool, hmac_key_env: str, collector_mode: Any) -> None:
     for idx, item in enumerate(data.get("command_results", []) if isinstance(data.get("command_results"), list) else []):
         if isinstance(item, dict):
             for field in ("stdout_sha256", "stderr_sha256"):
@@ -353,6 +338,7 @@ def validate_evidence_data(
     if mac_error:
         report.add_error(mac_error[0], mac_error[1])
 
+def _validate_evidence_clause_ids_and_changed_files(data: dict[str, Any], report: ValidationReport, envelope: dict[str, Any] | None, role: Any) -> tuple[Any, bool, Any]:
     clause_ids = data.get("clause_ids")
     valid_clauses = _is_non_empty_str_list(clause_ids)
     if not valid_clauses:
@@ -399,7 +385,9 @@ def validate_evidence_data(
                         f"changed_files entry '{rel_file}' modifies read-only acceptance baseline "
                         f"(role={role!r}, allow_contract_test_edit requires authorized role).",
                     )
+    return clause_ids, valid_clauses, changed_files
 
+def _validate_evidence_verdict_and_commands(data: dict[str, Any], report: ValidationReport) -> tuple[Any, set[str]]:
     # verdict
     verdict = data.get("verdict")
     if verdict not in VALID_VERDICTS:
@@ -456,7 +444,9 @@ def validate_evidence_data(
             "FORGED_PASS_NONZERO_EXIT",
             f"verdict='PASS' is forbidden when command_results has non-zero exit codes: {nonzero_commands}.",
         )
+    return verdict, executed_commands
 
+def _validate_evidence_public_api(data: dict[str, Any], report: ValidationReport) -> None:
     # public_api_changes
     api_changes = data.get("public_api_changes")
     if not isinstance(api_changes, list):
@@ -481,6 +471,7 @@ def validate_evidence_data(
             if not isinstance(entry.get("breaking"), bool):
                 report.add_error("INVALID_API_BREAKING", f"public_api_changes[{idx}].breaking invalid.")
 
+def _validate_evidence_clause_verification(data: dict[str, Any], report: ValidationReport, verdict: Any, clause_ids: Any, valid_clauses: bool) -> None:
     # clause_verification
     clause_verif = data.get("clause_verification")
     verified_map: dict[str, tuple[str, list[str]]] = {}
@@ -523,6 +514,7 @@ def validate_evidence_data(
                         f"verdict='PASS' requires clause '{cid}' to be SATISFIED with non-empty test_refs.",
                     )
 
+def _validate_evidence_findings_and_verdict(data: dict[str, Any], report: ValidationReport, verdict: Any, collector_mode: Any) -> None:
     # review_findings check
     review_findings = data.get("review_findings")
     if review_findings is not None:
@@ -585,6 +577,7 @@ def validate_evidence_data(
         if verdict != expected_verdict:
             report.add_error("VERDICT_MISMATCH", f"declared verdict {verdict!r} does not match recomputed verdict {expected_verdict!r}.")
 
+def _validate_evidence_against_envelope(data: dict[str, Any], report: ValidationReport, envelope: dict[str, Any], command_validator: Callable[[str], str | None] | None, clause_ids: Any, valid_clauses: bool, changed_files: Any, verdict: Any, executed_commands: set[str]) -> None:
     # Cross-validate against dispatch envelope if provided
     if envelope is not None:
         if command_validator is None:
@@ -632,6 +625,7 @@ def validate_evidence_data(
                     f"verdict='PASS' missing required_commands in command_results: {missing_cmds}.",
                 )
 
+def _validate_evidence_git_binding(data: dict[str, Any], report: ValidationReport, repo_root: Path | None, base_sha: str | None, head_sha: str | None) -> None:
     if bool(base_sha) != bool(head_sha) or (repo_root is not None and (not base_sha or not head_sha)):
         report.add_error("INCOMPLETE_GIT_BINDING", "Git binding requires --repo-root, --base-sha, and --head-sha together.")
     elif repo_root is not None and base_sha and head_sha:
@@ -657,6 +651,31 @@ def validate_evidence_data(
                 if reported_files != actual_files:
                     report.add_error("EVIDENCE_CHANGED_FILES_MISMATCH", "changed_files does not exactly match the Git diff.")
 
+def validate_evidence_data(
+    data: dict[str, Any],
+    envelope: dict[str, Any] | None = None,
+    source: str = "<evidence>",
+    repo_root: Path | None = None,
+    base_sha: str | None = None,
+    head_sha: str | None = None,
+    require_provenance_mac: bool = False,
+    hmac_key_env: str = "AUTODEV_EVIDENCE_HMAC_KEY",
+    allow_unsigned_local: bool = False,
+    command_validator: Callable[[str], str | None] | None = None,
+) -> ValidationReport:
+    """Validate a delivery evidence dictionary fail-closed, optionally against its envelope."""
+    report = ValidationReport(target=source)
+    report.checked_items.append(source)
+    role, collector_mode = _validate_evidence_header_and_metadata(data, report, allow_unsigned_local)
+    _validate_evidence_provenance_and_mac(data, report, repo_root, require_provenance_mac, hmac_key_env, collector_mode)
+    clause_ids, valid_clauses, changed_files = _validate_evidence_clause_ids_and_changed_files(data, report, envelope, role)
+    verdict, executed_commands = _validate_evidence_verdict_and_commands(data, report)
+    _validate_evidence_public_api(data, report)
+    _validate_evidence_clause_verification(data, report, verdict, clause_ids, valid_clauses)
+    _validate_evidence_findings_and_verdict(data, report, verdict, collector_mode)
+    if envelope is not None:
+        _validate_evidence_against_envelope(data, report, envelope, command_validator, clause_ids, valid_clauses, changed_files, verdict, executed_commands)
+    _validate_evidence_git_binding(data, report, repo_root, base_sha, head_sha)
     return report
 
 # Envelope policy validation is kept in the leaf; the facade supplies command policy.

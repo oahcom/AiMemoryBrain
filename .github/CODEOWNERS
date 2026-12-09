@@ -1,0 +1,7 @@
+/.github/workflows/autodev-gate.yml @oahcom
+/.github/CODEOWNERS @oahcom
+/spec-lock/ @oahcom
+/autodev/scripts/ @oahcom
+/autodev/schemas/ @oahcom
+/autodev/topology/ @oahcom
+/autodev/alignment/ @oahcom

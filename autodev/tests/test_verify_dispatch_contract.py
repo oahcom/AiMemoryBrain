@@ -881,12 +881,6 @@ class TestEvidenceValidation(unittest.TestCase):
         accepted = (
             "cargo test --locked",
             "python3 -m unittest discover -s autodev/tests -p test_*.py",
-            "python3 autodev/scripts/verify_spec_lock.py --help",
-            "python3 autodev/scripts/verify_dispatch_contract.py --help",
-            "python3 autodev/scripts/verify_alignment_gates.py --help",
-            "python3 autodev/scripts/verify_autodev_control_plane.py --help",
-            "python3 autodev/scripts/verify_wave_dag.py --help",
-            "python3 AiMemoryBrain/scripts/governance_gate.py --help",
             "git status --short",
             "pytest autodev/tests",
             "cargo fmt --check",
@@ -899,6 +893,15 @@ class TestEvidenceValidation(unittest.TestCase):
             "pytest -q autodev/tests",
         )
         for command in rejected:
+            with self.subTest(command=command):
+                self.assertIsNotNone(validate_command_string(command), command)
+        for command in (
+            "python3 autodev/scripts/verify_spec_lock.py --help",
+            "python3 autodev/scripts/verify_dispatch_contract.py -h",
+            "pytest --version autodev/tests",
+            "pytest --markers autodev/tests",
+            "pytest --cache-show autodev/tests",
+        ):
             with self.subTest(command=command):
                 self.assertIsNotNone(validate_command_string(command), command)
         for command in accepted:

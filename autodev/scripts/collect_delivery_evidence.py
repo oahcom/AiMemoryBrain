@@ -10,7 +10,6 @@ import json
 import os
 from pathlib import Path
 import posixpath
-import re
 import shlex
 import subprocess
 import sys
