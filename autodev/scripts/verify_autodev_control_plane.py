@@ -21,7 +21,12 @@ TRUST_ROOTS = {
 }
 IMMUTABLE = {"AiMemoryBrain/governance/decisions/DEC-RD-2026-11-20-001.md"}
 SPEC_LOCK_PATHS = {"spec-lock/SPEC_LOCK.json", "spec-lock/clause_registry.json"}
-CONTROL_PLANE_PREFIXES = ("autodev/scripts/", "autodev/schemas/", "autodev/topology/", "autodev/alignment/", "spec-lock/", ".github/workflows/")
+CONTROL_PLANE_PREFIXES = ("autodev/scripts/", "autodev/schemas/", "autodev/topology/", "autodev/alignment/", "autodev/tests/", "spec-lock/", ".github/workflows/", ".github/CODEOWNERS")
+
+
+def _matches_control_plane_path(path: str, prefix: str) -> bool:
+    """Match exact protected files or descendants of directory prefixes only."""
+    return path == prefix or (prefix.endswith("/") and path.startswith(prefix))
 
 
 def load(root: Path, rel: str):
@@ -69,7 +74,7 @@ def check_consistency(root: Path) -> list[str]:
         if "UNTRUSTED_COLLECTOR_MODE_REJECTED" not in provenance_source or "allow_unsigned_local" not in consumer_source:
             errors.append("evidence consumer must default-deny collector modes and expose explicit local opt-in")
     provenance_path = root / "autodev/scripts/evidence_provenance.py"
-    if not provenance_path.is_file() or not any("autodev/scripts/evidence_provenance.py".startswith(prefix) for prefix in CONTROL_PLANE_PREFIXES):
+    if not provenance_path.is_file() or not any(_matches_control_plane_path("autodev/scripts/evidence_provenance.py", prefix) for prefix in CONTROL_PLANE_PREFIXES):
         errors.append("evidence_provenance.py must exist under the protected autodev/scripts/ control-plane prefix")
     schema_path = root / "autodev/schemas/delivery_evidence.schema.json"
     if not schema_path.is_file():
@@ -129,7 +134,7 @@ def check_consistency(root: Path) -> list[str]:
             for path in directory.rglob("*"):
                 if path.is_file():
                     rel = path.relative_to(root).as_posix()
-                    if not any(rel.startswith(pfx) for pfx in CONTROL_PLANE_PREFIXES):
+                    if not any(_matches_control_plane_path(rel, pfx) for pfx in CONTROL_PLANE_PREFIXES):
                         errors.append(f"CONTROL_PLANE_PATH_UNCOVERED: {rel}")
         elif not (root / prefix).is_file():
             errors.append(f"CONTROL_PLANE_FILE_MISSING: {prefix}")
@@ -165,14 +170,14 @@ def check_diff(root: Path, base: str, head: str, allow_spec_bump: bool, allow_co
             prefixes = CONTROL_PLANE_PREFIXES
         except (OSError, ValueError, KeyError, TypeError) as exc:
             return errors + [f"SPEC_LOCK_UNREADABLE: {exc}"]
-        control_candidates = {p for p in changed if any(p == prefix or p.startswith(prefix) for prefix in prefixes)}
+        control_candidates = {p for p in changed if any(_matches_control_plane_path(p, prefix) for prefix in prefixes)}
         touched_spec = sorted(set(changed) & spec_paths)
         touched_control = sorted(control_candidates - spec_paths)
         if touched_spec and not allow_spec_bump:
             errors.append(f"UNAUTHORIZED_SPEC_LOCK_CHANGE: {touched_spec}")
         if touched_control and not allow_control_plane_change:
             errors.append(f"UNAUTHORIZED_CONTROL_PLANE_CHANGE: {touched_control}")
-        uncovered = sorted(p for p in changed if p in protected and p not in spec_paths and not any(p == prefix or p.startswith(prefix) for prefix in prefixes))
+        uncovered = sorted(p for p in changed if p in protected and p not in spec_paths and not any(_matches_control_plane_path(p, prefix) for prefix in prefixes))
         if uncovered and not allow_control_plane_change:
             errors.append(f"UNAUTHORIZED_PROTECTED_CONTROL_PLANE_CHANGE: {uncovered}")
     dag = load(root, "autodev/topology/wave_dag.json")

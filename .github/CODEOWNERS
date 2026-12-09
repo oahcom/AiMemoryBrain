@@ -5,3 +5,4 @@
 /autodev/schemas/ @oahcom
 /autodev/topology/ @oahcom
 /autodev/alignment/ @oahcom
+/autodev/tests/ @oahcom

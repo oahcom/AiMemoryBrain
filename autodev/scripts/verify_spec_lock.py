@@ -77,6 +77,11 @@ class Finding:
         return {"code": self.code, "message": self.message, "path": self.path}
 
 
+def _matches_control_plane_path(path: str, prefix: str) -> bool:
+    """Match exact protected files or descendants of directory prefixes only."""
+    return path == prefix or (prefix.endswith("/") and path.startswith(prefix))
+
+
 def is_safe_relative_path(raw_path: Any) -> bool:
     if not isinstance(raw_path, str) or not raw_path.strip():
         return False
@@ -195,7 +200,7 @@ def validate_spec_lock(spec_lock: dict[str, Any], lock_path: Path, findings: lis
                 Finding("SPEC_LOCK_POLICY_VIOLATION", "authority_policy.spec_bump_protocol_version must be '1.0.0'", str(lock_path))
             )
         expected_spec_paths = ["spec-lock/SPEC_LOCK.json", "spec-lock/clause_registry.json"]
-        expected_prefixes = ["autodev/scripts/", "autodev/schemas/", "autodev/topology/", "autodev/alignment/", "spec-lock/", ".github/workflows/"]
+        expected_prefixes = ["autodev/scripts/", "autodev/schemas/", "autodev/topology/", "autodev/alignment/", "autodev/tests/", "spec-lock/", ".github/workflows/", ".github/CODEOWNERS"]
         if policy.get("spec_lock_paths") != expected_spec_paths:
             findings.append(Finding("SPEC_LOCK_POLICY_VIOLATION", "authority_policy.spec_lock_paths must exactly enumerate the two spec-lock data files", str(lock_path)))
         if policy.get("control_plane_prefixes") != expected_prefixes:
@@ -540,14 +545,14 @@ def validate_git_diff_protection(
     import posixpath
     changed_files = [posixpath.normpath(line.strip().replace("\\", "/")) for line in proc.stdout.splitlines() if line.strip()]
     spec_paths = spec_lock_paths if spec_lock_paths is not None else {"spec-lock/SPEC_LOCK.json", "spec-lock/clause_registry.json"}
-    control_candidates = {p for p in changed_files if any(p == prefix or p.startswith(prefix) for prefix in control_plane_prefixes)} if base_has_lock else set()
+    control_candidates = {p for p in changed_files if any(_matches_control_plane_path(p, prefix) for prefix in control_plane_prefixes)} if base_has_lock else set()
     touched_spec = sorted(set(changed_files) & spec_paths) if base_has_lock else []
     touched_control = sorted(control_candidates - spec_paths)
     if touched_spec and not allow_spec_bump:
         findings.append(Finding("UNAUTHORIZED_SPEC_LOCK_CHANGE", "Spec-lock authority files require --allow-spec-bump: " + ", ".join(touched_spec), ", ".join(touched_spec)))
     if touched_control and not allow_control_plane_change:
         findings.append(Finding("UNAUTHORIZED_CONTROL_PLANE_CHANGE", "Control-plane paths require separate --allow-control-plane-change authorization: " + ", ".join(touched_control), ", ".join(touched_control)))
-    touched_protected = sorted(p for p in changed_files if p in protected_paths and p not in spec_paths and not any(p == prefix or p.startswith(prefix) for prefix in control_plane_prefixes)) if base_has_lock else []
+    touched_protected = sorted(p for p in changed_files if p in protected_paths and p not in spec_paths and not any(_matches_control_plane_path(p, prefix) for prefix in control_plane_prefixes)) if base_has_lock else []
 
     if touched_protected and not allow_control_plane_change:
         findings.append(

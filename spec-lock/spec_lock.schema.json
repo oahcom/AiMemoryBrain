@@ -137,8 +137,10 @@
             "autodev/schemas/",
             "autodev/topology/",
             "autodev/alignment/",
+            "autodev/tests/",
             "spec-lock/",
-            ".github/workflows/"
+            ".github/workflows/",
+            ".github/CODEOWNERS"
           ]
         }
       }

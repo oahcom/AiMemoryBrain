@@ -15,7 +15,7 @@ import verify_spec_lock as spec_lock
 
 WORKFLOW = ROOT / ".github/workflows/autodev-gate.yml"
 SPEC_PATHS = {"spec-lock/SPEC_LOCK.json", "spec-lock/clause_registry.json"}
-CONTROL_PREFIXES = ("autodev/scripts/", "autodev/schemas/", "autodev/topology/", "autodev/alignment/", "spec-lock/", ".github/workflows/")
+CONTROL_PREFIXES = ("autodev/scripts/", "autodev/schemas/", "autodev/topology/", "autodev/alignment/", "autodev/tests/", "spec-lock/", ".github/workflows/", ".github/CODEOWNERS")
 
 
 def git(root: Path, *args: str) -> str:
@@ -25,7 +25,9 @@ def git(root: Path, *args: str) -> str:
 class TestAutodevGateAuthorization(unittest.TestCase):
     def test_workflow_static_shell_preflight_and_split_flags(self):
         source = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn(".github/workflows/*)", source)
+        self.assertIn(".github/workflows/*|.github/CODEOWNERS)", source)
+        self.assertIn("autodev/tests/*|", source)
+        self.assertIn("|.github/CODEOWNERS)", source)
         self.assertNotIn(".github/workflows/autodev-gate.yml", source)
         self.assertNotRegex(source, r'ALLOW_SPEC_BUMP[^\n]*\|\|[^\n]*ALLOW_CONTROL_PLANE_CHANGE')
         self.assertNotIn("args+=(--allow-spec-bump --allow-control-plane-change)", source)
@@ -98,6 +100,27 @@ class TestAutodevGateAuthorization(unittest.TestCase):
         for changed, allow_spec, allow_control, expected in cases:
             with self.subTest(changed=changed, allow_spec=allow_spec, allow_control=allow_control):
                 self._assert_matrix_case(changed, allow_spec, allow_control, expected)
+
+    def test_security_critical_tests_and_codeowners_require_control_plane_authorization(self):
+        for changed in ("autodev/tests/test_autodev_e2e_pipeline.py", ".github/CODEOWNERS"):
+            with self.subTest(path=changed):
+                for allow_spec, allow_control, expected in (
+                    (False, False, False),
+                    (True, False, False),
+                    (False, True, True),
+                ):
+                    with self.subTest(allow_spec=allow_spec, allow_control=allow_control):
+                        self._assert_matrix_case(changed, allow_spec, allow_control, expected)
+
+    def test_exact_codeowners_entry_does_not_match_sibling_files(self):
+        self._assert_matrix_case(".github/CODEOWNERS.backup", False, False, True)
+        self.assertIn(".github/CODEOWNERS", CONTROL_PREFIXES)
+        self.assertNotIn(".github/CODEOWNERS.backup", CONTROL_PREFIXES)
+        self.assertFalse(any(
+            ".github/CODEOWNERS.backup" == prefix
+            or (prefix.endswith("/") and ".github/CODEOWNERS.backup".startswith(prefix))
+            for prefix in CONTROL_PREFIXES
+        ))
 
     def test_dual_authorization_allows_both_domains_in_one_diff(self):
         tmp, root, base, _ = self._repo_with_change(".github/workflows/build-and-test.yml", "name: changed build\n")

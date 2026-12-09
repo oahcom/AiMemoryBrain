@@ -67,7 +67,7 @@ jobs:
               spec-lock/SPEC_LOCK.json|spec-lock/clause_registry.json)
                 if [ "$ALLOW_SPEC_BUMP" != "true" ]; then echo "BLOCK: spec-lock data paths require spec-bump label: $path" >&2; exit 1; fi
                 ;;
-              autodev/scripts/*|autodev/schemas/*|autodev/topology/*|autodev/alignment/*|spec-lock/*|.github/workflows/*)
+              autodev/scripts/*|autodev/schemas/*|autodev/topology/*|autodev/alignment/*|autodev/tests/*|spec-lock/*|.github/workflows/*|.github/CODEOWNERS)
                 if [ "$ALLOW_CONTROL_PLANE_CHANGE" != "true" ]; then echo "BLOCK: control-plane path requires control-plane-change label and CODEOWNERS approval: $path" >&2; exit 1; fi
                 ;;
             esac
