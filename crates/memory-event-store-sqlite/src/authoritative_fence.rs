@@ -1,0 +1,2061 @@
+use std::fmt;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
+
+#[derive(Debug)]
+pub enum AuthoritativeFenceError {
+    Sqlite(rusqlite::Error),
+    Io(std::io::Error),
+    InvalidProjection(&'static str),
+    AuthorityConflict(&'static str),
+    AuthorityRegression(&'static str),
+    NonAuthoritativeIssuer(&'static str),
+    StaleProjection(&'static str),
+    InvalidScope(i64),
+    MissingSchema(&'static str),
+    Integrity(String),
+}
+
+impl From<rusqlite::Error> for AuthoritativeFenceError {
+    fn from(value: rusqlite::Error) -> Self {
+        Self::Sqlite(value)
+    }
+}
+
+impl From<std::io::Error> for AuthoritativeFenceError {
+    fn from(value: std::io::Error) -> Self {
+        Self::Io(value)
+    }
+}
+
+impl fmt::Display for AuthoritativeFenceError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Sqlite(e) => write!(f, "SQLite error: {e}"),
+            Self::Io(e) => write!(f, "I/O error: {e}"),
+            Self::InvalidProjection(s) => write!(f, "invalid projection: {s}"),
+            Self::AuthorityConflict(s) => write!(f, "authority conflict: {s}"),
+            Self::AuthorityRegression(s) => write!(f, "authority regression: {s}"),
+            Self::NonAuthoritativeIssuer(s) => {
+                write!(f, "non-authoritative issuer: {s}")
+            }
+            Self::StaleProjection(s) => write!(f, "stale projection: {s}"),
+            Self::InvalidScope(id) => write!(f, "invalid scope id: {id}"),
+            Self::MissingSchema(s) => write!(f, "missing or invalid schema: {s}"),
+            Self::Integrity(s) => write!(f, "integrity check failed: {s}"),
+        }
+    }
+}
+
+impl std::error::Error for AuthoritativeFenceError {}
+
+/// The only principal allowed to issue logical Fence/Cursor values.
+///
+/// Storage persists and validates these values; it never derives or advances
+/// them (storage-physical-consistency-contract L194, L195, L198, L297, L288).
+pub const D_AUTHORITY_ISSUER: &str = "D";
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AuthoritativeFenceProjection {
+    pub namespace_key: String,
+    pub issuer: String,
+    pub d_fence_generation: u64,
+    pub d_commit_cursor: u64,
+    pub i_permission_epoch: u64,
+    pub reason_digest: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AuthorityRestoreGate {
+    pub required_projections: Vec<AuthoritativeFenceProjection>,
+    pub required_targets: Vec<AuthoritativeTargetFenceProjection>,
+}
+
+/// Canonical definition lives in `memory-domain`; this path is kept as a
+/// re-export so existing callers keep the same type identity.
+pub use memory_domain::CanonicalFenceTargetKind;
+
+/// Canonical identity is (target_kind, target_id).
+/// namespace_key is an associated scope, not target identity.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AuthoritativeTargetFenceProjection {
+    pub target_kind: CanonicalFenceTargetKind,
+    pub target_id: String,
+    pub namespace_key: String,
+    pub issuer: String,
+    pub d_fence_generation: u64,
+    pub d_commit_cursor: u64,
+    pub i_permission_epoch: u64,
+    pub reason_digest: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct AuthoritativeForgetFence {
+    path: PathBuf,
+}
+
+impl AuthoritativeForgetFence {
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, AuthoritativeFenceError> {
+        let path = path.as_ref().to_path_buf();
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let conn = Connection::open(&path)?;
+        conn.execute_batch(
+            "PRAGMA journal_mode=WAL;
+             PRAGMA synchronous=FULL;
+             PRAGMA foreign_keys=ON;
+             CREATE TABLE IF NOT EXISTS authoritative_forget_projections (
+                 namespace_key TEXT PRIMARY KEY,
+                 issuer TEXT NOT NULL,
+                 d_fence_generation INTEGER NOT NULL CHECK(d_fence_generation > 0),
+                 d_commit_cursor INTEGER NOT NULL CHECK(d_commit_cursor > 0),
+                 i_permission_epoch INTEGER NOT NULL CHECK(i_permission_epoch > 0),
+                 reason_digest TEXT NOT NULL,
+                 recorded_at TEXT NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS authoritative_target_fences (
+                 target_kind TEXT NOT NULL CHECK(target_kind IN ('Memory', 'Version')),
+                 target_id TEXT NOT NULL,
+                 namespace_key TEXT NOT NULL,
+                 issuer TEXT NOT NULL,
+                 d_fence_generation INTEGER NOT NULL CHECK(d_fence_generation > 0),
+                 d_commit_cursor INTEGER NOT NULL CHECK(d_commit_cursor > 0),
+                 i_permission_epoch INTEGER NOT NULL CHECK(i_permission_epoch > 0),
+                 reason_digest TEXT NOT NULL,
+                 recorded_at TEXT NOT NULL,
+                 PRIMARY KEY (target_kind, target_id)
+             );
+             CREATE INDEX IF NOT EXISTS idx_authoritative_target_fences_namespace
+             ON authoritative_target_fences(namespace_key);
+             DROP TABLE IF EXISTS authority_watermarks;",
+        )?;
+
+        // Existing local projections predate issuer binding. They are not
+        // silently promoted to D-authoritative projections (L325-L329).
+        let has_issuer: bool = {
+            let mut stmt = conn.prepare("PRAGMA table_info(authoritative_forget_projections)")?;
+            let columns = stmt.query_map([], |row| row.get::<_, String>(1))?;
+            let names: Vec<String> = columns.collect::<Result<_, _>>()?;
+            names.iter().any(|name| name == "issuer")
+        };
+
+        if !has_issuer {
+            conn.execute(
+                "ALTER TABLE authoritative_forget_projections
+                 ADD COLUMN issuer TEXT NOT NULL DEFAULT 'LEGACY_UNVERIFIED'",
+                [],
+            )?;
+        }
+
+        Ok(Self { path })
+    }
+
+    fn connect(&self) -> Result<Connection, AuthoritativeFenceError> {
+        let conn = Connection::open(&self.path)?;
+        conn.execute_batch("PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;")?;
+        Ok(conn)
+    }
+
+    /// Read the D-issued projection recorded for one namespace, if any.
+    ///
+    /// This is a per-namespace read: there is no cross-namespace maximum to
+    /// consult, because storage never derives an authority value of its own.
+    pub fn projection_for(
+        &self,
+        namespace_key: &str,
+    ) -> Result<Option<AuthoritativeFenceProjection>, AuthoritativeFenceError> {
+        let conn = self.connect()?;
+        Ok(conn
+            .query_row(
+                "SELECT issuer, d_fence_generation, d_commit_cursor,
+                        i_permission_epoch, reason_digest
+                 FROM authoritative_forget_projections
+                 WHERE namespace_key=?1",
+                [namespace_key],
+                |row| {
+                    Ok(AuthoritativeFenceProjection {
+                        namespace_key: namespace_key.to_owned(),
+                        issuer: row.get(0)?,
+                        d_fence_generation: row.get::<_, i64>(1)? as u64,
+                        d_commit_cursor: row.get::<_, i64>(2)? as u64,
+                        i_permission_epoch: row.get::<_, i64>(3)? as u64,
+                        reason_digest: row.get(4)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    /// Every D-issued projection currently recorded, one row per namespace.
+    pub fn projections(
+        &self,
+    ) -> Result<Vec<AuthoritativeFenceProjection>, AuthoritativeFenceError> {
+        let conn = self.connect()?;
+        let mut stmt = conn.prepare(
+            "SELECT namespace_key, issuer, d_fence_generation, d_commit_cursor,
+                    i_permission_epoch, reason_digest
+             FROM authoritative_forget_projections
+             ORDER BY namespace_key",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(AuthoritativeFenceProjection {
+                namespace_key: row.get(0)?,
+                issuer: row.get(1)?,
+                d_fence_generation: row.get::<_, i64>(2)? as u64,
+                d_commit_cursor: row.get::<_, i64>(3)? as u64,
+                i_permission_epoch: row.get::<_, i64>(4)? as u64,
+                reason_digest: row.get(5)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub fn target_projections(
+        &self,
+    ) -> Result<Vec<AuthoritativeTargetFenceProjection>, AuthoritativeFenceError> {
+        let conn = self.connect()?;
+
+        let mut stmt = conn.prepare(
+            "SELECT target_kind, target_id, namespace_key, issuer,
+                    d_fence_generation, d_commit_cursor,
+                    i_permission_epoch, reason_digest
+             FROM authoritative_target_fences
+             ORDER BY target_kind, target_id",
+        )?;
+
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, i64>(4)?,
+                    row.get::<_, i64>(5)?,
+                    row.get::<_, i64>(6)?,
+                    row.get::<_, String>(7)?,
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+
+        rows.into_iter()
+            .map(
+                |(
+                    kind,
+                    target_id,
+                    namespace_key,
+                    issuer,
+                    generation,
+                    cursor,
+                    epoch,
+                    reason_digest,
+                )| {
+                    let target_kind = match kind.as_str() {
+                        "Memory" => CanonicalFenceTargetKind::Memory,
+                        "Version" => CanonicalFenceTargetKind::Version,
+                        _ => {
+                            return Err(AuthoritativeFenceError::InvalidProjection(
+                                "unknown canonical target kind",
+                            ));
+                        }
+                    };
+
+                    let generation = u64::try_from(generation).map_err(|_| {
+                        AuthoritativeFenceError::InvalidProjection(
+                            "negative target D fence generation",
+                        )
+                    })?;
+                    let cursor = u64::try_from(cursor).map_err(|_| {
+                        AuthoritativeFenceError::InvalidProjection(
+                            "negative target D commit cursor",
+                        )
+                    })?;
+                    let epoch = u64::try_from(epoch).map_err(|_| {
+                        AuthoritativeFenceError::InvalidProjection(
+                            "negative target I permission epoch",
+                        )
+                    })?;
+
+                    Ok(AuthoritativeTargetFenceProjection {
+                        target_kind,
+                        target_id,
+                        namespace_key,
+                        issuer,
+                        d_fence_generation: generation,
+                        d_commit_cursor: cursor,
+                        i_permission_epoch: epoch,
+                        reason_digest,
+                    })
+                },
+            )
+            .collect()
+    }
+
+    pub fn restore_gate_from_persisted_state(
+        &self,
+    ) -> Result<AuthorityRestoreGate, AuthoritativeFenceError> {
+        let required_projections = self.projections()?;
+        let required_targets = self.target_projections()?;
+
+        if required_projections.is_empty() && required_targets.is_empty() {
+            return Err(AuthoritativeFenceError::StaleProjection(
+                "persisted authority state has no restore requirements",
+            ));
+        }
+
+        Ok(AuthorityRestoreGate {
+            required_projections,
+            required_targets,
+        })
+    }
+
+    pub fn is_namespace_fenced(
+        &self,
+        namespace_key: &str,
+    ) -> Result<bool, AuthoritativeFenceError> {
+        let conn = self.connect()?;
+        Ok(conn.query_row(
+            "SELECT EXISTS(
+                 SELECT 1 FROM authoritative_forget_projections
+                 WHERE namespace_key=?1
+             )",
+            [namespace_key],
+            |row| row.get(0),
+        )?)
+    }
+
+    pub fn apply_projection(
+        &self,
+        projection: &AuthoritativeFenceProjection,
+    ) -> Result<(), AuthoritativeFenceError> {
+        if projection.namespace_key.trim().is_empty() {
+            return Err(AuthoritativeFenceError::InvalidProjection(
+                "empty namespace_key",
+            ));
+        }
+
+        if projection.issuer != D_AUTHORITY_ISSUER {
+            return Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
+                "projection was not issued by D",
+            ));
+        }
+
+        if projection.reason_digest.trim().is_empty() {
+            return Err(AuthoritativeFenceError::InvalidProjection(
+                "empty reason_digest",
+            ));
+        }
+
+        for value in [
+            projection.d_fence_generation,
+            projection.d_commit_cursor,
+            projection.i_permission_epoch,
+        ] {
+            if value == 0 || value > i64::MAX as u64 {
+                return Err(AuthoritativeFenceError::InvalidProjection(
+                    "authority values must be positive SQLite integers",
+                ));
+            }
+        }
+
+        let mut conn = self.connect()?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+
+        let existing = tx
+            .query_row(
+                "SELECT issuer, d_fence_generation, d_commit_cursor,
+                        i_permission_epoch, reason_digest
+                 FROM authoritative_forget_projections
+                 WHERE namespace_key=?1",
+                [&projection.namespace_key],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, i64>(1)?,
+                        row.get::<_, i64>(2)?,
+                        row.get::<_, i64>(3)?,
+                        row.get::<_, String>(4)?,
+                    ))
+                },
+            )
+            .optional()?;
+
+        if let Some((issuer, old_gen, old_cursor, old_epoch, old_digest)) = existing {
+            if issuer != D_AUTHORITY_ISSUER {
+                return Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
+                    "stored projection has no verified D issuer",
+                ));
+            }
+
+            let old_gen = old_gen as u64;
+            let old_cursor = old_cursor as u64;
+            let old_epoch = old_epoch as u64;
+
+            if old_gen == projection.d_fence_generation
+                && old_cursor == projection.d_commit_cursor
+                && old_epoch == projection.i_permission_epoch
+                && old_digest == projection.reason_digest
+            {
+                tx.commit()?;
+                return Ok(());
+            }
+
+            if projection.d_fence_generation < old_gen {
+                return Err(AuthoritativeFenceError::AuthorityRegression(
+                    "D fence generation moved backwards",
+                ));
+            }
+
+            if projection.d_commit_cursor < old_cursor {
+                return Err(AuthoritativeFenceError::AuthorityRegression(
+                    "D commit cursor moved backwards",
+                ));
+            }
+
+            if projection.i_permission_epoch < old_epoch {
+                return Err(AuthoritativeFenceError::AuthorityRegression(
+                    "I permission epoch moved backwards",
+                ));
+            }
+
+            if projection.d_fence_generation == old_gen {
+                return Err(AuthoritativeFenceError::AuthorityConflict(
+                    "same D generation has different projection contents",
+                ));
+            }
+
+            tx.execute(
+                "UPDATE authoritative_forget_projections
+                 SET issuer=?1,
+                     d_fence_generation=?2,
+                     d_commit_cursor=?3,
+                     i_permission_epoch=?4,
+                     reason_digest=?5,
+                     recorded_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                 WHERE namespace_key=?6",
+                params![
+                    projection.issuer,
+                    projection.d_fence_generation as i64,
+                    projection.d_commit_cursor as i64,
+                    projection.i_permission_epoch as i64,
+                    projection.reason_digest,
+                    projection.namespace_key
+                ],
+            )?;
+
+            tx.commit()?;
+            return Ok(());
+        }
+
+        tx.execute(
+            "INSERT INTO authoritative_forget_projections
+             (namespace_key, issuer, d_fence_generation, d_commit_cursor,
+              i_permission_epoch, reason_digest, recorded_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6,
+                     strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
+            params![
+                projection.namespace_key,
+                projection.issuer,
+                projection.d_fence_generation as i64,
+                projection.d_commit_cursor as i64,
+                projection.i_permission_epoch as i64,
+                projection.reason_digest
+            ],
+        )?;
+
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn is_target_fenced(
+        &self,
+        target_kind: CanonicalFenceTargetKind,
+        target_id: &str,
+    ) -> Result<bool, AuthoritativeFenceError> {
+        if target_id.trim().is_empty() {
+            return Err(AuthoritativeFenceError::InvalidProjection(
+                "empty target_id",
+            ));
+        }
+
+        let conn = self.connect()?;
+        Ok(conn.query_row(
+            "SELECT EXISTS(
+                 SELECT 1 FROM authoritative_target_fences
+                 WHERE target_kind=?1 AND target_id=?2
+             )",
+            params![target_kind.as_str(), target_id],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// Read the D-issued projection recorded for one canonical target, if any.
+    ///
+    /// Monotonicity is per target: a read of one target says nothing about any
+    /// other target, and callers that need to vouch for a target on restore
+    /// must use exactly this row rather than a namespace projection.
+    pub fn target_projection_for(
+        &self,
+        target_kind: CanonicalFenceTargetKind,
+        target_id: &str,
+    ) -> Result<Option<AuthoritativeTargetFenceProjection>, AuthoritativeFenceError> {
+        let conn = self.connect()?;
+        Ok(conn
+            .query_row(
+                "SELECT namespace_key, issuer, d_fence_generation, d_commit_cursor,
+                        i_permission_epoch, reason_digest
+                 FROM authoritative_target_fences
+                 WHERE target_kind=?1 AND target_id=?2",
+                params![target_kind.as_str(), target_id],
+                |row| {
+                    Ok(AuthoritativeTargetFenceProjection {
+                        target_kind,
+                        target_id: target_id.to_owned(),
+                        namespace_key: row.get(0)?,
+                        issuer: row.get(1)?,
+                        d_fence_generation: row.get::<_, i64>(2)? as u64,
+                        d_commit_cursor: row.get::<_, i64>(3)? as u64,
+                        i_permission_epoch: row.get::<_, i64>(4)? as u64,
+                        reason_digest: row.get(5)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    /// Record a D-issued projection for one canonical target.
+    ///
+    /// Monotonicity is per target, exactly like the namespace projections: a
+    /// projection for one target says nothing about any other target.
+    pub fn apply_target_projection(
+        &self,
+        projection: &AuthoritativeTargetFenceProjection,
+    ) -> Result<(), AuthoritativeFenceError> {
+        if projection.target_id.trim().is_empty() {
+            return Err(AuthoritativeFenceError::InvalidProjection(
+                "empty target_id",
+            ));
+        }
+
+        if projection.namespace_key.trim().is_empty() {
+            return Err(AuthoritativeFenceError::InvalidProjection(
+                "empty namespace_key",
+            ));
+        }
+
+        if projection.issuer != D_AUTHORITY_ISSUER {
+            return Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
+                "target projection was not issued by D",
+            ));
+        }
+
+        if projection.reason_digest.trim().is_empty() {
+            return Err(AuthoritativeFenceError::InvalidProjection(
+                "empty reason_digest",
+            ));
+        }
+
+        for value in [
+            projection.d_fence_generation,
+            projection.d_commit_cursor,
+            projection.i_permission_epoch,
+        ] {
+            if value == 0 || value > i64::MAX as u64 {
+                return Err(AuthoritativeFenceError::InvalidProjection(
+                    "authority values must be positive SQLite integers",
+                ));
+            }
+        }
+
+        let mut conn = self.connect()?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+
+        let existing = tx
+            .query_row(
+                "SELECT namespace_key, issuer, d_fence_generation, d_commit_cursor,
+                        i_permission_epoch, reason_digest
+                 FROM authoritative_target_fences
+                 WHERE target_kind=?1 AND target_id=?2",
+                params![projection.target_kind.as_str(), projection.target_id],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, i64>(2)?,
+                        row.get::<_, i64>(3)?,
+                        row.get::<_, i64>(4)?,
+                        row.get::<_, String>(5)?,
+                    ))
+                },
+            )
+            .optional()?;
+
+        if let Some((namespace, issuer, generation, cursor, epoch, digest)) = existing {
+            if issuer != D_AUTHORITY_ISSUER {
+                return Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
+                    "stored target projection has no verified D issuer",
+                ));
+            }
+
+            if namespace == projection.namespace_key
+                && generation as u64 == projection.d_fence_generation
+                && cursor as u64 == projection.d_commit_cursor
+                && epoch as u64 == projection.i_permission_epoch
+                && digest == projection.reason_digest
+            {
+                tx.commit()?;
+                return Ok(());
+            }
+
+            let (generation, cursor, epoch) = (generation as u64, cursor as u64, epoch as u64);
+            if projection.d_fence_generation < generation
+                || projection.d_commit_cursor < cursor
+                || projection.i_permission_epoch < epoch
+            {
+                return Err(AuthoritativeFenceError::AuthorityRegression(
+                    "target projection moved backwards",
+                ));
+            }
+
+            if projection.d_fence_generation == generation {
+                return Err(AuthoritativeFenceError::AuthorityConflict(
+                    "same target generation has different projection contents",
+                ));
+            }
+
+            tx.execute(
+                "UPDATE authoritative_target_fences
+                 SET namespace_key=?1,
+                     issuer=?2,
+                     d_fence_generation=?3,
+                     d_commit_cursor=?4,
+                     i_permission_epoch=?5,
+                     reason_digest=?6,
+                     recorded_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+                 WHERE target_kind=?7 AND target_id=?8",
+                params![
+                    projection.namespace_key,
+                    projection.issuer,
+                    projection.d_fence_generation as i64,
+                    projection.d_commit_cursor as i64,
+                    projection.i_permission_epoch as i64,
+                    projection.reason_digest,
+                    projection.target_kind.as_str(),
+                    projection.target_id
+                ],
+            )?;
+
+            tx.commit()?;
+            return Ok(());
+        }
+
+        tx.execute(
+            "INSERT INTO authoritative_target_fences
+             (target_kind, target_id, namespace_key, issuer,
+              d_fence_generation, d_commit_cursor,
+              i_permission_epoch, reason_digest, recorded_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+                     strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
+            params![
+                projection.target_kind.as_str(),
+                projection.target_id,
+                projection.namespace_key,
+                projection.issuer,
+                projection.d_fence_generation as i64,
+                projection.d_commit_cursor as i64,
+                projection.i_permission_epoch as i64,
+                projection.reason_digest
+            ],
+        )?;
+
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn restore_backup_with_gate(
+        &self,
+        backup: impl AsRef<Path>,
+        live: impl AsRef<Path>,
+        gate: &AuthorityRestoreGate,
+    ) -> Result<usize, AuthoritativeFenceError> {
+        let mut fence_conn = self.connect()?;
+        let tx = fence_conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+
+        if gate.required_projections.is_empty() && gate.required_targets.is_empty() {
+            return Err(AuthoritativeFenceError::StaleProjection(
+                "restore gate has no requirements",
+            ));
+        }
+
+        for required in &gate.required_projections {
+            if required.namespace_key.trim().is_empty()
+                || required.reason_digest.trim().is_empty()
+                || required.issuer != D_AUTHORITY_ISSUER
+                || required.d_fence_generation == 0
+                || required.d_commit_cursor == 0
+                || required.i_permission_epoch == 0
+                || required.d_fence_generation > i64::MAX as u64
+                || required.d_commit_cursor > i64::MAX as u64
+                || required.i_permission_epoch > i64::MAX as u64
+            {
+                return Err(AuthoritativeFenceError::InvalidProjection(
+                    "invalid D restore requirement",
+                ));
+            }
+
+            let actual = tx
+                .query_row(
+                    "SELECT issuer, d_fence_generation, d_commit_cursor,
+                            i_permission_epoch, reason_digest
+                     FROM authoritative_forget_projections
+                     WHERE namespace_key=?1",
+                    [&required.namespace_key],
+                    |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, i64>(1)? as u64,
+                            row.get::<_, i64>(2)? as u64,
+                            row.get::<_, i64>(3)? as u64,
+                            row.get::<_, String>(4)?,
+                        ))
+                    },
+                )
+                .optional()?;
+
+            let Some((issuer, generation, cursor, epoch, digest)) = actual else {
+                return Err(AuthoritativeFenceError::StaleProjection(
+                    "required namespace projection is missing",
+                ));
+            };
+
+            if issuer != D_AUTHORITY_ISSUER {
+                return Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
+                    "restore projection is not D-issued",
+                ));
+            }
+
+            if generation < required.d_fence_generation
+                || cursor < required.d_commit_cursor
+                || epoch < required.i_permission_epoch
+            {
+                return Err(AuthoritativeFenceError::StaleProjection(
+                    "namespace projection does not cover required D snapshot",
+                ));
+            }
+
+            if generation == required.d_fence_generation
+                && (cursor != required.d_commit_cursor || digest != required.reason_digest)
+            {
+                return Err(AuthoritativeFenceError::StaleProjection(
+                    "same-generation projection differs from required D snapshot",
+                ));
+            }
+        }
+
+        for required in &gate.required_targets {
+            if required.target_id.trim().is_empty()
+                || required.namespace_key.trim().is_empty()
+                || required.reason_digest.trim().is_empty()
+                || required.issuer != D_AUTHORITY_ISSUER
+                || required.d_fence_generation == 0
+                || required.d_commit_cursor == 0
+                || required.i_permission_epoch == 0
+                || required.d_fence_generation > i64::MAX as u64
+                || required.d_commit_cursor > i64::MAX as u64
+                || required.i_permission_epoch > i64::MAX as u64
+            {
+                return Err(AuthoritativeFenceError::InvalidProjection(
+                    "invalid D restore requirement for a canonical target",
+                ));
+            }
+
+            let actual = tx
+                .query_row(
+                    "SELECT issuer, d_fence_generation, d_commit_cursor,
+                            i_permission_epoch, reason_digest
+                     FROM authoritative_target_fences
+                     WHERE target_kind=?1 AND target_id=?2",
+                    params![required.target_kind.as_str(), required.target_id],
+                    |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, i64>(1)? as u64,
+                            row.get::<_, i64>(2)? as u64,
+                            row.get::<_, i64>(3)? as u64,
+                            row.get::<_, String>(4)?,
+                        ))
+                    },
+                )
+                .optional()?;
+
+            let Some((issuer, generation, cursor, epoch, digest)) = actual else {
+                return Err(AuthoritativeFenceError::StaleProjection(
+                    "required canonical target projection is missing",
+                ));
+            };
+
+            if issuer != D_AUTHORITY_ISSUER {
+                return Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
+                    "restore target projection is not D-issued",
+                ));
+            }
+
+            if generation < required.d_fence_generation
+                || cursor < required.d_commit_cursor
+                || epoch < required.i_permission_epoch
+            {
+                return Err(AuthoritativeFenceError::StaleProjection(
+                    "canonical target projection does not cover required D snapshot",
+                ));
+            }
+
+            if generation == required.d_fence_generation
+                && (cursor != required.d_commit_cursor || digest != required.reason_digest)
+            {
+                return Err(AuthoritativeFenceError::StaleProjection(
+                    "same-generation target projection differs from required D snapshot",
+                ));
+            }
+        }
+
+        // SC-13 completeness check: a non-empty gate MUST cover every live
+        // D-issued namespace projection and target fence in `tx`; otherwise
+        // fail closed before staging or touching `live`.
+        let mut proj_stmt =
+            tx.prepare("SELECT namespace_key FROM authoritative_forget_projections")?;
+        let live_namespaces: Vec<String> = proj_stmt
+            .query_map([], |row| row.get::<_, String>(0))?
+            .collect::<Result<_, _>>()?;
+        drop(proj_stmt);
+        for live_ns in &live_namespaces {
+            if !gate
+                .required_projections
+                .iter()
+                .any(|req| &req.namespace_key == live_ns)
+            {
+                return Err(AuthoritativeFenceError::StaleProjection(
+                    "restore gate does not cover every live D-fenced namespace",
+                ));
+            }
+        }
+
+        // Restore purges the namespaces this gate vouches for; a namespace the
+        // caller did not require is not silently purged by a restore.
+        let namespaces: Vec<String> = gate
+            .required_projections
+            .iter()
+            .map(|required| required.namespace_key.clone())
+            .collect();
+
+        let mut stmt = tx.prepare(
+            "SELECT target_kind, target_id, namespace_key
+             FROM authoritative_target_fences",
+        )?;
+        let target_fences: Vec<(String, String, String)> = stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })?
+            .collect::<Result<_, _>>()?;
+        drop(stmt);
+
+        for (target_kind, target_id, namespace_key) in &target_fences {
+            if !gate.required_targets.iter().any(|req| {
+                req.target_kind.as_str() == target_kind
+                    && &req.target_id == target_id
+                    && &req.namespace_key == namespace_key
+            }) {
+                return Err(AuthoritativeFenceError::StaleProjection(
+                    "restore gate does not cover every live D-fenced target",
+                ));
+            }
+        }
+
+        // Memory and Version fences share this purge path. A Version fence is a
+        // canonical target too, so a backup that predates it must not resurrect
+        // that version. Matching stays exact on target_id, so sibling versions
+        // of the same memory are not touched.
+        let memory_target_fences: Vec<(String, String)> = target_fences
+            .into_iter()
+            .filter_map(|(target_kind, target_id, namespace_key)| {
+                if target_kind == "Memory" || target_kind == "Version" {
+                    Some((target_id, namespace_key))
+                } else {
+                    None
+                }
+            })
+            .collect();
+
+        let live = live.as_ref();
+        let parent = live.parent().unwrap_or_else(|| Path::new("."));
+        fs::create_dir_all(parent)?;
+
+        let file_name = live
+            .file_name()
+            .ok_or(AuthoritativeFenceError::InvalidProjection(
+                "live path has no filename",
+            ))?;
+        let stage = parent.join(format!(
+            ".{}.restore-{}.tmp",
+            file_name.to_string_lossy(),
+            std::process::id()
+        ));
+
+        let result = (|| {
+            fs::copy(backup.as_ref(), &stage)?;
+            let staged = Connection::open(&stage)?;
+
+            for table in ["accepted_events", "event_payloads", "compile_outbox"] {
+                let exists: bool = staged.query_row(
+                    "SELECT EXISTS(
+                         SELECT 1 FROM sqlite_master
+                         WHERE type='table' AND name=?1
+                     )",
+                    [table],
+                    |row| row.get(0),
+                )?;
+                if !exists {
+                    return Err(AuthoritativeFenceError::MissingSchema(table));
+                }
+            }
+
+            let mut purged = 0usize;
+            let select_sql = if memory_target_fences.is_empty() {
+                "SELECT event_row, scope_json, '' FROM accepted_events"
+            } else {
+                "SELECT event_row, scope_json, envelope_json FROM accepted_events"
+            };
+            let mut stmt = staged.prepare(select_sql)?;
+            let rows = stmt.query_map([], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })?;
+
+            let mut event_rows = Vec::new();
+
+            for row in rows {
+                let (event_row, scope_json, envelope_json) = row?;
+
+                let value: serde_json::Value = serde_json::from_str(&scope_json)
+                    .map_err(|e| AuthoritativeFenceError::Integrity(e.to_string()))?;
+                let scopes = value
+                    .as_array()
+                    .ok_or(AuthoritativeFenceError::InvalidScope(event_row))?;
+
+                let mut scope_namespaces = Vec::new();
+
+                for scope in scopes {
+                    let object = scope
+                        .as_object()
+                        .ok_or(AuthoritativeFenceError::InvalidScope(event_row))?;
+                    let scope_id = object
+                        .get("scope_id")
+                        .ok_or(AuthoritativeFenceError::InvalidScope(event_row))?;
+                    let valid_id = match scope_id {
+                        serde_json::Value::String(value) => !value.trim().is_empty(),
+                        serde_json::Value::Number(value) => value.as_i64().is_some_and(|id| id > 0),
+                        _ => false,
+                    };
+                    if !valid_id {
+                        return Err(AuthoritativeFenceError::InvalidScope(event_row));
+                    }
+
+                    let _ = object
+                        .get("scope_kind")
+                        .and_then(serde_json::Value::as_str)
+                        .filter(|value| !value.trim().is_empty())
+                        .ok_or(AuthoritativeFenceError::InvalidScope(event_row))?;
+
+                    let scope_namespace = object
+                        .get("namespace_key")
+                        .and_then(serde_json::Value::as_str)
+                        .ok_or(AuthoritativeFenceError::InvalidScope(event_row))?;
+
+                    scope_namespaces.push(scope_namespace);
+                }
+
+                let namespace_match = scope_namespaces.iter().any(|scope_namespace| {
+                    namespaces
+                        .iter()
+                        .any(|namespace| *scope_namespace == namespace.as_str())
+                });
+
+                let target_match = if memory_target_fences.is_empty() {
+                    false
+                } else {
+                    let envelope: serde_json::Value = serde_json::from_str(&envelope_json)
+                        .map_err(|e| AuthoritativeFenceError::Integrity(e.to_string()))?;
+
+                    memory_target_fences
+                        .iter()
+                        .any(|(target_id, target_namespace)| {
+                            let in_namespace = scope_namespaces.iter().any(|scope_namespace| {
+                                *scope_namespace == target_namespace.as_str()
+                            });
+
+                            if !in_namespace {
+                                return false;
+                            }
+
+                            let source_id_matches = envelope
+                                .get("source_id")
+                                .and_then(serde_json::Value::as_str)
+                                == Some(target_id.as_str());
+
+                            let payload_ref_matches = envelope
+                                .get("payload_ref")
+                                .and_then(serde_json::Value::as_str)
+                                == Some(format!("payload-{target_id}").as_str());
+
+                            source_id_matches || payload_ref_matches
+                        })
+                };
+
+                if namespace_match || target_match {
+                    event_rows.push(event_row);
+                }
+            }
+            drop(stmt);
+
+            for event_row in event_rows {
+                for table in ["compile_outbox", "event_payloads", "accepted_events"] {
+                    let changed = staged.execute(
+                        &format!("DELETE FROM {table} WHERE event_row=?1"),
+                        [event_row],
+                    )?;
+                    if table == "accepted_events" {
+                        purged += changed;
+                    }
+                }
+            }
+
+            let integrity: String =
+                staged.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
+            if integrity != "ok" {
+                return Err(AuthoritativeFenceError::Integrity(integrity));
+            }
+
+            staged.close().map_err(|(_, error)| error)?;
+            Ok(purged)
+        })();
+
+        let purged = match result {
+            Ok(count) => count,
+            Err(error) => {
+                let _ = fs::remove_file(&stage);
+                return Err(error);
+            }
+        };
+
+        let wal = PathBuf::from(format!("{}-wal", live.display()));
+        let shm = PathBuf::from(format!("{}-shm", live.display()));
+        if wal.exists() {
+            fs::remove_file(wal)?;
+        }
+        if shm.exists() {
+            fs::remove_file(shm)?;
+        }
+
+        if let Err(error) = fs::rename(&stage, live) {
+            let _ = fs::remove_file(&stage);
+            return Err(error.into());
+        }
+
+        tx.rollback()?;
+        Ok(purged)
+    }
+}
+
+impl memory_event_store::publication_fence::PublicationFencePort for AuthoritativeForgetFence {
+    fn fence_projection(
+        &self,
+        namespace_key: &str,
+    ) -> Result<
+        Option<memory_event_store::publication_fence::FenceProjection>,
+        memory_event_store::publication_fence::FenceLookupError,
+    > {
+        AuthoritativeForgetFence::projection_for(self, namespace_key)
+            .map(|projection| {
+                projection.map(|projection| {
+                    memory_event_store::publication_fence::FenceProjection {
+                        d_fence_generation: projection.d_fence_generation,
+                        i_permission_epoch: projection.i_permission_epoch,
+                    }
+                })
+            })
+            .map_err(|error| match error {
+                AuthoritativeFenceError::InvalidProjection(_) => {
+                    memory_event_store::publication_fence::FenceLookupError::Corrupt
+                }
+                _ => memory_event_store::publication_fence::FenceLookupError::Unavailable,
+            })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp(name: &str) -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "authoritative-fence-{name}-{}-{}.db",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ))
+    }
+
+    fn projection(namespace: &str, generation: u64, epoch: u64) -> AuthoritativeFenceProjection {
+        AuthoritativeFenceProjection {
+            namespace_key: namespace.to_owned(),
+            issuer: D_AUTHORITY_ISSUER.to_owned(),
+            d_fence_generation: generation,
+            d_commit_cursor: generation,
+            i_permission_epoch: epoch,
+            reason_digest: "digest".to_owned(),
+        }
+    }
+
+    fn restore_gate(requirements: Vec<AuthoritativeFenceProjection>) -> AuthorityRestoreGate {
+        AuthorityRestoreGate {
+            required_projections: requirements,
+            required_targets: Vec::new(),
+        }
+    }
+
+    fn target_projection(
+        target_kind: CanonicalFenceTargetKind,
+        target_id: &str,
+        namespace_key: &str,
+        generation: u64,
+        epoch: u64,
+        reason_digest: &str,
+    ) -> AuthoritativeTargetFenceProjection {
+        AuthoritativeTargetFenceProjection {
+            target_kind,
+            target_id: target_id.to_owned(),
+            namespace_key: namespace_key.to_owned(),
+            issuer: D_AUTHORITY_ISSUER.to_owned(),
+            d_fence_generation: generation,
+            d_commit_cursor: generation,
+            i_permission_epoch: epoch,
+            reason_digest: reason_digest.to_owned(),
+        }
+    }
+
+    fn stored_generation(store: &AuthoritativeForgetFence, namespace: &str) -> i64 {
+        store
+            .connect()
+            .unwrap()
+            .query_row(
+                "SELECT d_fence_generation FROM authoritative_forget_projections
+                 WHERE namespace_key=?1",
+                [namespace],
+                |row| row.get(0),
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn projection_is_idempotent_and_rejects_conflict_and_regression() {
+        let path = temp("projection");
+        let store = AuthoritativeForgetFence::open(&path).unwrap();
+        let p = projection("ns-a", 2, 3);
+
+        assert!(store.apply_projection(&p).is_ok());
+        assert!(store.apply_projection(&p).is_ok());
+
+        let mut conflict = p.clone();
+        conflict.reason_digest = "other".to_owned();
+        assert!(matches!(
+            store.apply_projection(&conflict),
+            Err(AuthoritativeFenceError::AuthorityConflict(_))
+        ));
+
+        assert!(matches!(
+            store.apply_projection(&projection("ns-a", 1, 2)),
+            Err(AuthoritativeFenceError::AuthorityRegression(_))
+        ));
+
+        drop(store);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn restore_gate_rejects_stale_projection_fail_closed() {
+        let path = temp("stale");
+        let backup = temp("stale-backup");
+        let live = temp("stale-live");
+        let store = AuthoritativeForgetFence::open(&path).unwrap();
+        fs::write(&backup, b"backup").unwrap();
+        fs::write(&live, b"live").unwrap();
+
+        let result = store.restore_backup_with_gate(
+            &backup,
+            &live,
+            &restore_gate(vec![projection("ns-a", 1, 1)]),
+        );
+
+        assert!(matches!(
+            result,
+            Err(AuthoritativeFenceError::StaleProjection(_))
+        ));
+        assert_eq!(fs::read(&live).unwrap(), b"live");
+
+        drop(store);
+        let _ = fs::remove_file(path);
+        let _ = fs::remove_file(backup);
+        let _ = fs::remove_file(live);
+    }
+
+    #[test]
+    fn restore_gate_purges_fenced_scope_and_preserves_unfenced() {
+        let fence_path = temp("restore-fence");
+        let backup = temp("restore-backup");
+        let live = temp("restore-live");
+        let store = AuthoritativeForgetFence::open(&fence_path).unwrap();
+        store
+            .apply_projection(&projection("ns-secret", 1, 1))
+            .unwrap();
+
+        let conn = Connection::open(&backup).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE accepted_events(event_row INTEGER PRIMARY KEY, scope_json TEXT NOT NULL);
+             CREATE TABLE event_payloads(event_row INTEGER PRIMARY KEY, payload TEXT);
+             CREATE TABLE compile_outbox(event_row INTEGER PRIMARY KEY, payload TEXT);",
+        )
+        .unwrap();
+
+        for (id, namespace) in [(1, "ns-secret"), (2, "ns-public")] {
+            let scope = serde_json::json!([{
+                "scope_id": id,
+                "scope_kind": "namespace",
+                "namespace_key": namespace
+            }]);
+            conn.execute(
+                "INSERT INTO accepted_events(event_row, scope_json) VALUES (?1, ?2)",
+                params![id, scope.to_string()],
+            )
+            .unwrap();
+            conn.execute("INSERT INTO event_payloads(event_row) VALUES (?1)", [id])
+                .unwrap();
+            conn.execute("INSERT INTO compile_outbox(event_row) VALUES (?1)", [id])
+                .unwrap();
+        }
+        drop(conn);
+
+        let count = store
+            .restore_backup_with_gate(
+                &backup,
+                &live,
+                &restore_gate(vec![projection("ns-secret", 1, 1)]),
+            )
+            .unwrap();
+        assert_eq!(count, 1);
+
+        let restored = Connection::open(&live).unwrap();
+        let rows: i64 = restored
+            .query_row("SELECT COUNT(*) FROM accepted_events", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(rows, 1);
+        let namespace: String = restored
+            .query_row(
+                "SELECT json_extract(scope_json, '$[0].namespace_key') FROM accepted_events",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(namespace, "ns-public");
+
+        drop(restored);
+        drop(store);
+        let _ = fs::remove_file(fence_path);
+        let _ = fs::remove_file(backup);
+        let _ = fs::remove_file(live);
+    }
+
+    #[test]
+    fn invalid_zero_or_empty_projection_fails_closed() {
+        let path = temp("invalid");
+        let store = AuthoritativeForgetFence::open(&path).unwrap();
+
+        assert!(matches!(
+            store.apply_projection(&projection("", 1, 1)),
+            Err(AuthoritativeFenceError::InvalidProjection(_))
+        ));
+        assert!(matches!(
+            store.apply_projection(&projection("ns", 0, 1)),
+            Err(AuthoritativeFenceError::InvalidProjection(_))
+        ));
+
+        let mut invalid = projection("ns", 1, 1);
+        invalid.reason_digest.clear();
+        assert!(matches!(
+            store.apply_projection(&invalid),
+            Err(AuthoritativeFenceError::InvalidProjection(_))
+        ));
+
+        drop(store);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn storage_minted_generation_is_rejected() {
+        let path = temp("local-mint");
+        let store = AuthoritativeForgetFence::open(&path).unwrap();
+
+        let mut locally_minted = projection("ns-a", 1, 1);
+        locally_minted.issuer = "storage".to_owned();
+
+        assert!(matches!(
+            store.apply_projection(&locally_minted),
+            Err(AuthoritativeFenceError::NonAuthoritativeIssuer(_))
+        ));
+
+        assert!(!store.is_namespace_fenced("ns-a").unwrap());
+
+        drop(store);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn non_d_issuer_is_rejected_with_explicit_error() {
+        let path = temp("non-d-issuer");
+        let store = AuthoritativeForgetFence::open(&path).unwrap();
+
+        let mut invalid = projection("ns-a", 1, 1);
+        invalid.issuer = "I".to_owned();
+
+        assert!(matches!(
+            store.apply_projection(&invalid),
+            Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
+                "projection was not issued by D"
+            ))
+        ));
+
+        drop(store);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn generation_regression_is_rejected_and_forward_update_succeeds() {
+        let path = temp("generation-monotonic");
+        let store = AuthoritativeForgetFence::open(&path).unwrap();
+
+        assert!(store.apply_projection(&projection("ns-a", 5, 5)).is_ok());
+
+        assert!(matches!(
+            store.apply_projection(&projection("ns-a", 4, 5)),
+            Err(AuthoritativeFenceError::AuthorityRegression(_))
+        ));
+
+        assert!(store.apply_projection(&projection("ns-a", 6, 6)).is_ok());
+
+        assert_eq!(stored_generation(&store, "ns-a"), 6);
+
+        drop(store);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn same_namespace_strict_generation_update_succeeds() {
+        let path = temp("namespace-update");
+        let store = AuthoritativeForgetFence::open(&path).unwrap();
+
+        assert!(store.apply_projection(&projection("ns-a", 1, 1)).is_ok());
+        assert!(store.apply_projection(&projection("ns-a", 2, 2)).is_ok());
+
+        assert_eq!(stored_generation(&store, "ns-a"), 2);
+
+        drop(store);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn namespaces_have_independent_authority_sequences() {
+        let path = temp("namespace-independent");
+        let store = AuthoritativeForgetFence::open(&path).unwrap();
+
+        assert!(store.apply_projection(&projection("ns-a", 9, 9)).is_ok());
+        assert!(store.apply_projection(&projection("ns-b", 1, 1)).is_ok());
+
+        assert_eq!(stored_generation(&store, "ns-a"), 9);
+        assert_eq!(stored_generation(&store, "ns-b"), 1);
+
+        drop(store);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn restore_gate_checks_every_namespace_before_replacing_live_file() {
+        let path = temp("restore-per-namespace");
+        let backup = temp("restore-per-namespace-backup");
+        let live = temp("restore-per-namespace-live");
+        let store = AuthoritativeForgetFence::open(&path).unwrap();
+
+        assert!(store.apply_projection(&projection("ns-a", 9, 9)).is_ok());
+        assert!(store.apply_projection(&projection("ns-b", 1, 1)).is_ok());
+
+        fs::write(&backup, b"backup").unwrap();
+        fs::write(&live, b"live").unwrap();
+
+        let result = store.restore_backup_with_gate(
+            &backup,
+            &live,
+            &restore_gate(vec![projection("ns-a", 9, 9), projection("ns-b", 2, 2)]),
+        );
+
+        assert!(matches!(
+            result,
+            Err(AuthoritativeFenceError::StaleProjection(_))
+        ));
+
+        assert_eq!(fs::read(&live).unwrap(), b"live");
+
+        drop(store);
+        let _ = fs::remove_file(path);
+        let _ = fs::remove_file(backup);
+        let _ = fs::remove_file(live);
+    }
+
+    #[test]
+    fn same_generation_cursor_regression_is_rejected() {
+        let path = temp("cursor-regression");
+        let store = AuthoritativeForgetFence::open(&path).unwrap();
+
+        let mut initial = projection("ns-a", 5, 5);
+        initial.d_commit_cursor = 10;
+
+        assert!(store.apply_projection(&initial).is_ok());
+
+        let mut regressed = projection("ns-a", 5, 5);
+        regressed.d_commit_cursor = 9;
+
+        assert!(matches!(
+            store.apply_projection(&regressed),
+            Err(AuthoritativeFenceError::AuthorityRegression(_))
+        ));
+
+        drop(store);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn recorded_at_is_not_an_authority_ordering_input() {
+        let path = temp("recorded-at");
+        let store = AuthoritativeForgetFence::open(&path).unwrap();
+
+        assert!(store.apply_projection(&projection("ns-a", 1, 1)).is_ok());
+
+        let conn = store.connect().unwrap();
+
+        conn.execute(
+            "UPDATE authoritative_forget_projections
+             SET recorded_at='1900-01-01T00:00:00.000Z'
+             WHERE namespace_key='ns-a'",
+            [],
+        )
+        .unwrap();
+
+        drop(conn);
+
+        assert!(store.apply_projection(&projection("ns-a", 2, 2)).is_ok());
+
+        drop(store);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn df_06_restore_enforces_target_fence_without_conflating_sibling_target() {
+        let fence_path = temp("df-06-fence");
+        let backup = temp("df-06-backup");
+        let live = temp("df-06-live");
+
+        let store = AuthoritativeForgetFence::open(&fence_path).unwrap();
+
+        store
+            .apply_target_projection(&target_projection(
+                CanonicalFenceTargetKind::Memory,
+                "memory-001",
+                "ns-shared",
+                1,
+                1,
+                "digest-memory-001",
+            ))
+            .unwrap();
+
+        let conn = Connection::open(&backup).unwrap();
+
+        conn.execute_batch(
+            "CREATE TABLE accepted_events (
+                event_row INTEGER PRIMARY KEY,
+                scope_json TEXT NOT NULL,
+                envelope_json TEXT NOT NULL
+             );
+             CREATE TABLE event_payloads (
+                event_row INTEGER PRIMARY KEY,
+                payload BLOB
+             );
+             CREATE TABLE compile_outbox (
+                event_row INTEGER PRIMARY KEY,
+                payload TEXT
+             );",
+        )
+        .unwrap();
+
+        for (event_row, target_id) in [(1_i64, "memory-001"), (2_i64, "memory-002")] {
+            let scope = serde_json::json!([{
+                "scope_id": event_row,
+                "scope_kind": "namespace",
+                "namespace_key": "ns-shared"
+            }]);
+
+            let envelope = serde_json::json!({
+                "source_id": target_id,
+                "payload_ref": format!("payload-{target_id}")
+            });
+
+            conn.execute(
+                "INSERT INTO accepted_events
+                 (event_row, scope_json, envelope_json)
+                 VALUES (?1, ?2, ?3)",
+                params![event_row, scope.to_string(), envelope.to_string()],
+            )
+            .unwrap();
+
+            conn.execute(
+                "INSERT INTO event_payloads(event_row, payload)
+                 VALUES (?1, ?2)",
+                params![event_row, format!("payload-{target_id}")],
+            )
+            .unwrap();
+
+            conn.execute(
+                "INSERT INTO compile_outbox(event_row, payload)
+                 VALUES (?1, ?2)",
+                params![event_row, target_id],
+            )
+            .unwrap();
+        }
+
+        drop(conn);
+
+        let purged = store
+            .restore_backup_with_gate(
+                &backup,
+                &live,
+                &AuthorityRestoreGate {
+                    required_projections: Vec::new(),
+                    required_targets: vec![target_projection(
+                        CanonicalFenceTargetKind::Memory,
+                        "memory-001",
+                        "ns-shared",
+                        1,
+                        1,
+                        "digest-memory-001",
+                    )],
+                },
+            )
+            .unwrap();
+
+        assert_eq!(purged, 1);
+
+        let restored = Connection::open(&live).unwrap();
+
+        let count: i64 = restored
+            .query_row("SELECT COUNT(*) FROM accepted_events", [], |row| row.get(0))
+            .unwrap();
+
+        assert_eq!(count, 1);
+
+        let fenced_count: i64 = restored
+            .query_row(
+                "SELECT COUNT(*)
+                 FROM accepted_events
+                 WHERE json_extract(envelope_json, '$.source_id') = 'memory-001'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+
+        assert_eq!(fenced_count, 0);
+
+        let sibling_count: i64 = restored
+            .query_row(
+                "SELECT COUNT(*)
+                 FROM accepted_events
+                 WHERE json_extract(envelope_json, '$.source_id') = 'memory-002'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+
+        assert_eq!(sibling_count, 1);
+
+        let payload_count: i64 = restored
+            .query_row("SELECT COUNT(*) FROM event_payloads", [], |row| row.get(0))
+            .unwrap();
+
+        let outbox_count: i64 = restored
+            .query_row("SELECT COUNT(*) FROM compile_outbox", [], |row| row.get(0))
+            .unwrap();
+
+        assert_eq!(payload_count, 1);
+        assert_eq!(outbox_count, 1);
+
+        drop(restored);
+
+        assert!(store
+            .is_target_fenced(CanonicalFenceTargetKind::Memory, "memory-001")
+            .unwrap());
+
+        assert!(!store
+            .is_target_fenced(CanonicalFenceTargetKind::Memory, "memory-002")
+            .unwrap());
+
+        let conn = store.connect().unwrap();
+        let stored_generation: i64 = conn
+            .query_row(
+                "SELECT d_fence_generation FROM authoritative_target_fences
+                 WHERE target_kind='Memory' AND target_id='memory-001'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored_generation, 1);
+        drop(conn);
+
+        drop(store);
+
+        let _ = fs::remove_file(fence_path);
+        let _ = fs::remove_file(backup);
+        let _ = fs::remove_file(live);
+    }
+
+    #[test]
+    fn sc13_restore_rejects_partial_namespace_gate_without_modifying_live() {
+        let fence_path = temp("sc13-partial-ns-fence");
+        let backup = temp("sc13-partial-ns-backup");
+        let live = temp("sc13-partial-ns-live");
+
+        let store = AuthoritativeForgetFence::open(&fence_path).unwrap();
+        store.apply_projection(&projection("ns-a", 1, 1)).unwrap();
+        store.apply_projection(&projection("ns-b", 1, 1)).unwrap();
+
+        let backup_conn = Connection::open(&backup).unwrap();
+        backup_conn
+            .execute_batch(
+                "CREATE TABLE accepted_events (event_row INTEGER PRIMARY KEY, scope_json TEXT NOT NULL);",
+            )
+            .unwrap();
+        backup_conn
+            .execute(
+                r#"INSERT INTO accepted_events(event_row, scope_json) VALUES (1, '[{"namespace_key":"ns-a"}]')"#,
+                [],
+            )
+            .unwrap();
+        drop(backup_conn);
+
+        std::fs::write(&live, b"live-before-sentinel").unwrap();
+
+        let result = store.restore_backup_with_gate(
+            &backup,
+            &live,
+            &restore_gate(vec![projection("ns-b", 1, 1)]),
+        );
+        assert!(matches!(
+            result,
+            Err(AuthoritativeFenceError::StaleProjection(_))
+        ));
+        assert_eq!(std::fs::read(&live).unwrap(), b"live-before-sentinel");
+
+        let _ = std::fs::remove_file(&fence_path);
+        let _ = std::fs::remove_file(&backup);
+        let _ = std::fs::remove_file(&live);
+    }
+
+    #[test]
+    fn sc13_restore_rejects_partial_target_gate_without_modifying_live() {
+        let fence_path = temp("sc13-partial-target-fence");
+        let backup = temp("sc13-partial-target-backup");
+        let live = temp("sc13-partial-target-live");
+
+        let store = AuthoritativeForgetFence::open(&fence_path).unwrap();
+        store
+            .apply_target_projection(&target_projection(
+                CanonicalFenceTargetKind::Memory,
+                "memory-a",
+                "ns-shared",
+                1,
+                1,
+                "digest-memory-a",
+            ))
+            .unwrap();
+        store
+            .apply_target_projection(&target_projection(
+                CanonicalFenceTargetKind::Memory,
+                "memory-b",
+                "ns-shared",
+                1,
+                1,
+                "digest-memory-b",
+            ))
+            .unwrap();
+
+        std::fs::write(&backup, b"backup-sentinel").unwrap();
+        std::fs::write(&live, b"live-target-sentinel").unwrap();
+
+        let result = store.restore_backup_with_gate(
+            &backup,
+            &live,
+            &AuthorityRestoreGate {
+                required_projections: Vec::new(),
+                required_targets: vec![target_projection(
+                    CanonicalFenceTargetKind::Memory,
+                    "memory-b",
+                    "ns-shared",
+                    1,
+                    1,
+                    "digest-memory-b",
+                )],
+            },
+        );
+        assert!(matches!(
+            result,
+            Err(AuthoritativeFenceError::StaleProjection(_))
+        ));
+        assert_eq!(std::fs::read(&live).unwrap(), b"live-target-sentinel");
+
+        let _ = std::fs::remove_file(&fence_path);
+        let _ = std::fs::remove_file(&backup);
+        let _ = std::fs::remove_file(&live);
+    }
+
+    #[test]
+    fn restore_gate_rejects_gate_without_requirements() {
+        let fence_path = temp("no-requirements-fence");
+        let backup = temp("no-requirements-backup");
+        let live = temp("no-requirements-live");
+
+        let store = AuthoritativeForgetFence::open(&fence_path).unwrap();
+        fs::write(&backup, b"backup").unwrap();
+        fs::write(&live, b"live").unwrap();
+
+        let result = store.restore_backup_with_gate(
+            &backup,
+            &live,
+            &AuthorityRestoreGate {
+                required_projections: Vec::new(),
+                required_targets: Vec::new(),
+            },
+        );
+
+        assert!(matches!(
+            result,
+            Err(AuthoritativeFenceError::StaleProjection(
+                "restore gate has no requirements"
+            ))
+        ));
+        assert_eq!(fs::read(&live).unwrap(), b"live");
+
+        drop(store);
+        let _ = fs::remove_file(fence_path);
+        let _ = fs::remove_file(backup);
+        let _ = fs::remove_file(live);
+    }
+
+    #[test]
+    fn restore_gate_rejects_required_target_absent_from_store() {
+        let fence_path = temp("required-target-missing-fence");
+        let backup = temp("required-target-missing-backup");
+        let live = temp("required-target-missing-live");
+
+        let store = AuthoritativeForgetFence::open(&fence_path).unwrap();
+        fs::write(&backup, b"backup").unwrap();
+        fs::write(&live, b"live").unwrap();
+
+        let result = store.restore_backup_with_gate(
+            &backup,
+            &live,
+            &AuthorityRestoreGate {
+                required_projections: Vec::new(),
+                required_targets: vec![target_projection(
+                    CanonicalFenceTargetKind::Memory,
+                    "memory-404",
+                    "ns-shared",
+                    1,
+                    1,
+                    "digest-memory-404",
+                )],
+            },
+        );
+
+        assert!(matches!(
+            result,
+            Err(AuthoritativeFenceError::StaleProjection(
+                "required canonical target projection is missing"
+            ))
+        ));
+        assert_eq!(fs::read(&live).unwrap(), b"live");
+
+        drop(store);
+        let _ = fs::remove_file(fence_path);
+        let _ = fs::remove_file(backup);
+        let _ = fs::remove_file(live);
+    }
+
+    fn version_restore_fixture(
+        label: &str,
+    ) -> (PathBuf, PathBuf, PathBuf, AuthoritativeForgetFence) {
+        let fence_path = temp(&format!("{label}-fence"));
+        let backup = temp(&format!("{label}-backup"));
+        let live = temp(&format!("{label}-live"));
+
+        let store = AuthoritativeForgetFence::open(&fence_path).unwrap();
+        store
+            .apply_target_projection(&target_projection(
+                CanonicalFenceTargetKind::Version,
+                "version-001",
+                "ns-versions",
+                1,
+                1,
+                "digest-version-001",
+            ))
+            .unwrap();
+
+        let conn = Connection::open(&backup).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE accepted_events (
+                event_row INTEGER PRIMARY KEY,
+                scope_json TEXT NOT NULL,
+                envelope_json TEXT NOT NULL
+             );
+             CREATE TABLE event_payloads (event_row INTEGER PRIMARY KEY, payload BLOB);
+             CREATE TABLE compile_outbox (event_row INTEGER PRIMARY KEY, payload TEXT);",
+        )
+        .unwrap();
+
+        // Two versions of one memory in one namespace: fencing one must not
+        // disturb the other, so the sibling event is the boundary witness.
+        for (event_row, version_id) in [(1_i64, "version-001"), (2_i64, "version-002")] {
+            let scope = serde_json::json!([{
+                "scope_id": event_row,
+                "scope_kind": "namespace",
+                "namespace_key": "ns-versions"
+            }]);
+
+            let envelope = serde_json::json!({
+                "source_id": version_id,
+                "payload_ref": format!("payload-{version_id}")
+            });
+
+            conn.execute(
+                "INSERT INTO accepted_events (event_row, scope_json, envelope_json)
+                 VALUES (?1, ?2, ?3)",
+                params![event_row, scope.to_string(), envelope.to_string()],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO event_payloads(event_row, payload) VALUES (?1, ?2)",
+                params![event_row, format!("payload-{version_id}")],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO compile_outbox(event_row, payload) VALUES (?1, ?2)",
+                params![event_row, version_id],
+            )
+            .unwrap();
+        }
+        drop(conn);
+
+        (fence_path, backup, live, store)
+    }
+
+    fn version_restore_gate() -> AuthorityRestoreGate {
+        AuthorityRestoreGate {
+            required_projections: Vec::new(),
+            required_targets: vec![target_projection(
+                CanonicalFenceTargetKind::Version,
+                "version-001",
+                "ns-versions",
+                1,
+                1,
+                "digest-version-001",
+            )],
+        }
+    }
+
+    #[test]
+    fn restore_purges_version_target_fence_and_blocks_resurrection() {
+        let (fence_path, backup, live, store) = version_restore_fixture("version-purge");
+
+        let purged = store
+            .restore_backup_with_gate(&backup, &live, &version_restore_gate())
+            .unwrap();
+
+        assert_eq!(purged, 1, "the fenced version's event must be purged");
+
+        let restored = Connection::open(&live).unwrap();
+        let resurrected: i64 = restored
+            .query_row(
+                "SELECT COUNT(*) FROM accepted_events
+                 WHERE json_extract(envelope_json, '$.source_id') = 'version-001'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(resurrected, 0, "a fenced version must not come back");
+
+        drop(restored);
+        drop(store);
+
+        let _ = fs::remove_file(fence_path);
+        let _ = fs::remove_file(backup);
+        let _ = fs::remove_file(live);
+    }
+
+    #[test]
+    fn restore_gate_accepts_required_target_covered_by_store() {
+        let fence_path = temp("required-target-covered-fence");
+        let backup = temp("required-target-covered-backup");
+        let live = temp("required-target-covered-live");
+
+        let store = AuthoritativeForgetFence::open(&fence_path).unwrap();
+        let required = target_projection(
+            CanonicalFenceTargetKind::Memory,
+            "memory-001",
+            "ns-shared",
+            1,
+            1,
+            "digest-memory-001",
+        );
+        store.apply_target_projection(&required).unwrap();
+
+        let conn = Connection::open(&backup).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE accepted_events (
+                event_row INTEGER PRIMARY KEY,
+                scope_json TEXT NOT NULL,
+                envelope_json TEXT NOT NULL
+             );
+             CREATE TABLE event_payloads (event_row INTEGER PRIMARY KEY, payload BLOB);
+             CREATE TABLE compile_outbox (event_row INTEGER PRIMARY KEY, payload TEXT);",
+        )
+        .unwrap();
+        let scope = serde_json::json!([{
+            "scope_id": 1,
+            "scope_kind": "namespace",
+            "namespace_key": "ns-shared"
+        }]);
+        let envelope = serde_json::json!({
+            "source_id": "memory-001",
+            "payload_ref": "payload-memory-001"
+        });
+        conn.execute(
+            "INSERT INTO accepted_events (event_row, scope_json, envelope_json)
+             VALUES (1, ?1, ?2)",
+            params![scope.to_string(), envelope.to_string()],
+        )
+        .unwrap();
+        conn.execute("INSERT INTO event_payloads (event_row) VALUES (1)", [])
+            .unwrap();
+        conn.execute("INSERT INTO compile_outbox (event_row) VALUES (1)", [])
+            .unwrap();
+        drop(conn);
+
+        let purged = store
+            .restore_backup_with_gate(
+                &backup,
+                &live,
+                &AuthorityRestoreGate {
+                    required_projections: Vec::new(),
+                    required_targets: vec![required],
+                },
+            )
+            .unwrap();
+
+        assert_eq!(purged, 1);
+
+        let restored = Connection::open(&live).unwrap();
+        let rows: i64 = restored
+            .query_row("SELECT COUNT(*) FROM accepted_events", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(rows, 0);
+        drop(restored);
+
+        drop(store);
+        let _ = fs::remove_file(fence_path);
+        let _ = fs::remove_file(backup);
+        let _ = fs::remove_file(live);
+    }
+
+    #[test]
+    fn restore_version_target_fence_preserves_sibling_version() {
+        let (fence_path, backup, live, store) = version_restore_fixture("version-sibling");
+
+        let purged = store
+            .restore_backup_with_gate(&backup, &live, &version_restore_gate())
+            .unwrap();
+
+        // Exactly one, so the purge cannot have widened to the whole namespace.
+        assert_eq!(purged, 1);
+
+        let restored = Connection::open(&live).unwrap();
+        let sibling: i64 = restored
+            .query_row(
+                "SELECT COUNT(*) FROM accepted_events
+                 WHERE json_extract(envelope_json, '$.source_id') = 'version-002'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(sibling, 1, "the sibling version must still be restored");
+
+        let sibling_payload: i64 = restored
+            .query_row(
+                "SELECT COUNT(*)
+                 FROM event_payloads
+                 WHERE event_row IN (
+                     SELECT event_row FROM accepted_events
+                     WHERE json_extract(envelope_json, '$.source_id') = 'version-002'
+                 )",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(sibling_payload, 1);
+
+        let sibling_outbox: i64 = restored
+            .query_row(
+                "SELECT COUNT(*)
+                 FROM compile_outbox
+                 WHERE event_row IN (
+                     SELECT event_row FROM accepted_events
+                     WHERE json_extract(envelope_json, '$.source_id') = 'version-002'
+                 )",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(sibling_outbox, 1);
+
+        drop(restored);
+        drop(store);
+
+        let _ = fs::remove_file(fence_path);
+        let _ = fs::remove_file(backup);
+        let _ = fs::remove_file(live);
+    }
+}

@@ -1,0 +1,220 @@
+﻿baseline HEAD=c2e70f60b3937f1a466773e50660d793e199d993 origin/main=c2e70f60b3937f1a466773e50660d793e199d993 status=<>
+
+=== check_rt_gates.py --run --report (shared baseline run, rc=2) ===
+python : usage: check_rt_gates.py [-h] [--file FILE] [--repo-root REPO_ROOT] [--run]
+所在位置 C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\collect_evidence.ps1:22 字符: 1
++ python scripts\ci\check_rt_gates.py --run --report *> $shared
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (usage: check_rt...O_ROOT] [--run]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+                         [--report REPORT] [--self-test]
+check_rt_gates.py: error: argument --report: expected one argument
+
+
+=== memory-storage-sqlite :: rt_01_single_uow ===
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.229
+   Compiling zmij v1.0.23
+   Compiling find-msvc-tools v0.1.15
+   Compiling serde v1.0.229
+   Compiling shlex v2.0.1
+   Compiling serde_json v1.0.154
+   Compiling vcpkg v0.2.15
+   Compiling itoa v1.0.19
+   Compiling pkg-config v0.3.34
+   Compiling memchr v2.8.3
+   Compiling foldhash v0.2.0
+   Compiling smallvec v1.16.6
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling bitflags v2.13.2
+   Compiling fallible-iterator v0.3.0
+   Compiling hashbrown v0.17.2
+   Compiling cc v1.11.3
+   Compiling hashlink v0.12.2
+   Compiling libsqlite3-sys v0.40.0
+   Compiling syn v3.0.10
+   Compiling serde_derive v1.0.229
+   Compiling memory-domain v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-domain)
+   Compiling memory-storage v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-storage)
+   Compiling memory-event-store v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-event-store)
+   Compiling rusqlite v0.43.0
+   Compiling memory-storage-sqlite v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-storage-sqlite)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.70s
+     Running tests\rt_01_single_uow.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\memory-storage-sqlite/8ce0b8eaeee050ba\out\rt_01_single_uow-8ce0b8eaeee050ba.exe)
+
+running 6 tests
+test port_writes_are_gated_on_the_uow_handle ... ok
+test gid_decisions_land_on_the_callers_transaction ... ok
+test five_steps_land_in_one_commit_cursor ... ok
+test failure_at_index_invalidation_rolls_every_table_back ... ok
+test second_begin_inside_the_uow_returns_explicit_error ... ok
+test independent_connection_write_probe_is_rejected_as_busy ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.13s
+
+rc=0 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.13s
+
+=== memory-storage-sqlite :: uow_atomicity ===
+   Compiling memory-storage-sqlite v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-storage-sqlite)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.67s
+     Running tests\uow_atomicity.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\memory-storage-sqlite/77e0797d36d6520b\out\uow_atomicity-77e0797d36d6520b.exe)
+
+running 6 tests
+test uow_begin_does_not_retry_non_busy_sqlite_errors ... ok
+test uow_begin_returns_lock_busy_after_retry_exhaustion ... ok
+test uow_fts_write_path_requires_active_write_tx ... ok
+test uow_atomicity_rolls_back_fence_and_index_together ... ok
+test rt02_stale_when_cursor_advances_without_generation_change ... ok
+test uow_begin_retries_and_succeeds_after_lock_release ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+rc=0 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+=== memory-storage-sqlite :: rt_02_fts_authority ===
+   Compiling memory-storage-sqlite v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-storage-sqlite)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.33s
+     Running tests\rt_02_fts_authority.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\memory-storage-sqlite/e5b6c92bcd2c4cd9\out\rt_02_fts_authority-e5b6c92bcd2c4cd9.exe)
+
+running 2 tests
+test rt02_gated_write_succeeds_and_is_searchable ... ok
+test rt02_raw_fts_insert_bypass_is_visible_without_authority_gate ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+rc=0 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+=== memory-event-store-sqlite :: rt_02_fts_authority ===
+   Compiling version_check v0.9.5
+   Compiling typenum v1.20.1
+   Compiling cfg-if v1.0.5
+   Compiling cpufeatures v0.2.17
+   Compiling generic-array v0.14.7
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling digest v0.10.7
+   Compiling sha2 v0.10.9
+   Compiling memory-event-store-sqlite v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-event-store-sqlite)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.70s
+     Running tests\rt_02_fts_authority.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\memory-event-store-sqlite/81f8e5c81aa79a29\out\rt_02_fts_authority-81f8e5c81aa79a29.exe)
+
+running 5 tests
+test unfenced_target_is_visible_on_every_production_read_path ... ok
+test production_fence_writer_retires_the_target_in_the_same_transaction ... ok
+test version_fence_row_hides_only_the_fenced_version ... ok
+test legacy_projection_row_alone_never_answers_the_d_authority_question ... ok
+test d_authority_fence_row_alone_hides_the_read_path ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+rc=0 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+=== memory-storage-sqlite :: rt_03_concurrent_forget_read_index ===
+   Compiling memory-storage-sqlite v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-storage-sqlite)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.70s
+     Running tests\rt_03_concurrent_forget_read_index.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\memory-storage-sqlite/69bc0f22bdf9bb76\out\rt_03_concurrent_forget_read_index-69bc0f22bdf9bb76.exe)
+
+running 3 tests
+test index_rebuild_racing_a_forget_never_resurrects_the_target ... ok
+test concurrent_reader_never_observes_the_target_after_t1_returns ... ok
+test write_lock_wait_is_bounded_and_reported_without_partial_state ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.12s
+
+rc=0 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.12s
+
+=== bmcp-server :: rt_04_evidence_construction ===
+   Compiling bmcp-protocol v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\bmcp-protocol)
+   Compiling memory-authorization v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-authorization)
+   Compiling memory-runtime v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-runtime)
+   Compiling bmcp-server v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\bmcp-server)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.65s
+     Running tests\rt_04_evidence_construction.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\bmcp-server/40d204187efe220d\out\rt_04_evidence_construction-40d204187efe220d.exe)
+
+running 10 tests
+test tampered_identity_dimensions_are_rejected_individually ... ok
+test tampered_fence_state_is_rejected ... ok
+test an_untampered_triple_is_accepted ... ok
+test tampered_cursor_and_canonical_commit_are_rejected ... ok
+test a_tampered_epoch_is_rejected_as_expired ... ok
+test harness_runs_rustc_and_rejects_a_broken_snippet ... ok
+test struct_literals_cannot_construct_either_evidence_type ... ok
+test untrusted_json_cannot_deserialize_evidence ... ok
+test the_two_same_named_forget_fence_evidence_types_cannot_impersonate ... ok
+test no_unchecked_or_numeric_evidence_constructors_exist ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+
+rc=0 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+
+=== memory-domain :: rt_05_cursor_epoch_isolation ===
+   Compiling memory-domain v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-domain)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.21s
+     Running tests\rt_05_cursor_epoch_isolation.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\memory-domain/39d06d0c7f9d6dc3\out\rt_05_cursor_epoch_isolation-39d06d0c7f9d6dc3.exe)
+
+running 6 tests
+test same_domain_operations_remain_available ... ok
+test harness_rejects_a_broken_snippet_and_accepts_a_valid_one ... ok
+test index_generation_is_not_a_canonical_commit_cursor ... ok
+test no_cursor_or_epoch_is_default_constructible ... ok
+test no_cross_domain_max_or_min_synthesis ... ok
+test four_domains_are_pairwise_incomparable_unaddable_and_unconvertible ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.56s
+
+rc=0 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.56s
+
+=== memory-runtime :: rt_05_replay_rejection ===
+   Compiling memory-runtime v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-runtime)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.87s
+     Running tests\rt_05_replay_rejection.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\memory-runtime/04009a74dd0ec8f9\out\rt_05_replay_rejection-04009a74dd0ec8f9.exe)
+
+running 5 tests
+test principal_replay_is_rejected ... ok
+test tenant_a_evidence_cannot_read_tenant_b_candidates ... ok
+test scope_replay_is_rejected ... ok
+test matching_fence_and_commit_cursors_do_not_short_circuit_the_scope_check ... ok
+test a_consistent_triple_is_accepted ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+rc=0 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+=== memory-runtime :: rt_07_watermark_conversion ===
+   Compiling memory-runtime v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-runtime)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.39s
+     Running tests\rt_07_watermark_conversion.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\memory-runtime/71b694c312db3e90\out\rt_07_watermark_conversion-71b694c312db3e90.exe)
+
+running 8 tests
+test an_imbalanced_partition_is_not_silently_max_merged ... ok
+test an_unreported_fence_leaves_gap_and_generation_unknown ... ok
+test persisted_commit_ahead_of_verified_commit_is_rejected ... ok
+test duplicate_partition_ids_are_rejected_as_a_batch ... ok
+test unregistered_partition_is_rejected ... ok
+test conversion_is_deterministic_and_uses_authoritative_metadata ... ok
+test a_reported_gap_is_preserved_and_has_no_verified_generation ... ok
+test exactly_one_audited_conversion_exists_in_the_workspace ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+rc=0 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+=== bmcp-server :: rt_06_permission_epoch_invalidation (corrected crate) ===
+   Compiling bmcp-server v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\bmcp-server)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.21s
+     Running tests\rt_06_permission_epoch_invalidation.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\bmcp-server/36f327e812a2758b\out\rt_06_permission_epoch_invalidation-36f327e812a2758b.exe)
+
+running 6 tests
+test an_unregistered_domain_is_indeterminate_never_current ... ok
+test an_epoch_ahead_of_the_registry_is_refused ... ok
+test a_stale_epoch_fails_linearization_as_stale_not_as_a_clock_error ... ok
+test evidence_at_the_current_epoch_is_accepted ... ok
+test mixed_epoch_evidence_is_rejected_as_expired ... ok
+test an_advanced_epoch_invalidates_previously_valid_evidence ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+rc=0 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

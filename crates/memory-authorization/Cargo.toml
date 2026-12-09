@@ -1,0 +1,14 @@
+﻿[package]
+name = "memory-authorization"
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+memory-domain = { path = "../memory-domain" }
+
+[features]
+default = []
+test-fixtures = []
+

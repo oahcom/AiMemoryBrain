@@ -1,0 +1,9 @@
+﻿memory-context :: rt_08_history_ordering | rc=0 | test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+memory-context :: rt_09_thinking_readback_isolation | rc=0 | test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+memory-context :: rt_10_cache_policy_equivalence | rc=0 | test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+memory-context :: rt_11_conversation_turn_rotation | rc=0 | test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+memory-storage-sqlite :: rt_12_online_forget | rc=0 | test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+memory-storage-sqlite :: forget_t1_t2 | rc=0 | test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.25s
+memory-storage-sqlite :: rt_13_maintenance_reader_contention | rc=0 | test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.10s
+memory-event-store-sqlite :: rt_14_purge_state_audit | rc=0 | test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+TOTAL rows=8 non_zero_rc=0

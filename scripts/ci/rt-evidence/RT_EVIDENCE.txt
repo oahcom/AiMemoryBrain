@@ -1,0 +1,109 @@
+# RT execution-chain evidence — RT-01, RT-02
+
+Recorded on 2026-12-03. Each `*.log` here is raw `cargo test` output; its header
+records the exact command, capture time, and exit code.
+
+## RT-01 — `crates/memory-storage-sqlite/tests/rt_01_single_uow.rs` (new)
+Command: `cargo test --manifest-path crates/memory-storage-sqlite/Cargo.toml --test rt_01_single_uow -- --include-ignored`
+Exit 0 — 2 passed / 0 failed. Log: `rt-01-single-uow.log`.
+- `rt01_second_writer_fails_closed`: a second storage handle's `begin_write`
+  returns `StorageError::WriteLockBusy`, and the first handle still commits.
+- `rt01_mid_transaction_failure_rolls_back_whole_batch`: a duplicate primary
+  key inside the UoW fails, and dropping the uncommitted `ActiveWriteTx`
+  leaves `memories`, `versions`, and `commit_log` with zero rows.
+- The "no nested transaction entry point" boundary is not expressible from an
+  integration test because `ActiveWriteTx::connection` is crate-private; it is
+  proven by the `compile_fail` doctest on `ActiveWriteTx` in
+  `crates/memory-storage-sqlite/src/uow.rs`.
+
+## RT-02 — planned targets (3 files / 5 cases)
+`planned_test_paths`:
+- `crates/memory-storage-sqlite/tests/rt02_single_uow_fence.rs`
+- `crates/memory-storage-sqlite/tests/uow_atomicity.rs`
+- `crates/memory-storage-sqlite/tests/sc12_projection_fail_closed.rs`
+
+Each target: `cargo test --manifest-path crates/memory-storage-sqlite/Cargo.toml --test <name> -- --include-ignored`
+All three exited 0. Log: `rt-02-planned-targets.log`. Matching `case_names`
+all report `... ok`:
+- `rt02_d_fence_advanced_in_same_tx_fails_closed`
+- `uow_atomicity_rolls_back_fence_and_index_together`
+- `uow_fts_write_path_requires_active_write_tx`
+- `rt02_stale_when_cursor_advances_without_generation_change`
+- `rebuild_uses_d_authority_and_refuses_local_sequence_only_evidence`
+
+## Not run in this slice
+RT-03, RT-04, RT-06 remain `Pending` in this slice: their acceptance tests are
+not executed here, so no state is changed for them.
+
+## RT-07 — `crates/memory-runtime/tests/rt_07_watermark_conversion.rs`
+Command: `cargo test -p memory-runtime --test rt_07_watermark_conversion`
+Commit `f913cd67c75c5f8b811ac41867babe23a85771ee` — exit 0 — 6 passed / 0 failed. Log: `rt-07-watermark-conversion.log`.
+The six registry `case_names` all report `... ok`:
+- `conversion_is_pure_and_deterministic`
+- `a_reported_gap_is_carried_over_untouched`
+- `an_unreported_fence_leaves_the_generation_unknown`
+- `a_zero_generation_stays_unknown_instead_of_becoming_generation_zero`
+- `an_imbalanced_partition_is_not_silently_max_merged`
+- `exactly_one_conversion_exists_in_the_workspace`
+
+## RT-05 — `crates/memory-runtime/tests/rt_05_replay_rejection.rs` (replay half)
+Command: `cargo test -p memory-runtime --test rt_05_replay_rejection`
+Commit `f913cd67c75c5f8b811ac41867babe23a85771ee` — exit 0 — 5 passed / 0 failed. Log: `rt-05-replay-rejection.log`.
+The five replay `case_names` all report `... ok`:
+- `a_consistent_triple_is_accepted`
+- `tenant_a_evidence_cannot_read_tenant_b_candidates`
+- `principal_replay_is_rejected`
+- `scope_replay_is_rejected`
+- `matching_fence_and_commit_cursors_do_not_short_circuit_the_scope_check`
+
+RT-05 is recorded here for its `crates/memory-runtime` half only. The gate's
+memory-domain half (`crates/memory-domain/tests/rt_05_cursor_epoch_isolation.rs`)
+is outside this lane and is not claimed by this record.
+
+Full-crate run on the same commit: `cargo test -p memory-runtime` exit 0
+(64 unit + 33 + 13 + 5 + 6 + 5 + 10 integration, 0 failed).
+
+## RT-14 — `crates/memory-event-store-sqlite/tests/rt_14_purge_state_audit.rs`
+Command: `cargo test -p memory-event-store-sqlite --test rt_14_purge_state_audit`
+Commit `8dbed4a101` — exit 0 — 1 passed / 0 failed. Log: `rt-14-purge-state-audit.log`.
+- `rt_14_each_purge_artifact_is_audited_separately`: WAL / SHM / journal / backup
+  purge state is reported per artifact instead of as one opaque flag.
+
+## RT-18 — `crates/bmcp-server/tests/rt_18_catalog_parity.rs`
+Command: `cargo test -p bmcp-server --test rt_18_catalog_parity`
+Commit `8dbed4a101` — exit 0 — 5 passed / 0 failed. Log: `rt-18-catalog-parity.log`.
+The five cases all report `... ok`:
+- `rt_18_published_catalog_matches_the_pinned_contract`
+- `rt_18_unknown_and_phase2_tools_are_rejected_not_silently_dispatched`
+- `rt_18_return_shape_matches_the_published_output_envelope`
+- `rt_18_authz_parity_gates_every_identity_tool_fail_closed`
+- `rt_18_schema_dispatch_parity_rejects_arguments_the_schema_forbids`
+
+## RT-19 / RT-20 — recorded CI run `47085642458`
+RT-19 (`scripts/ci/test_rt_19_crate_layering.py`) and RT-20
+(`scripts/ci/test_rt_20_crate_graph.py`) are graded by the `rt-gates` job itself,
+so their evidence is the run rather than a hand-captured log:
+`https://github.com/oahcom/AiMemoryBrainArchitecture/actions/runs/47085642458`
+(head `69fa6059826e790c30371d79e6b318543b578821`, branch `fix/rt19-base-ref`).
+That run prints:
+
+    RT-19   PASSED         ci_parity         scripts/ci/test_rt_19_crate_layering.py
+    RT-20   PASSED         benchmark         scripts/ci/test_rt_20_crate_graph.py
+    RT SUMMARY: passed=19 failed=0 not_runnable=0 path_missing=1 registered_pending=1
+
+The job still exits 5 because one unrelated gate had no candidate file in that
+tree; that is the four-state code for PATH_MISSING, not a failure of RT-19/20.
+Local re-runs on the same files: RT-19 `11 passed` rc=0, RT-20 `8 passed` rc=0.
+
+## Gate status fields removed
+`scripts/ci/rt_gates.json` used to carry `status: "Passed"` and
+`evidence_run_url` on every row. Neither survived: `check_rt_gates.py` never
+read `status`, and the six rows that pointed at run `47085642458` cited a red
+run while the other fourteen cited `47313579165`, whose tree still reported
+RT-08..RT-11 as Pending. A pointer that no consumer checks is a second truth.
+
+Both fields are gone from every row. Gate state is now determined solely by a
+live `check_rt_gates.py --run` execution, which writes `rt-gates-report.json`
+as its output artifact (schema_version, `commit_sha`, per-gate command/exit
+code/state); the checker never reads historical reports back as input. This
+record backs no gate: it is prose only.

@@ -1,0 +1,19 @@
+# RT evidence: rt_05_replay_rejection
+# target: crates/memory-runtime/tests/rt_05_replay_rejection.rs
+# command: cargo test -p memory-runtime --test rt_05_replay_rejection
+# commit: f913cd67c75c5f8b811ac41867babe23a85771ee
+# captured_at: 2026-12-03T08:17:51Z
+# exit_code: 0
+
+
+running 5 tests
+test tenant_a_evidence_cannot_read_tenant_b_candidates ... ok
+test principal_replay_is_rejected ... ok
+test scope_replay_is_rejected ... ok
+test matching_fence_and_commit_cursors_do_not_short_circuit_the_scope_check ... ok
+test a_consistent_triple_is_accepted ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s
+     Running tests\rt_05_replay_rejection.rs (target\debug\build\memory-runtime/0736c2608523d725\out\rt_05_replay_rejection-0736c2608523d725.exe)

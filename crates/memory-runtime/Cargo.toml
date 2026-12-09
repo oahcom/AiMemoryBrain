@@ -1,0 +1,17 @@
+[package]
+name = "memory-runtime"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+memory-authorization = { path = "../memory-authorization" }
+memory-domain = { path = "../memory-domain" }
+# L4 -> L3: consume index watermark contracts through the memory-store facade.
+memory-store = { path = "../memory-store" }
+
+[features]
+test-fixtures = []
+
+[dev-dependencies]
+memory-authorization = { path = "../memory-authorization", features = ["test-fixtures"] }
+memory-runtime = { path = ".", features = ["test-fixtures"] }

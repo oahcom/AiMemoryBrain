@@ -1,0 +1,133 @@
+﻿baseline HEAD=c2e70f60b3937f1a466773e50660d793e199d993 origin/main=c2e70f60b3937f1a466773e50660d793e199d993 status=<>
+
+=== check_rt_gates.py --run --report (shared baseline run, rc=2) ===
+python : usage: check_rt_gates.py [-h] [--file FILE] [--repo-root REPO_ROOT] [--run]
+所在位置 C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\collect_evidence.ps1:22 字符: 1
++ python scripts\ci\check_rt_gates.py --run --report *> $shared
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (usage: check_rt...O_ROOT] [--run]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+                         [--report REPORT] [--self-test]
+check_rt_gates.py: error: argument --report: expected one argument
+
+
+=== memory-context :: rt_08_history_ordering ===
+   Compiling memory-context v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-context)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.75s
+     Running tests\rt_08_history_ordering.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\memory-context/37cb32d507aa230f\out\rt_08_history_ordering-37cb32d507aa230f.exe)
+
+running 1 test
+test rt_08_history_ordering_survives_region_stage_transitions ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+rc=0 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+=== memory-context :: rt_09_thinking_readback_isolation ===
+   Compiling memory-context v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-context)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.34s
+     Running tests\rt_09_thinking_readback_isolation.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\memory-context/49d55724acd4b760\out\rt_09_thinking_readback_isolation-49d55724acd4b760.exe)
+
+running 3 tests
+test rt09_window_digest_changes_for_every_semantic_mutation ... ok
+test rt09_unrecoverable_references_fail_closed_on_new_and_deserialize ... ok
+test rt09_thinking_window_is_isolated_from_context_selection ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+rc=0 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+=== memory-context :: rt_10_cache_policy_equivalence ===
+   Compiling memory-context v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-context)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.16s
+     Running tests\rt_10_cache_policy_equivalence.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\memory-context/0ec67afa22a07c64\out\rt_10_cache_policy_equivalence-0ec67afa22a07c64.exe)
+
+running 5 tests
+test authorization_scope_is_enforced_under_every_policy ... ok
+test lifecycle_forget_suppression_is_policy_independent ... ok
+test provenance_and_digest_integrity_are_policy_independent ... ok
+test layouts_differ_without_changing_selection_semantics ... ok
+test ordering_truncation_and_suppression_are_deterministic ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+rc=0 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+=== memory-context :: rt_11_conversation_turn_rotation ===
+   Compiling memory-context v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-context)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.16s
+     Running tests\rt_11_conversation_turn_rotation.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\memory-context/0a09081b244e32d0\out\rt_11_conversation_turn_rotation-0a09081b244e32d0.exe)
+
+running 3 tests
+test rt11_high_cache_layout_allows_only_tail_rotation ... ok
+test rt11_tail_eviction_drops_one_whole_turn_without_damaging_others ... ok
+test rt11_tail_rotation_moves_whole_turns_and_preserves_stable_prefix ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+rc=0 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+=== memory-storage-sqlite :: rt_12_online_forget ===
+   Compiling memory-storage-sqlite v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-storage-sqlite)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.45s
+     Running tests\rt_12_online_forget.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\memory-storage-sqlite/ba5b78d8a37786cc\out\rt_12_online_forget-ba5b78d8a37786cc.exe)
+
+running 5 tests
+test a_rejected_t1_leaves_no_trace ... ok
+test t1_is_idempotent_on_the_d_path_and_keeps_the_projection_empty ... ok
+test t2_finalizes_the_debt_and_zeroes_the_canary ... ok
+test t1_is_online_while_an_old_reader_snapshot_is_open ... ok
+test t1_moves_every_observable_state_in_one_commit ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+rc=0 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+=== memory-storage-sqlite :: forget_t1_t2 ===
+   Compiling memory-storage-sqlite v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-storage-sqlite)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.59s
+     Running tests\forget_t1_t2.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\memory-storage-sqlite/e9a8dc8beee5d7af\out\forget_t1_t2-e9a8dc8beee5d7af.exe)
+
+running 11 tests
+test t2_without_t1_is_rejected ... ok
+test t1_uses_d_authority_values_not_legacy_max_plus_one ... ok
+test t1_without_d_authority_singleton_fails_closed_and_writes_nothing ... ok
+test t1_commit_leaves_no_direct_sql_copy_of_the_payload ... ok
+test t1_fences_projects_and_enqueues_without_reclaiming ... ok
+test t2_reclaims_canary_across_db_wal_and_shm ... ok
+test t1_idempotent_reentry_finishes_an_unpurged_fence ... ok
+test t2_keeps_the_task_pending_when_the_canary_survives ... ok
+test t1_median_latency_is_millisecond_scale ... ok
+test default_retrieval_is_the_bounded_fail_closed_lexical_fallback ... ok
+test t2_fails_while_a_long_reader_blocks_truncate_and_completes_after_release ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.25s
+
+rc=0 test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.25s
+
+=== memory-storage-sqlite :: rt_13_maintenance_reader_contention ===
+   Compiling memory-storage-sqlite v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-storage-sqlite)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.34s
+     Running tests\rt_13_maintenance_reader_contention.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\memory-storage-sqlite/7578643968080449\out\rt_13_maintenance_reader_contention-7578643968080449.exe)
+
+running 3 tests
+test t2_checkpoint_success_reports_truncated_wal ... ok
+test t2_checkpoint_blocked_by_long_reader_reports_busy ... ok
+test t2_checkpoint_succeeds_after_reader_releases ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.10s
+
+rc=0 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.10s
+
+=== memory-event-store-sqlite :: rt_14_purge_state_audit ===
+   Compiling memory-event-store-sqlite v0.1.0 (C:\Users\Administrator\AppData\Local\Temp\opencode\ev1\wt\crates\memory-event-store-sqlite)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.71s
+     Running tests\rt_14_purge_state_audit.rs (C:\Users\Administrator\AppData\Local\Temp\opencode\m09evtarget\debug\build\memory-event-store-sqlite/983ad5d31c2212a4\out\rt_14_purge_state_audit-983ad5d31c2212a4.exe)
+
+running 1 test
+test rt_14_each_purge_artifact_is_audited_separately ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+rc=0 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s

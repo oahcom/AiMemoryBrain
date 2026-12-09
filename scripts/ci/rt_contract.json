@@ -1,0 +1,590 @@
+{
+  "schema_version": 1,
+  "exclusions": [
+    {
+      "path": "crates/bmcp-server/tests/rt_scenarios.rs",
+      "reason": "rt_01..rt_17 belong to the bmcp-server readiness namespace, not V3 RT evidence"
+    }
+  ],
+  "gates": [
+    {
+      "id": "RT-01",
+      "assertion": "SqliteUnitOfWork, ActiveWriteTx, seven Ports and SQLite rollback",
+      "criterion": "All seven authoritative Ports participate in one ActiveWriteTx. A competing UoW is rejected with WriteLockBusy. Failure injected by the seventh port rolls back all affected tables and preserves the Active Memory; the positive path commits all seven Ports together.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/memory-event-store-sqlite/Cargo.toml",
+        "--test",
+        "rt_01_single_uow",
+        "all_seven_ports_share_one_active_write_tx_and_roll_back_together",
+        "--",
+        "--exact",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/memory-event-store-sqlite/Cargo.toml",
+        "crates/memory-event-store-sqlite/tests/rt_01_single_uow.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "(?m)^test all_seven_ports_share_one_active_write_tx_and_roll_back_together \\.\\.\\. ok$"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (Rust debt deferred to unfreeze): rt_01_single_uow.rs omits AdmissionLedgerPort (still uses with_immediate_tx) and substitutes SqliteVectorIndex::set_watermark as the 7th port.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-02",
+      "assertion": "D Authority gates every FTS write; local Storage Projection cannot authorize erasure",
+      "criterion": "The test proves both directions: local canonical_forget_fences projection neither vetoes FTS writes nor authorizes erasure, while an authoritative D fence gates FTS upsert, rebuild and erasure. The existing same-transaction D-fence regression test remains present.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/memory-storage-sqlite/Cargo.toml",
+        "--test",
+        "rt02_single_uow_fence",
+        "rt02_every_fts_write_gated_by_d_authority_not_local_projection",
+        "--",
+        "--exact",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/memory-storage-sqlite/Cargo.toml",
+        "crates/memory-storage-sqlite/tests/rt02_single_uow_fence.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "(?m)^test rt02_every_fts_write_gated_by_d_authority_not_local_projection \\.\\.\\. ok$"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (Rust debt deferred to unfreeze): raw production FTS write entrypoints outside ActiveWriteTx require full D Authority closure in crates/**.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-03",
+      "assertion": "Concurrent Forget, Read, Index and SQLite authority state",
+      "criterion": "Concurrent Forget T1, FTS and lexical reads, direct memory reads, FTS upserts and rebuilds produce zero post-forget leaks, zero half-states and zero split-brain between D Authority and Storage Projection. T2 cleanup completes and the test emits its completion marker.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/memory-storage-sqlite/Cargo.toml",
+        "--test",
+        "rt_03_concurrent_forget_read_index",
+        "rt03_concurrent_forget_read_index_zero_split_brain",
+        "--",
+        "--exact",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/memory-storage-sqlite/Cargo.toml",
+        "crates/memory-storage-sqlite/tests/rt_03_concurrent_forget_read_index.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "RT03_CONCURRENT_FORGET_READ_INDEX_OK"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (Rust debt deferred to unfreeze): concurrent Forget/Read/Index tests cover SQLite storage layer but end-to-end bmcp-server read path still bypasses VerifiedReadAuthority.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-04",
+      "assertion": "AuthorizationEvidence, ForgetFenceEvidence, CommitEvidence and CommitEvidenceReceipt",
+      "criterion": "External serde deserialization and unchecked construction must not create valid authoritative Evidence values.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/bmcp-server/Cargo.toml",
+        "--test",
+        "rt_04_evidence_construction",
+        "rt04_evidence_construction_rejected",
+        "--",
+        "--exact",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/bmcp-server/Cargo.toml",
+        "crates/bmcp-server/tests/rt_04_evidence_construction.rs",
+        "crates/bmcp-server/tests/support/mod.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "RT04_EVIDENCE_CONSTRUCTION_REJECTED"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "",
+      "coverage_complete": true
+    },
+    {
+      "id": "RT-05",
+      "assertion": "Evidence seven-dimension binding, verified-read context isolation and candidate admission",
+      "criterion": "Evidence verification rejects principal, tenant, scope, operation, permission-epoch, Forget-fence and canonical-commit mismatches. VerifiedReadContext rejects changed principal/tenant, unauthorized scope, permission epoch, fence cursor, commit cursor and index generation. Candidate admission rejects cross-tenant, unauthorized-scope, wrong-epoch, fence-behind, beyond-fence and beyond-commit candidates.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/memory-runtime/Cargo.toml",
+        "--test",
+        "rt_05_replay_rejection",
+        "rt05_seven_dimension_binding_replay_rejected",
+        "--",
+        "--exact",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/memory-runtime/Cargo.toml",
+        "crates/memory-runtime/tests/rt_05_replay_rejection.rs",
+        "crates/memory-runtime/src/evidence_verify.rs",
+        "crates/memory-runtime/src/evidence.rs",
+        "crates/memory-runtime/src/verified_read.rs",
+        "crates/memory-runtime/src/verified_read/authority_factory.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "RT05_SEVEN_DIMENSION_BINDING_REPLAY_REJECTED"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (Rust debt deferred to unfreeze): cursor/epoch isolation and runtime replay rejection are tested, but bmcp-server production read path bypasses VerifiedReadAuthority.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-06",
+      "assertion": "PermissionEpoch and stale authorization Evidence",
+      "criterion": "Advancing PermissionEpoch must invalidate previously issued Evidence, while same-epoch idempotence cannot restore stale authorization.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/bmcp-server/Cargo.toml",
+        "--test",
+        "rt_06_permission_epoch_invalidation",
+        "rt06_stale_evidence_rejected_and_same_epoch_idempotence_cannot_restore",
+        "--",
+        "--exact",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/bmcp-server/Cargo.toml",
+        "crates/bmcp-server/tests/rt_06_permission_epoch_invalidation.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "RT06_STALE_EVIDENCE_REJECTED"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (Rust debt deferred to unfreeze): PermissionEpoch invalidation tests pass at unit/storage level, but bmcp-server production read path does not route through VerifiedReadAuthority.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-07",
+      "assertion": "IndexWatermark and DerivedIndexWatermark conversion",
+      "criterion": "Exactly one explicit auditable conversion must preserve gaps, unknowns and stale states without manufacturing verified_generation or has_gap=false.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/memory-runtime/Cargo.toml",
+        "--test",
+        "rt_07_watermark_conversion",
+        "rt07_watermark_conversion_preserves_gaps",
+        "--",
+        "--exact",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/memory-runtime/Cargo.toml",
+        "crates/memory-runtime/tests/rt_07_watermark_conversion.rs",
+        "crates/memory-runtime/src/verified_read.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "RT07_WATERMARK_CONVERSION_PRESERVES_GAPS"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (Rust debt deferred to unfreeze): zero-generation stays-unknown invariant and full multi-partition watermark edge cases remain to be closed in Rust tests.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-08",
+      "assertion": "memory_projection Stage transitions and Region ordering",
+      "criterion": "Stage transitions must preserve multi-turn User/Assistant ordering, and a Region-local promotion or demotion must not reorder unrelated Regions.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/memory-context/Cargo.toml",
+        "--test",
+        "rt_08_history_ordering",
+        "--",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/memory-context/Cargo.toml",
+        "crates/memory-context/tests/rt_08_history_ordering.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "RT08_REGION_STAGE_ORDER_PRESERVED"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Pseudo-coverage (Rust debt deferred to unfreeze): crates/memory-context/tests/rt_08_history_ordering.rs asserts assert_eq!(history, original) without passing history through any production Stage transition function.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-09",
+      "assertion": "ThinkingView, ViewId, ViewLifecycle and Host Thinking Read-Back",
+      "criterion": "Host Thinking Read-Back must remain distinct from historical Assistant text, and digest invalidation must reject stale views.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/memory-context/Cargo.toml",
+        "--test",
+        "rt_09_thinking_readback_isolation",
+        "--",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/memory-context/Cargo.toml",
+        "crates/memory-context/tests/rt_09_thinking_readback_isolation.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "RT09_THINKING_READBACK_ISOLATED"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (contains local pseudo-coverage; Rust debt deferred to unfreeze): Host Thinking Read-Back isolation and digest invalidation need end-to-end production rendering/projection binding.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-10",
+      "assertion": "memory-context CachePolicy, CacheLayout and HighCache ConversationTurn rotation",
+      "criterion": "The memory-context API must preserve Authorization, Forget Visibility, Canonical Data and Trust/Taint invariants independently of CachePolicy. CacheLayout must expose the declared HighCache, Balanced and LowCache policy distinctions without claiming provider-facing rendering equivalence. HighCache tail rotation must operate on complete ConversationTurn units, drop only the oldest prefix required by the retention limit, preserve the relative order of retained turns, and keep each ToolCall paired with its ToolResult.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/memory-context/Cargo.toml",
+        "--test",
+        "rt_10_cache_policy_equivalence",
+        "--",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/memory-context/Cargo.toml",
+        "crates/memory-context/tests/rt_10_cache_policy_equivalence.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "RT10_FIVE_SEMANTIC_INVARIANTS_EQUIVALENT"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (contains local pseudo-coverage; Rust debt deferred to unfreeze): CachePolicy equivalence tests only use clean taint inputs and do not prove differential equivalence under Untrusted taint.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-11",
+      "assertion": "ConversationTurn, ToolCall, ToolResult and High-Cache tail rotation",
+      "criterion": "Tail rotation must preserve complete ConversationTurn units and cannot separate ToolCall from its corresponding ToolResult.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/memory-context/Cargo.toml",
+        "--test",
+        "rt_11_conversation_turn_rotation",
+        "--",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/memory-context/Cargo.toml",
+        "crates/memory-context/tests/rt_11_conversation_turn_rotation.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "RT11_COMPLETE_CONVERSATION_TURN_ROTATION"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (Rust debt deferred to unfreeze): ConversationTurn tail rotation is unit-tested in memory-context but lacks end-to-end runtime prompt assembly verification.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-12",
+      "assertion": "T1 online Forget fence, projection, index invalidation and cleanup enqueue",
+      "criterion": "T1 must commit the authoritative fence, projection, index invalidation and cleanup enqueue without depending on VACUUM, WAL checkpoint or global connection closure.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/memory-storage-sqlite/Cargo.toml",
+        "--test",
+        "forget_t1_t2",
+        "t1_fences_projects_and_enqueues_without_reclaiming",
+        "--",
+        "--exact",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/memory-storage-sqlite/Cargo.toml",
+        "crates/memory-storage-sqlite/tests/forget_t1_t2.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "(?m)^test t1_fences_projects_and_enqueues_without_reclaiming \\.\\.\\. ok$"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (Rust debt deferred to unfreeze): T1 online Forget passes in storage-sqlite tests but requires end-to-end bmcp-server/runtime integration proof.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-13",
+      "assertion": "T2 maintenance retry and long-running SQLite readers",
+      "criterion": "Maintenance blocked by a long-running reader must exit or retry safely and complete after the reader releases its lock without corrupting authority state.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/memory-storage-sqlite/Cargo.toml",
+        "--test",
+        "rt_13_maintenance_reader_contention",
+        "t2_retry_scheduler_completes_after_reader_releases_during_backoff",
+        "--",
+        "--exact",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/memory-storage-sqlite/Cargo.toml",
+        "crates/memory-storage-sqlite/tests/rt_13_maintenance_reader_contention.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "RT13_MAINTENANCE_RETRY_AFTER_READER_RELEASE"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (Rust debt deferred to unfreeze): T2 maintenance retry passes in storage-sqlite tests, but production long-reader WAL contention under NT-10 remains unsupported.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-14",
+      "assertion": "WAL, SHM, Rollback Journal, Backup and Snapshot physical purge evidence",
+      "criterion": "One evidence-matrix test independently audits all five artifacts. T1 erases FTS documents, so T2 reports erased_documents == 0 and the FTS document count remains zero. WAL and SHM contain no canary; DELETE-mode rollback journal is absent and its database copy has no canary; pre-purge backup restore is rejected by the anti-rollback gate; post-purge snapshot passes integrity_check, proves the D fence and contains zero canary hits.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/memory-storage-sqlite/Cargo.toml",
+        "--test",
+        "rt_14_physical_purge_evidence",
+        "rt14_physical_purge_evidence_matrix",
+        "--",
+        "--exact",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/memory-storage-sqlite/Cargo.toml",
+        "crates/memory-storage-sqlite/tests/rt_14_physical_purge_evidence.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "RT14_PHYSICAL_PURGE_EVIDENCE_MATRIX_COMPLETE"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (Rust debt deferred to unfreeze): physical purge matrix and anti-rollback anchor tests pass in storage-sqlite, pending full cross-process crash-recovery audit.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-15",
+      "assertion": "AuthenticatedTransportIdentity and TransportContext",
+      "criterion": "BMCP dispatch must derive identity from verified TransportContext and must never accept params.principal_id as an authority override.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/bmcp-server/Cargo.toml",
+        "--test",
+        "rt_15_transport_identity",
+        "--",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/bmcp-server/Cargo.toml",
+        "crates/bmcp-server/tests/rt_15_transport_identity.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "RT15_TRANSPORT_IDENTITY_AUTHORITY_PRESERVED"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (Rust debt deferred to unfreeze): transport identity tests pass in bmcp-server, but production sqlite_memory_read bypasses VerifiedReadAuthority.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-16",
+      "assertion": "BMCP cross-tenant search/read authorization",
+      "criterion": "An unauthorized principal must not retrieve another tenant's protected candidates or verified reads, and rejection must be fail-closed.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/bmcp-server/Cargo.toml",
+        "--test",
+        "rt_16_cross_tenant_authorization",
+        "--",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/bmcp-server/Cargo.toml",
+        "crates/bmcp-server/tests/rt_16_cross_tenant_authorization.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "RT16_CROSS_TENANT_SEARCH_READ_DENIED"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (Rust debt deferred to unfreeze): cross-tenant denial tests pass, but bmcp-server production read path directly queries Storage with hardcoded signature_status: Unchecked.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-17",
+      "assertion": "TaintSet, ContentTrust and ProvenanceRecord",
+      "criterion": "Untrusted Taint must propagate irreversibly through Search, Read, Compression and Projection.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/bmcp-server/Cargo.toml",
+        "--test",
+        "rt_17_untrusted_taint_propagation",
+        "--",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/bmcp-server/Cargo.toml",
+        "crates/bmcp-server/tests/rt_17_untrusted_taint_propagation.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "RT17_UNTRUSTED_TAINT_IRREVERSIBLE"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (Rust debt deferred to unfreeze): Untrusted taint propagation is tested in bmcp-server harness, pending full end-to-end compression and VerifiedReadAuthority wiring.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-18",
+      "assertion": "BMCP catalog, schema, dispatch, authorization and output parity",
+      "criterion": "All eight parity dimensions must be independently checked, and unknown tools must be rejected rather than dispatched.",
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--manifest-path",
+        "crates/bmcp-server/Cargo.toml",
+        "--test",
+        "rt_18_catalog_parity",
+        "--",
+        "--nocapture"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "crates/bmcp-server/Cargo.toml",
+        "crates/bmcp-server/tests/rt_18_catalog_parity.rs"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "RT18_EIGHT_PARITY_DIMENSIONS_PASS"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (Rust debt deferred to unfreeze): catalog parity tests cover Phase 1 dimensions; full OutputTaintPolicy and EffectParity runtime proofs remain open.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-19",
+      "assertion": "memory-compiler Cargo dependency graph and default features",
+      "criterion": "memory-compiler must not depend on rusqlite and its default feature set must not include sqlite.",
+      "command": [
+        "python3",
+        "-m",
+        "pytest",
+        "scripts/ci/test_rt_19_crate_layering.py",
+        "-v"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "scripts/ci/test_rt_19_crate_layering.py",
+        "scripts/ci/rt19_pending_removal.json"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "(?m)^.*\\bpassed\\b.*$"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (Rust debt deferred to unfreeze): rusqlite removal and ratchet are enforced in CI; full pure-arch freeze closure awaits post-unfreeze workspace verification.",
+      "coverage_complete": false
+    },
+    {
+      "id": "RT-20",
+      "assertion": "Fourteen crate dependency graph and brain-bench concurrent stress",
+      "criterion": "The complete fourteen-crate plus brain-bench dependency graph must satisfy the frozen boundaries, and concurrent stress checks must also execute successfully.",
+      "command": [
+        "python3",
+        "-m",
+        "pytest",
+        "scripts/ci/test_rt_20_crate_graph.py",
+        "-v"
+      ],
+      "cwd": "repo_root",
+      "required_paths": [
+        "scripts/ci/test_rt_20_crate_graph.py",
+        "scripts/ci/check_crate_layering.py",
+        "scripts/ci/crate_layers.json"
+      ],
+      "expected": {
+        "exit_code": 0,
+        "stdout_regex": "(?m)^.*\\bpassed\\b.*$"
+      },
+      "on_missing_path": "UNVERIFIED",
+      "unverified_reason": "Partial coverage (Rust debt deferred to unfreeze): test_rt_20_crate_graph.py runs concurrency.rs --quick only, masking three ScenarioOutcome::unsupported benchmarks in nt10.rs (long-reader WAL, T2 physical cleanup latency, crash recovery).",
+      "coverage_complete": false
+    }
+  ]
+}

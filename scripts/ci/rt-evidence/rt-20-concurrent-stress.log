@@ -1,0 +1,21 @@
+﻿# RT-20 graph + concurrent stress -- raw capture
+# command: python scripts/ci/test_rt_20_crate_graph.py -v
+# captured_at: 2026-12-03T09:35:52Z
+# exit_code: 0
+
+test_concurrent_graph_derivation_is_deterministic_and_acyclic (__main__.Rt20DependencyGraphTests.test_concurrent_graph_derivation_is_deterministic_and_acyclic)
+Stress half: 16 derivations across 8 workers must not race the graph. ... ok
+test_concurrent_metadata_resolution_matches_the_serial_baseline (__main__.Rt20DependencyGraphTests.test_concurrent_metadata_resolution_matches_the_serial_baseline)
+Stress half: N concurrent `cargo metadata` runs must agree exactly. ... ok
+test_dense_synthetic_graph_stays_acyclic_and_stable_under_stress (__main__.Rt20DependencyGraphTests.test_dense_synthetic_graph_stays_acyclic_and_stable_under_stress)
+Cache/iteration stress on the ordering kernel itself, not on cargo. ... ok
+test_dependency_graph_is_acyclic (__main__.Rt20DependencyGraphTests.test_dependency_graph_is_acyclic) ... ok
+test_each_member_maps_to_its_physical_crate (__main__.Rt20DependencyGraphTests.test_each_member_maps_to_its_physical_crate) ... ok
+test_layer_order_is_contiguous_and_each_layer_owns_members (__main__.Rt20DependencyGraphTests.test_layer_order_is_contiguous_and_each_layer_owns_members) ... ok
+test_no_cross_layer_reverse_edges (__main__.Rt20DependencyGraphTests.test_no_cross_layer_reverse_edges) ... ok
+test_workspace_membership_is_pinned (__main__.Rt20DependencyGraphTests.test_workspace_membership_is_pinned) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.342s
+
+OK

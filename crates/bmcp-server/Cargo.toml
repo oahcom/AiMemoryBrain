@@ -1,0 +1,22 @@
+[package]
+name = "bmcp-server"
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+bmcp-protocol = { path = "../bmcp-protocol" }
+memory-domain = { path = "../memory-domain" }
+memory-storage-sqlite = { path = "../memory-storage-sqlite" }
+memory-store = { path = "../memory-store" }
+sha2 = "0.10"
+
+[dev-dependencies]
+memory-authorization = { path = "../memory-authorization", features = ["test-fixtures"] }
+memory-storage = { path = "../memory-storage" }
+memory-runtime = { path = "../memory-runtime", features = ["test-fixtures"] }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+memory-context = { path = "../memory-context" }
+agent-integration = { path = "../agent-integration" }
+serde_json = "1"

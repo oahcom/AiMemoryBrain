@@ -1,0 +1,24 @@
+﻿# RT evidence: rt_01_single_uow
+# command: cargo test --manifest-path crates/memory-storage-sqlite/Cargo.toml --test rt_01_single_uow -- --include-ignored
+# captured_at: 2026-12-03T06:25:58Z
+# exit_code: 0
+
+cargo.exe :     Blocking waiting for file lock on package cache
+所在位置 C:\Users\Administrator\AppData\Local\Temp\opencode\capture_evidence.ps1:7 字符: 10
++   $out = & cargo test --manifest-path crates/memory-storage-sqlite/Ca ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (    Blocking wa...n package cache:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.69s
+     Running tests\rt_01_single_uow.rs (target\debug\build\memory-storage-sqlite/1416dcd3dedd9697\out\rt_01_single_uow-
+1416dcd3dedd9697.exe)
+
+running 2 tests
+test rt01_mid_transaction_failure_rolls_back_whole_batch ... ok
+test rt01_second_writer_fails_closed ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+

@@ -1,0 +1,77 @@
+﻿# RT-02 evidence: planned_test_paths targets
+# captured_at: 2026-12-03T06:45:18Z
+
+# target: rt02_single_uow_fence
+# command: cargo test --manifest-path crates/memory-storage-sqlite/Cargo.toml --test rt02_single_uow_fence -- --include-ignored
+# exit_code: 0
+cargo.exe :    Compiling memory-domain v0.1.0 (D:\code\_wt\rt-exec-chain\crates\memory-domain)
+所在位置 C:\Users\Administrator\AppData\Local\Temp\opencode\capture_rt02_planned.ps1:11 字符: 10
++   $out = & cargo test --manifest-path crates/memory-storage-sqlite/Ca ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling me...\memory-domain):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   Compiling memory-storage v0.1.0 (D:\code\_wt\rt-exec-chain\crates\memory-storage)
+   Compiling memory-storage-sqlite v0.1.0 (D:\code\_wt\rt-exec-chain\crates\memory-storage-sqlite)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 43.58s
+     Running tests\rt02_single_uow_fence.rs (target\debug\build\memory-storage-sqlite/42f52632f61d399c\out\rt02_single_
+uow_fence-42f52632f61d399c.exe)
+
+running 1 test
+test rt02_d_fence_advanced_in_same_tx_fails_closed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+
+# target: uow_atomicity
+# command: cargo test --manifest-path crates/memory-storage-sqlite/Cargo.toml --test uow_atomicity -- --include-ignored
+# exit_code: 0
+cargo.exe :    Compiling memory-storage-sqlite v0.1.0 (D:\code\_wt\rt-exec-chain\crates\memory-storage-sqlite)
+所在位置 C:\Users\Administrator\AppData\Local\Temp\opencode\capture_rt02_planned.ps1:11 字符: 10
++   $out = & cargo test --manifest-path crates/memory-storage-sqlite/Ca ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling me...storage-sqlite):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 03s
+     Running tests\uow_atomicity.rs (target\debug\build\memory-storage-sqlite/bade34509acde999\out\uow_atomicity-bade34
+509acde999.exe)
+
+running 6 tests
+test uow_begin_does_not_retry_non_busy_sqlite_errors ... ok
+test uow_begin_returns_lock_busy_after_retry_exhaustion ... ok
+test uow_begin_retries_and_succeeds_after_lock_release ... ok
+test rt02_stale_when_cursor_advances_without_generation_change ... ok
+test uow_fts_write_path_requires_active_write_tx ... ok
+test uow_atomicity_rolls_back_fence_and_index_together ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.82s
+
+
+
+# target: sc12_projection_fail_closed
+# command: cargo test --manifest-path crates/memory-storage-sqlite/Cargo.toml --test sc12_projection_fail_closed -- --include-ignored
+# exit_code: 0
+cargo.exe :    Compiling memory-storage-sqlite v0.1.0 (D:\code\_wt\rt-exec-chain\crates\memory-storage-sqlite)
+所在位置 C:\Users\Administrator\AppData\Local\Temp\opencode\capture_rt02_planned.ps1:11 字符: 10
++   $out = & cargo test --manifest-path crates/memory-storage-sqlite/Ca ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (   Compiling me...storage-sqlite):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.19s
+     Running tests\sc12_projection_fail_closed.rs (target\debug\build\memory-storage-sqlite/8de87163e906e8ae\out\sc12_p
+rojection_fail_closed-8de87163e906e8ae.exe)
+
+running 5 tests
+test missing_projection_blocks_read ... ok
+test corrupt_projection_blocks_read ... ok
+test rebuild_uses_d_authority_and_refuses_local_sequence_only_evidence ... ok
+test stale_projection_blocks_read ... ok
+test underscoped_projection_blocks_read ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+
+

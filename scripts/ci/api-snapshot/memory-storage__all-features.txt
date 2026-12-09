@@ -1,0 +1,768 @@
+# public-api-snapshot generator=0.53.0 rustc=rustc 1.102.0-nightly (2be539647 2026-11-29) target=x86_64-unknown-linux-gnu features=all-features
+pub mod memory_storage
+pub mod memory_storage::watermark
+pub enum memory_storage::watermark::IndexPartitionKind
+pub memory_storage::watermark::IndexPartitionKind::Fts5
+pub memory_storage::watermark::IndexPartitionKind::Vector
+impl core::clone::Clone for memory_storage::IndexPartitionKind
+pub fn memory_storage::IndexPartitionKind::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage::IndexPartitionKind
+impl core::cmp::Ord for memory_storage::IndexPartitionKind
+pub fn memory_storage::IndexPartitionKind::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for memory_storage::IndexPartitionKind
+pub fn memory_storage::IndexPartitionKind::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_storage::IndexPartitionKind
+pub fn memory_storage::IndexPartitionKind::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for memory_storage::IndexPartitionKind
+pub fn memory_storage::IndexPartitionKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for memory_storage::IndexPartitionKind
+pub fn memory_storage::IndexPartitionKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for memory_storage::IndexPartitionKind
+impl core::marker::StructuralPartialEq for memory_storage::IndexPartitionKind
+impl core::marker::Forget for memory_storage::IndexPartitionKind
+impl core::marker::Freeze for memory_storage::IndexPartitionKind
+impl core::marker::Move for memory_storage::IndexPartitionKind
+impl core::marker::Send for memory_storage::IndexPartitionKind
+impl core::marker::Sync for memory_storage::IndexPartitionKind
+impl core::marker::Unpin for memory_storage::IndexPartitionKind
+impl core::marker::UnsafeUnpin for memory_storage::IndexPartitionKind
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage::IndexPartitionKind
+impl core::panic::unwind_safe::UnwindSafe for memory_storage::IndexPartitionKind
+impl<T, U> core::convert::Into<U> for memory_storage::IndexPartitionKind where U: core::convert::From<T>
+pub fn memory_storage::IndexPartitionKind::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage::IndexPartitionKind where U: core::convert::Into<T>
+pub type memory_storage::IndexPartitionKind::Error = never
+pub fn memory_storage::IndexPartitionKind::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage::IndexPartitionKind where U: core::convert::TryFrom<T>
+pub type memory_storage::IndexPartitionKind::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage::IndexPartitionKind::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage::IndexPartitionKind where T: core::clone::Clone
+pub type memory_storage::IndexPartitionKind::Owned = T
+pub fn memory_storage::IndexPartitionKind::clone_into(&self, &mut T)
+pub fn memory_storage::IndexPartitionKind::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage::IndexPartitionKind where T: 'static + ?core::marker::Sized
+pub fn memory_storage::IndexPartitionKind::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage::IndexPartitionKind where T: ?core::marker::Sized
+pub fn memory_storage::IndexPartitionKind::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage::IndexPartitionKind where T: ?core::marker::Sized
+pub fn memory_storage::IndexPartitionKind::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage::IndexPartitionKind where T: core::clone::Clone
+pub unsafe fn memory_storage::IndexPartitionKind::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage::IndexPartitionKind
+pub fn memory_storage::IndexPartitionKind::from(T) -> T
+pub struct memory_storage::watermark::IndexAuthoritySnapshot
+pub memory_storage::watermark::IndexAuthoritySnapshot::applied_fence_cursor: memory_domain::domain_value_objects::ForgetFenceCursor
+pub memory_storage::watermark::IndexAuthoritySnapshot::has_gap: bool
+pub memory_storage::watermark::IndexAuthoritySnapshot::permission_epoch: memory_domain::domain_value_objects::PermissionEpoch
+pub memory_storage::watermark::IndexAuthoritySnapshot::verified_generation: u64
+impl core::clone::Clone for memory_storage::IndexAuthoritySnapshot
+pub fn memory_storage::IndexAuthoritySnapshot::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage::IndexAuthoritySnapshot
+impl core::cmp::PartialEq for memory_storage::IndexAuthoritySnapshot
+pub fn memory_storage::IndexAuthoritySnapshot::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_storage::IndexAuthoritySnapshot
+pub fn memory_storage::IndexAuthoritySnapshot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_storage::IndexAuthoritySnapshot
+impl core::marker::Forget for memory_storage::IndexAuthoritySnapshot
+impl core::marker::Freeze for memory_storage::IndexAuthoritySnapshot
+impl core::marker::Move for memory_storage::IndexAuthoritySnapshot
+impl core::marker::Send for memory_storage::IndexAuthoritySnapshot
+impl core::marker::Sync for memory_storage::IndexAuthoritySnapshot
+impl core::marker::Unpin for memory_storage::IndexAuthoritySnapshot
+impl core::marker::UnsafeUnpin for memory_storage::IndexAuthoritySnapshot
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage::IndexAuthoritySnapshot
+impl core::panic::unwind_safe::UnwindSafe for memory_storage::IndexAuthoritySnapshot
+impl<T, U> core::convert::Into<U> for memory_storage::IndexAuthoritySnapshot where U: core::convert::From<T>
+pub fn memory_storage::IndexAuthoritySnapshot::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage::IndexAuthoritySnapshot where U: core::convert::Into<T>
+pub type memory_storage::IndexAuthoritySnapshot::Error = never
+pub fn memory_storage::IndexAuthoritySnapshot::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage::IndexAuthoritySnapshot where U: core::convert::TryFrom<T>
+pub type memory_storage::IndexAuthoritySnapshot::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage::IndexAuthoritySnapshot::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage::IndexAuthoritySnapshot where T: core::clone::Clone
+pub type memory_storage::IndexAuthoritySnapshot::Owned = T
+pub fn memory_storage::IndexAuthoritySnapshot::clone_into(&self, &mut T)
+pub fn memory_storage::IndexAuthoritySnapshot::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage::IndexAuthoritySnapshot where T: 'static + ?core::marker::Sized
+pub fn memory_storage::IndexAuthoritySnapshot::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage::IndexAuthoritySnapshot where T: ?core::marker::Sized
+pub fn memory_storage::IndexAuthoritySnapshot::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage::IndexAuthoritySnapshot where T: ?core::marker::Sized
+pub fn memory_storage::IndexAuthoritySnapshot::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage::IndexAuthoritySnapshot where T: core::clone::Clone
+pub unsafe fn memory_storage::IndexAuthoritySnapshot::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage::IndexAuthoritySnapshot
+pub fn memory_storage::IndexAuthoritySnapshot::from(T) -> T
+pub struct memory_storage::watermark::IndexWatermark
+pub memory_storage::watermark::IndexWatermark::applied_fence_cursor: core::option::Option<memory_domain::domain_value_objects::ForgetFenceCursor>
+pub memory_storage::watermark::IndexWatermark::applied_lifecycle_cursor: core::option::Option<memory_domain::domain_value_objects::LifecycleEventCursor>
+pub memory_storage::watermark::IndexWatermark::applied_through: memory_domain::domain_value_objects::CanonicalCommitCursor
+pub memory_storage::watermark::IndexWatermark::has_gap: bool
+pub memory_storage::watermark::IndexWatermark::index_generation: u64
+pub memory_storage::watermark::IndexWatermark::partition_id: alloc::string::String
+pub memory_storage::watermark::IndexWatermark::partition_kind: memory_storage::IndexPartitionKind
+pub memory_storage::watermark::IndexWatermark::permission_epoch: core::option::Option<memory_domain::domain_value_objects::PermissionEpoch>
+pub memory_storage::watermark::IndexWatermark::schema_version: core::option::Option<alloc::string::String>
+impl memory_storage::IndexWatermark
+pub fn memory_storage::IndexWatermark::new(impl core::convert::Into<alloc::string::String>, memory_storage::IndexPartitionKind, memory_domain::domain_value_objects::CanonicalCommitCursor, u64, bool) -> Self
+impl core::clone::Clone for memory_storage::IndexWatermark
+pub fn memory_storage::IndexWatermark::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage::IndexWatermark
+impl core::cmp::PartialEq for memory_storage::IndexWatermark
+pub fn memory_storage::IndexWatermark::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_storage::IndexWatermark
+pub fn memory_storage::IndexWatermark::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_storage::IndexWatermark
+impl core::marker::Forget for memory_storage::IndexWatermark
+impl core::marker::Freeze for memory_storage::IndexWatermark
+impl core::marker::Move for memory_storage::IndexWatermark
+impl core::marker::Send for memory_storage::IndexWatermark
+impl core::marker::Sync for memory_storage::IndexWatermark
+impl core::marker::Unpin for memory_storage::IndexWatermark
+impl core::marker::UnsafeUnpin for memory_storage::IndexWatermark
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage::IndexWatermark
+impl core::panic::unwind_safe::UnwindSafe for memory_storage::IndexWatermark
+impl<T, U> core::convert::Into<U> for memory_storage::IndexWatermark where U: core::convert::From<T>
+pub fn memory_storage::IndexWatermark::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage::IndexWatermark where U: core::convert::Into<T>
+pub type memory_storage::IndexWatermark::Error = never
+pub fn memory_storage::IndexWatermark::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage::IndexWatermark where U: core::convert::TryFrom<T>
+pub type memory_storage::IndexWatermark::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage::IndexWatermark::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage::IndexWatermark where T: core::clone::Clone
+pub type memory_storage::IndexWatermark::Owned = T
+pub fn memory_storage::IndexWatermark::clone_into(&self, &mut T)
+pub fn memory_storage::IndexWatermark::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage::IndexWatermark where T: 'static + ?core::marker::Sized
+pub fn memory_storage::IndexWatermark::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage::IndexWatermark where T: ?core::marker::Sized
+pub fn memory_storage::IndexWatermark::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage::IndexWatermark where T: ?core::marker::Sized
+pub fn memory_storage::IndexWatermark::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage::IndexWatermark where T: core::clone::Clone
+pub unsafe fn memory_storage::IndexWatermark::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage::IndexWatermark
+pub fn memory_storage::IndexWatermark::from(T) -> T
+pub enum memory_storage::IndexPartitionKind
+pub memory_storage::IndexPartitionKind::Fts5
+pub memory_storage::IndexPartitionKind::Vector
+impl core::clone::Clone for memory_storage::IndexPartitionKind
+pub fn memory_storage::IndexPartitionKind::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage::IndexPartitionKind
+impl core::cmp::Ord for memory_storage::IndexPartitionKind
+pub fn memory_storage::IndexPartitionKind::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for memory_storage::IndexPartitionKind
+pub fn memory_storage::IndexPartitionKind::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_storage::IndexPartitionKind
+pub fn memory_storage::IndexPartitionKind::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for memory_storage::IndexPartitionKind
+pub fn memory_storage::IndexPartitionKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for memory_storage::IndexPartitionKind
+pub fn memory_storage::IndexPartitionKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for memory_storage::IndexPartitionKind
+impl core::marker::StructuralPartialEq for memory_storage::IndexPartitionKind
+impl core::marker::Forget for memory_storage::IndexPartitionKind
+impl core::marker::Freeze for memory_storage::IndexPartitionKind
+impl core::marker::Move for memory_storage::IndexPartitionKind
+impl core::marker::Send for memory_storage::IndexPartitionKind
+impl core::marker::Sync for memory_storage::IndexPartitionKind
+impl core::marker::Unpin for memory_storage::IndexPartitionKind
+impl core::marker::UnsafeUnpin for memory_storage::IndexPartitionKind
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage::IndexPartitionKind
+impl core::panic::unwind_safe::UnwindSafe for memory_storage::IndexPartitionKind
+impl<T, U> core::convert::Into<U> for memory_storage::IndexPartitionKind where U: core::convert::From<T>
+pub fn memory_storage::IndexPartitionKind::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage::IndexPartitionKind where U: core::convert::Into<T>
+pub type memory_storage::IndexPartitionKind::Error = never
+pub fn memory_storage::IndexPartitionKind::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage::IndexPartitionKind where U: core::convert::TryFrom<T>
+pub type memory_storage::IndexPartitionKind::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage::IndexPartitionKind::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage::IndexPartitionKind where T: core::clone::Clone
+pub type memory_storage::IndexPartitionKind::Owned = T
+pub fn memory_storage::IndexPartitionKind::clone_into(&self, &mut T)
+pub fn memory_storage::IndexPartitionKind::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage::IndexPartitionKind where T: 'static + ?core::marker::Sized
+pub fn memory_storage::IndexPartitionKind::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage::IndexPartitionKind where T: ?core::marker::Sized
+pub fn memory_storage::IndexPartitionKind::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage::IndexPartitionKind where T: ?core::marker::Sized
+pub fn memory_storage::IndexPartitionKind::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage::IndexPartitionKind where T: core::clone::Clone
+pub unsafe fn memory_storage::IndexPartitionKind::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage::IndexPartitionKind
+pub fn memory_storage::IndexPartitionKind::from(T) -> T
+pub enum memory_storage::PublicationState
+pub memory_storage::PublicationState::PreparedHidden
+pub memory_storage::PublicationState::Published
+pub memory_storage::PublicationState::Suppressed
+impl core::clone::Clone for memory_storage::PublicationState
+pub fn memory_storage::PublicationState::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage::PublicationState
+impl core::cmp::PartialEq for memory_storage::PublicationState
+pub fn memory_storage::PublicationState::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_storage::PublicationState
+pub fn memory_storage::PublicationState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for memory_storage::PublicationState
+impl core::marker::StructuralPartialEq for memory_storage::PublicationState
+impl serde_core::ser::Serialize for memory_storage::PublicationState
+pub fn memory_storage::PublicationState::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_storage::PublicationState
+pub fn memory_storage::PublicationState::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for memory_storage::PublicationState
+impl core::marker::Freeze for memory_storage::PublicationState
+impl core::marker::Move for memory_storage::PublicationState
+impl core::marker::Send for memory_storage::PublicationState
+impl core::marker::Sync for memory_storage::PublicationState
+impl core::marker::Unpin for memory_storage::PublicationState
+impl core::marker::UnsafeUnpin for memory_storage::PublicationState
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage::PublicationState
+impl core::panic::unwind_safe::UnwindSafe for memory_storage::PublicationState
+impl<T, U> core::convert::Into<U> for memory_storage::PublicationState where U: core::convert::From<T>
+pub fn memory_storage::PublicationState::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage::PublicationState where U: core::convert::Into<T>
+pub type memory_storage::PublicationState::Error = never
+pub fn memory_storage::PublicationState::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage::PublicationState where U: core::convert::TryFrom<T>
+pub type memory_storage::PublicationState::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage::PublicationState::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage::PublicationState where T: core::clone::Clone
+pub type memory_storage::PublicationState::Owned = T
+pub fn memory_storage::PublicationState::clone_into(&self, &mut T)
+pub fn memory_storage::PublicationState::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage::PublicationState where T: 'static + ?core::marker::Sized
+pub fn memory_storage::PublicationState::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage::PublicationState where T: ?core::marker::Sized
+pub fn memory_storage::PublicationState::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage::PublicationState where T: ?core::marker::Sized
+pub fn memory_storage::PublicationState::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage::PublicationState where T: core::clone::Clone
+pub unsafe fn memory_storage::PublicationState::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage::PublicationState
+pub fn memory_storage::PublicationState::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_storage::PublicationState where T: for<'de> serde_core::de::Deserialize<'de>
+pub enum memory_storage::StorageError
+pub memory_storage::StorageError::ContentDigestMismatch
+pub memory_storage::StorageError::Forgotten
+pub memory_storage::StorageError::HistoryUnavailable
+pub memory_storage::StorageError::IdempotencyConflict
+pub memory_storage::StorageError::InvalidReference
+pub memory_storage::StorageError::InvalidSchema
+pub memory_storage::StorageError::NotFoundOrNotVisible
+pub memory_storage::StorageError::PermissionDenied
+pub memory_storage::StorageError::ProvenanceIncomplete
+pub memory_storage::StorageError::PublicationStateConflict
+pub memory_storage::StorageError::ScopeMismatch
+pub memory_storage::StorageError::StaleVersion
+pub memory_storage::StorageError::TransactionUnavailable
+pub memory_storage::StorageError::VersionImmutable
+pub memory_storage::StorageError::WalCheckpointBusy
+pub memory_storage::StorageError::WalCheckpointBusy::busy: i64
+pub memory_storage::StorageError::WriteLockBusy
+pub memory_storage::StorageError::WriteLockBusy::attempts: u32
+pub memory_storage::StorageError::WriteLockBusy::timeout_ms: u64
+pub memory_storage::StorageError::WriteTransactionFailed
+pub memory_storage::StorageError::WriteTransactionFailed::attempts: u32
+impl core::clone::Clone for memory_storage::StorageError
+pub fn memory_storage::StorageError::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage::StorageError
+impl core::cmp::PartialEq for memory_storage::StorageError
+pub fn memory_storage::StorageError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_storage::StorageError
+pub fn memory_storage::StorageError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_storage::StorageError
+impl serde_core::ser::Serialize for memory_storage::StorageError
+pub fn memory_storage::StorageError::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_storage::StorageError
+pub fn memory_storage::StorageError::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for memory_storage::StorageError
+impl core::marker::Freeze for memory_storage::StorageError
+impl core::marker::Move for memory_storage::StorageError
+impl core::marker::Send for memory_storage::StorageError
+impl core::marker::Sync for memory_storage::StorageError
+impl core::marker::Unpin for memory_storage::StorageError
+impl core::marker::UnsafeUnpin for memory_storage::StorageError
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage::StorageError
+impl core::panic::unwind_safe::UnwindSafe for memory_storage::StorageError
+impl<T, U> core::convert::Into<U> for memory_storage::StorageError where U: core::convert::From<T>
+pub fn memory_storage::StorageError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage::StorageError where U: core::convert::Into<T>
+pub type memory_storage::StorageError::Error = never
+pub fn memory_storage::StorageError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage::StorageError where U: core::convert::TryFrom<T>
+pub type memory_storage::StorageError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage::StorageError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage::StorageError where T: core::clone::Clone
+pub type memory_storage::StorageError::Owned = T
+pub fn memory_storage::StorageError::clone_into(&self, &mut T)
+pub fn memory_storage::StorageError::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage::StorageError where T: 'static + ?core::marker::Sized
+pub fn memory_storage::StorageError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage::StorageError where T: ?core::marker::Sized
+pub fn memory_storage::StorageError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage::StorageError where T: ?core::marker::Sized
+pub fn memory_storage::StorageError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage::StorageError where T: core::clone::Clone
+pub unsafe fn memory_storage::StorageError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage::StorageError
+pub fn memory_storage::StorageError::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_storage::StorageError where T: for<'de> serde_core::de::Deserialize<'de>
+pub struct memory_storage::ChangePage
+pub memory_storage::ChangePage::next_cursor: core::option::Option<memory_storage::CommitSequence>
+pub memory_storage::ChangePage::records: alloc::vec::Vec<memory_storage::ChangeRecord>
+impl core::clone::Clone for memory_storage::ChangePage
+pub fn memory_storage::ChangePage::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage::ChangePage
+impl core::cmp::PartialEq for memory_storage::ChangePage
+pub fn memory_storage::ChangePage::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_storage::ChangePage
+pub fn memory_storage::ChangePage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_storage::ChangePage
+impl serde_core::ser::Serialize for memory_storage::ChangePage
+pub fn memory_storage::ChangePage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_storage::ChangePage
+pub fn memory_storage::ChangePage::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for memory_storage::ChangePage
+impl core::marker::Freeze for memory_storage::ChangePage
+impl core::marker::Move for memory_storage::ChangePage
+impl core::marker::Send for memory_storage::ChangePage
+impl core::marker::Sync for memory_storage::ChangePage
+impl core::marker::Unpin for memory_storage::ChangePage
+impl core::marker::UnsafeUnpin for memory_storage::ChangePage
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage::ChangePage
+impl core::panic::unwind_safe::UnwindSafe for memory_storage::ChangePage
+impl<T, U> core::convert::Into<U> for memory_storage::ChangePage where U: core::convert::From<T>
+pub fn memory_storage::ChangePage::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage::ChangePage where U: core::convert::Into<T>
+pub type memory_storage::ChangePage::Error = never
+pub fn memory_storage::ChangePage::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage::ChangePage where U: core::convert::TryFrom<T>
+pub type memory_storage::ChangePage::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage::ChangePage::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage::ChangePage where T: core::clone::Clone
+pub type memory_storage::ChangePage::Owned = T
+pub fn memory_storage::ChangePage::clone_into(&self, &mut T)
+pub fn memory_storage::ChangePage::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage::ChangePage where T: 'static + ?core::marker::Sized
+pub fn memory_storage::ChangePage::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage::ChangePage where T: ?core::marker::Sized
+pub fn memory_storage::ChangePage::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage::ChangePage where T: ?core::marker::Sized
+pub fn memory_storage::ChangePage::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage::ChangePage where T: core::clone::Clone
+pub unsafe fn memory_storage::ChangePage::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage::ChangePage
+pub fn memory_storage::ChangePage::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_storage::ChangePage where T: for<'de> serde_core::de::Deserialize<'de>
+pub struct memory_storage::ChangeRecord
+pub memory_storage::ChangeRecord::commit_sequence: memory_storage::CommitSequence
+pub memory_storage::ChangeRecord::memory_id: memory_domain::OpaqueId
+pub memory_storage::ChangeRecord::version_id: memory_domain::OpaqueId
+impl core::clone::Clone for memory_storage::ChangeRecord
+pub fn memory_storage::ChangeRecord::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage::ChangeRecord
+impl core::cmp::PartialEq for memory_storage::ChangeRecord
+pub fn memory_storage::ChangeRecord::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_storage::ChangeRecord
+pub fn memory_storage::ChangeRecord::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_storage::ChangeRecord
+impl serde_core::ser::Serialize for memory_storage::ChangeRecord
+pub fn memory_storage::ChangeRecord::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_storage::ChangeRecord
+pub fn memory_storage::ChangeRecord::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for memory_storage::ChangeRecord
+impl core::marker::Freeze for memory_storage::ChangeRecord
+impl core::marker::Move for memory_storage::ChangeRecord
+impl core::marker::Send for memory_storage::ChangeRecord
+impl core::marker::Sync for memory_storage::ChangeRecord
+impl core::marker::Unpin for memory_storage::ChangeRecord
+impl core::marker::UnsafeUnpin for memory_storage::ChangeRecord
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage::ChangeRecord
+impl core::panic::unwind_safe::UnwindSafe for memory_storage::ChangeRecord
+impl<T, U> core::convert::Into<U> for memory_storage::ChangeRecord where U: core::convert::From<T>
+pub fn memory_storage::ChangeRecord::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage::ChangeRecord where U: core::convert::Into<T>
+pub type memory_storage::ChangeRecord::Error = never
+pub fn memory_storage::ChangeRecord::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage::ChangeRecord where U: core::convert::TryFrom<T>
+pub type memory_storage::ChangeRecord::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage::ChangeRecord::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage::ChangeRecord where T: core::clone::Clone
+pub type memory_storage::ChangeRecord::Owned = T
+pub fn memory_storage::ChangeRecord::clone_into(&self, &mut T)
+pub fn memory_storage::ChangeRecord::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage::ChangeRecord where T: 'static + ?core::marker::Sized
+pub fn memory_storage::ChangeRecord::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage::ChangeRecord where T: ?core::marker::Sized
+pub fn memory_storage::ChangeRecord::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage::ChangeRecord where T: ?core::marker::Sized
+pub fn memory_storage::ChangeRecord::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage::ChangeRecord where T: core::clone::Clone
+pub unsafe fn memory_storage::ChangeRecord::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage::ChangeRecord
+pub fn memory_storage::ChangeRecord::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_storage::ChangeRecord where T: for<'de> serde_core::de::Deserialize<'de>
+pub struct memory_storage::CommitReceipt
+pub memory_storage::CommitReceipt::commit_sequence: memory_storage::CommitSequence
+pub memory_storage::CommitReceipt::idempotency_key: alloc::string::String
+pub memory_storage::CommitReceipt::memory_id: memory_domain::OpaqueId
+pub memory_storage::CommitReceipt::resulting_version_id: memory_domain::OpaqueId
+impl core::clone::Clone for memory_storage::CommitReceipt
+pub fn memory_storage::CommitReceipt::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage::CommitReceipt
+impl core::cmp::PartialEq for memory_storage::CommitReceipt
+pub fn memory_storage::CommitReceipt::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_storage::CommitReceipt
+pub fn memory_storage::CommitReceipt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_storage::CommitReceipt
+impl serde_core::ser::Serialize for memory_storage::CommitReceipt
+pub fn memory_storage::CommitReceipt::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_storage::CommitReceipt
+pub fn memory_storage::CommitReceipt::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for memory_storage::CommitReceipt
+impl core::marker::Freeze for memory_storage::CommitReceipt
+impl core::marker::Move for memory_storage::CommitReceipt
+impl core::marker::Send for memory_storage::CommitReceipt
+impl core::marker::Sync for memory_storage::CommitReceipt
+impl core::marker::Unpin for memory_storage::CommitReceipt
+impl core::marker::UnsafeUnpin for memory_storage::CommitReceipt
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage::CommitReceipt
+impl core::panic::unwind_safe::UnwindSafe for memory_storage::CommitReceipt
+impl<T, U> core::convert::Into<U> for memory_storage::CommitReceipt where U: core::convert::From<T>
+pub fn memory_storage::CommitReceipt::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage::CommitReceipt where U: core::convert::Into<T>
+pub type memory_storage::CommitReceipt::Error = never
+pub fn memory_storage::CommitReceipt::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage::CommitReceipt where U: core::convert::TryFrom<T>
+pub type memory_storage::CommitReceipt::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage::CommitReceipt::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage::CommitReceipt where T: core::clone::Clone
+pub type memory_storage::CommitReceipt::Owned = T
+pub fn memory_storage::CommitReceipt::clone_into(&self, &mut T)
+pub fn memory_storage::CommitReceipt::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage::CommitReceipt where T: 'static + ?core::marker::Sized
+pub fn memory_storage::CommitReceipt::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage::CommitReceipt where T: ?core::marker::Sized
+pub fn memory_storage::CommitReceipt::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage::CommitReceipt where T: ?core::marker::Sized
+pub fn memory_storage::CommitReceipt::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage::CommitReceipt where T: core::clone::Clone
+pub unsafe fn memory_storage::CommitReceipt::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage::CommitReceipt
+pub fn memory_storage::CommitReceipt::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_storage::CommitReceipt where T: for<'de> serde_core::de::Deserialize<'de>
+pub struct memory_storage::CommitRequest
+pub memory_storage::CommitRequest::expected_current_version: core::option::Option<memory_domain::OpaqueId>
+pub memory_storage::CommitRequest::idempotency_key: alloc::string::String
+pub memory_storage::CommitRequest::memory_id: memory_domain::OpaqueId
+pub memory_storage::CommitRequest::new_version: memory_domain::MemoryVersion
+pub memory_storage::CommitRequest::request_digest: alloc::string::String
+impl core::clone::Clone for memory_storage::CommitRequest
+pub fn memory_storage::CommitRequest::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage::CommitRequest
+impl core::cmp::PartialEq for memory_storage::CommitRequest
+pub fn memory_storage::CommitRequest::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_storage::CommitRequest
+pub fn memory_storage::CommitRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_storage::CommitRequest
+impl serde_core::ser::Serialize for memory_storage::CommitRequest
+pub fn memory_storage::CommitRequest::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_storage::CommitRequest
+pub fn memory_storage::CommitRequest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for memory_storage::CommitRequest
+impl core::marker::Freeze for memory_storage::CommitRequest
+impl core::marker::Move for memory_storage::CommitRequest
+impl core::marker::Send for memory_storage::CommitRequest
+impl core::marker::Sync for memory_storage::CommitRequest
+impl core::marker::Unpin for memory_storage::CommitRequest
+impl core::marker::UnsafeUnpin for memory_storage::CommitRequest
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage::CommitRequest
+impl core::panic::unwind_safe::UnwindSafe for memory_storage::CommitRequest
+impl<T, U> core::convert::Into<U> for memory_storage::CommitRequest where U: core::convert::From<T>
+pub fn memory_storage::CommitRequest::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage::CommitRequest where U: core::convert::Into<T>
+pub type memory_storage::CommitRequest::Error = never
+pub fn memory_storage::CommitRequest::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage::CommitRequest where U: core::convert::TryFrom<T>
+pub type memory_storage::CommitRequest::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage::CommitRequest::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage::CommitRequest where T: core::clone::Clone
+pub type memory_storage::CommitRequest::Owned = T
+pub fn memory_storage::CommitRequest::clone_into(&self, &mut T)
+pub fn memory_storage::CommitRequest::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage::CommitRequest where T: 'static + ?core::marker::Sized
+pub fn memory_storage::CommitRequest::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage::CommitRequest where T: ?core::marker::Sized
+pub fn memory_storage::CommitRequest::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage::CommitRequest where T: ?core::marker::Sized
+pub fn memory_storage::CommitRequest::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage::CommitRequest where T: core::clone::Clone
+pub unsafe fn memory_storage::CommitRequest::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage::CommitRequest
+pub fn memory_storage::CommitRequest::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_storage::CommitRequest where T: for<'de> serde_core::de::Deserialize<'de>
+pub struct memory_storage::CommitSequence(pub u64)
+impl core::clone::Clone for memory_storage::CommitSequence
+pub fn memory_storage::CommitSequence::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage::CommitSequence
+impl core::cmp::Ord for memory_storage::CommitSequence
+pub fn memory_storage::CommitSequence::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for memory_storage::CommitSequence
+pub fn memory_storage::CommitSequence::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_storage::CommitSequence
+pub fn memory_storage::CommitSequence::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for memory_storage::CommitSequence
+pub fn memory_storage::CommitSequence::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for memory_storage::CommitSequence
+impl core::marker::StructuralPartialEq for memory_storage::CommitSequence
+impl serde_core::ser::Serialize for memory_storage::CommitSequence
+pub fn memory_storage::CommitSequence::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_storage::CommitSequence
+pub fn memory_storage::CommitSequence::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for memory_storage::CommitSequence
+impl core::marker::Freeze for memory_storage::CommitSequence
+impl core::marker::Move for memory_storage::CommitSequence
+impl core::marker::Send for memory_storage::CommitSequence
+impl core::marker::Sync for memory_storage::CommitSequence
+impl core::marker::Unpin for memory_storage::CommitSequence
+impl core::marker::UnsafeUnpin for memory_storage::CommitSequence
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage::CommitSequence
+impl core::panic::unwind_safe::UnwindSafe for memory_storage::CommitSequence
+impl<T, U> core::convert::Into<U> for memory_storage::CommitSequence where U: core::convert::From<T>
+pub fn memory_storage::CommitSequence::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage::CommitSequence where U: core::convert::Into<T>
+pub type memory_storage::CommitSequence::Error = never
+pub fn memory_storage::CommitSequence::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage::CommitSequence where U: core::convert::TryFrom<T>
+pub type memory_storage::CommitSequence::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage::CommitSequence::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage::CommitSequence where T: core::clone::Clone
+pub type memory_storage::CommitSequence::Owned = T
+pub fn memory_storage::CommitSequence::clone_into(&self, &mut T)
+pub fn memory_storage::CommitSequence::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage::CommitSequence where T: 'static + ?core::marker::Sized
+pub fn memory_storage::CommitSequence::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage::CommitSequence where T: ?core::marker::Sized
+pub fn memory_storage::CommitSequence::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage::CommitSequence where T: ?core::marker::Sized
+pub fn memory_storage::CommitSequence::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage::CommitSequence where T: core::clone::Clone
+pub unsafe fn memory_storage::CommitSequence::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage::CommitSequence
+pub fn memory_storage::CommitSequence::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_storage::CommitSequence where T: for<'de> serde_core::de::Deserialize<'de>
+pub struct memory_storage::IndexAuthoritySnapshot
+pub memory_storage::IndexAuthoritySnapshot::applied_fence_cursor: memory_domain::domain_value_objects::ForgetFenceCursor
+pub memory_storage::IndexAuthoritySnapshot::has_gap: bool
+pub memory_storage::IndexAuthoritySnapshot::permission_epoch: memory_domain::domain_value_objects::PermissionEpoch
+pub memory_storage::IndexAuthoritySnapshot::verified_generation: u64
+impl core::clone::Clone for memory_storage::IndexAuthoritySnapshot
+pub fn memory_storage::IndexAuthoritySnapshot::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage::IndexAuthoritySnapshot
+impl core::cmp::PartialEq for memory_storage::IndexAuthoritySnapshot
+pub fn memory_storage::IndexAuthoritySnapshot::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_storage::IndexAuthoritySnapshot
+pub fn memory_storage::IndexAuthoritySnapshot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_storage::IndexAuthoritySnapshot
+impl core::marker::Forget for memory_storage::IndexAuthoritySnapshot
+impl core::marker::Freeze for memory_storage::IndexAuthoritySnapshot
+impl core::marker::Move for memory_storage::IndexAuthoritySnapshot
+impl core::marker::Send for memory_storage::IndexAuthoritySnapshot
+impl core::marker::Sync for memory_storage::IndexAuthoritySnapshot
+impl core::marker::Unpin for memory_storage::IndexAuthoritySnapshot
+impl core::marker::UnsafeUnpin for memory_storage::IndexAuthoritySnapshot
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage::IndexAuthoritySnapshot
+impl core::panic::unwind_safe::UnwindSafe for memory_storage::IndexAuthoritySnapshot
+impl<T, U> core::convert::Into<U> for memory_storage::IndexAuthoritySnapshot where U: core::convert::From<T>
+pub fn memory_storage::IndexAuthoritySnapshot::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage::IndexAuthoritySnapshot where U: core::convert::Into<T>
+pub type memory_storage::IndexAuthoritySnapshot::Error = never
+pub fn memory_storage::IndexAuthoritySnapshot::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage::IndexAuthoritySnapshot where U: core::convert::TryFrom<T>
+pub type memory_storage::IndexAuthoritySnapshot::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage::IndexAuthoritySnapshot::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage::IndexAuthoritySnapshot where T: core::clone::Clone
+pub type memory_storage::IndexAuthoritySnapshot::Owned = T
+pub fn memory_storage::IndexAuthoritySnapshot::clone_into(&self, &mut T)
+pub fn memory_storage::IndexAuthoritySnapshot::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage::IndexAuthoritySnapshot where T: 'static + ?core::marker::Sized
+pub fn memory_storage::IndexAuthoritySnapshot::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage::IndexAuthoritySnapshot where T: ?core::marker::Sized
+pub fn memory_storage::IndexAuthoritySnapshot::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage::IndexAuthoritySnapshot where T: ?core::marker::Sized
+pub fn memory_storage::IndexAuthoritySnapshot::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage::IndexAuthoritySnapshot where T: core::clone::Clone
+pub unsafe fn memory_storage::IndexAuthoritySnapshot::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage::IndexAuthoritySnapshot
+pub fn memory_storage::IndexAuthoritySnapshot::from(T) -> T
+pub struct memory_storage::IndexWatermark
+pub memory_storage::IndexWatermark::applied_fence_cursor: core::option::Option<memory_domain::domain_value_objects::ForgetFenceCursor>
+pub memory_storage::IndexWatermark::applied_lifecycle_cursor: core::option::Option<memory_domain::domain_value_objects::LifecycleEventCursor>
+pub memory_storage::IndexWatermark::applied_through: memory_domain::domain_value_objects::CanonicalCommitCursor
+pub memory_storage::IndexWatermark::has_gap: bool
+pub memory_storage::IndexWatermark::index_generation: u64
+pub memory_storage::IndexWatermark::partition_id: alloc::string::String
+pub memory_storage::IndexWatermark::partition_kind: memory_storage::IndexPartitionKind
+pub memory_storage::IndexWatermark::permission_epoch: core::option::Option<memory_domain::domain_value_objects::PermissionEpoch>
+pub memory_storage::IndexWatermark::schema_version: core::option::Option<alloc::string::String>
+impl memory_storage::IndexWatermark
+pub fn memory_storage::IndexWatermark::new(impl core::convert::Into<alloc::string::String>, memory_storage::IndexPartitionKind, memory_domain::domain_value_objects::CanonicalCommitCursor, u64, bool) -> Self
+impl core::clone::Clone for memory_storage::IndexWatermark
+pub fn memory_storage::IndexWatermark::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage::IndexWatermark
+impl core::cmp::PartialEq for memory_storage::IndexWatermark
+pub fn memory_storage::IndexWatermark::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_storage::IndexWatermark
+pub fn memory_storage::IndexWatermark::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_storage::IndexWatermark
+impl core::marker::Forget for memory_storage::IndexWatermark
+impl core::marker::Freeze for memory_storage::IndexWatermark
+impl core::marker::Move for memory_storage::IndexWatermark
+impl core::marker::Send for memory_storage::IndexWatermark
+impl core::marker::Sync for memory_storage::IndexWatermark
+impl core::marker::Unpin for memory_storage::IndexWatermark
+impl core::marker::UnsafeUnpin for memory_storage::IndexWatermark
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage::IndexWatermark
+impl core::panic::unwind_safe::UnwindSafe for memory_storage::IndexWatermark
+impl<T, U> core::convert::Into<U> for memory_storage::IndexWatermark where U: core::convert::From<T>
+pub fn memory_storage::IndexWatermark::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage::IndexWatermark where U: core::convert::Into<T>
+pub type memory_storage::IndexWatermark::Error = never
+pub fn memory_storage::IndexWatermark::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage::IndexWatermark where U: core::convert::TryFrom<T>
+pub type memory_storage::IndexWatermark::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage::IndexWatermark::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage::IndexWatermark where T: core::clone::Clone
+pub type memory_storage::IndexWatermark::Owned = T
+pub fn memory_storage::IndexWatermark::clone_into(&self, &mut T)
+pub fn memory_storage::IndexWatermark::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage::IndexWatermark where T: 'static + ?core::marker::Sized
+pub fn memory_storage::IndexWatermark::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage::IndexWatermark where T: ?core::marker::Sized
+pub fn memory_storage::IndexWatermark::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage::IndexWatermark where T: ?core::marker::Sized
+pub fn memory_storage::IndexWatermark::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage::IndexWatermark where T: core::clone::Clone
+pub unsafe fn memory_storage::IndexWatermark::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage::IndexWatermark
+pub fn memory_storage::IndexWatermark::from(T) -> T
+pub struct memory_storage::PrepareRequest
+pub memory_storage::PrepareRequest::expected_current_version: core::option::Option<memory_domain::OpaqueId>
+pub memory_storage::PrepareRequest::generation: u64
+pub memory_storage::PrepareRequest::idempotency_key: alloc::string::String
+pub memory_storage::PrepareRequest::memory_id: memory_domain::OpaqueId
+pub memory_storage::PrepareRequest::new_version: memory_domain::MemoryVersion
+pub memory_storage::PrepareRequest::publication_id: alloc::string::String
+pub memory_storage::PrepareRequest::request_digest: alloc::string::String
+impl core::clone::Clone for memory_storage::PrepareRequest
+pub fn memory_storage::PrepareRequest::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage::PrepareRequest
+impl core::cmp::PartialEq for memory_storage::PrepareRequest
+pub fn memory_storage::PrepareRequest::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_storage::PrepareRequest
+pub fn memory_storage::PrepareRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_storage::PrepareRequest
+impl serde_core::ser::Serialize for memory_storage::PrepareRequest
+pub fn memory_storage::PrepareRequest::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_storage::PrepareRequest
+pub fn memory_storage::PrepareRequest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for memory_storage::PrepareRequest
+impl core::marker::Freeze for memory_storage::PrepareRequest
+impl core::marker::Move for memory_storage::PrepareRequest
+impl core::marker::Send for memory_storage::PrepareRequest
+impl core::marker::Sync for memory_storage::PrepareRequest
+impl core::marker::Unpin for memory_storage::PrepareRequest
+impl core::marker::UnsafeUnpin for memory_storage::PrepareRequest
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage::PrepareRequest
+impl core::panic::unwind_safe::UnwindSafe for memory_storage::PrepareRequest
+impl<T, U> core::convert::Into<U> for memory_storage::PrepareRequest where U: core::convert::From<T>
+pub fn memory_storage::PrepareRequest::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage::PrepareRequest where U: core::convert::Into<T>
+pub type memory_storage::PrepareRequest::Error = never
+pub fn memory_storage::PrepareRequest::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage::PrepareRequest where U: core::convert::TryFrom<T>
+pub type memory_storage::PrepareRequest::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage::PrepareRequest::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage::PrepareRequest where T: core::clone::Clone
+pub type memory_storage::PrepareRequest::Owned = T
+pub fn memory_storage::PrepareRequest::clone_into(&self, &mut T)
+pub fn memory_storage::PrepareRequest::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage::PrepareRequest where T: 'static + ?core::marker::Sized
+pub fn memory_storage::PrepareRequest::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage::PrepareRequest where T: ?core::marker::Sized
+pub fn memory_storage::PrepareRequest::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage::PrepareRequest where T: ?core::marker::Sized
+pub fn memory_storage::PrepareRequest::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage::PrepareRequest where T: core::clone::Clone
+pub unsafe fn memory_storage::PrepareRequest::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage::PrepareRequest
+pub fn memory_storage::PrepareRequest::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_storage::PrepareRequest where T: for<'de> serde_core::de::Deserialize<'de>
+pub struct memory_storage::PreparedCommitReceipt
+pub memory_storage::PreparedCommitReceipt::generation: u64
+pub memory_storage::PreparedCommitReceipt::idempotency_key: alloc::string::String
+pub memory_storage::PreparedCommitReceipt::memory_id: memory_domain::OpaqueId
+pub memory_storage::PreparedCommitReceipt::prepared_version_id: memory_domain::OpaqueId
+pub memory_storage::PreparedCommitReceipt::publication_id: alloc::string::String
+impl core::clone::Clone for memory_storage::PreparedCommitReceipt
+pub fn memory_storage::PreparedCommitReceipt::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage::PreparedCommitReceipt
+impl core::cmp::PartialEq for memory_storage::PreparedCommitReceipt
+pub fn memory_storage::PreparedCommitReceipt::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_storage::PreparedCommitReceipt
+pub fn memory_storage::PreparedCommitReceipt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_storage::PreparedCommitReceipt
+impl serde_core::ser::Serialize for memory_storage::PreparedCommitReceipt
+pub fn memory_storage::PreparedCommitReceipt::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_storage::PreparedCommitReceipt
+pub fn memory_storage::PreparedCommitReceipt::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for memory_storage::PreparedCommitReceipt
+impl core::marker::Freeze for memory_storage::PreparedCommitReceipt
+impl core::marker::Move for memory_storage::PreparedCommitReceipt
+impl core::marker::Send for memory_storage::PreparedCommitReceipt
+impl core::marker::Sync for memory_storage::PreparedCommitReceipt
+impl core::marker::Unpin for memory_storage::PreparedCommitReceipt
+impl core::marker::UnsafeUnpin for memory_storage::PreparedCommitReceipt
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage::PreparedCommitReceipt
+impl core::panic::unwind_safe::UnwindSafe for memory_storage::PreparedCommitReceipt
+impl<T, U> core::convert::Into<U> for memory_storage::PreparedCommitReceipt where U: core::convert::From<T>
+pub fn memory_storage::PreparedCommitReceipt::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage::PreparedCommitReceipt where U: core::convert::Into<T>
+pub type memory_storage::PreparedCommitReceipt::Error = never
+pub fn memory_storage::PreparedCommitReceipt::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage::PreparedCommitReceipt where U: core::convert::TryFrom<T>
+pub type memory_storage::PreparedCommitReceipt::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage::PreparedCommitReceipt::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage::PreparedCommitReceipt where T: core::clone::Clone
+pub type memory_storage::PreparedCommitReceipt::Owned = T
+pub fn memory_storage::PreparedCommitReceipt::clone_into(&self, &mut T)
+pub fn memory_storage::PreparedCommitReceipt::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage::PreparedCommitReceipt where T: 'static + ?core::marker::Sized
+pub fn memory_storage::PreparedCommitReceipt::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage::PreparedCommitReceipt where T: ?core::marker::Sized
+pub fn memory_storage::PreparedCommitReceipt::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage::PreparedCommitReceipt where T: ?core::marker::Sized
+pub fn memory_storage::PreparedCommitReceipt::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage::PreparedCommitReceipt where T: core::clone::Clone
+pub unsafe fn memory_storage::PreparedCommitReceipt::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage::PreparedCommitReceipt
+pub fn memory_storage::PreparedCommitReceipt::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_storage::PreparedCommitReceipt where T: for<'de> serde_core::de::Deserialize<'de>
+pub trait memory_storage::MemoryStorage
+pub fn memory_storage::MemoryStorage::commit_version(&mut self, memory_storage::CommitRequest, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage::CommitReceipt, memory_storage::StorageError>
+pub fn memory_storage::MemoryStorage::commit_version_with_trust(&mut self, memory_storage::CommitRequest, memory_domain::trust::ContentTrustState, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage::CommitReceipt, memory_storage::StorageError>
+pub fn memory_storage::MemoryStorage::create_memory(&mut self, memory_domain::Memory, &[memory_domain::ScopeRef]) -> core::result::Result<(), memory_storage::StorageError>
+pub fn memory_storage::MemoryStorage::forget_memory(&mut self, &memory_domain::OpaqueId, &str, &[memory_domain::ScopeRef]) -> core::result::Result<i64, memory_storage::StorageError>
+pub fn memory_storage::MemoryStorage::forget_version(&mut self, &memory_domain::OpaqueId, &memory_domain::OpaqueId, &str, &[memory_domain::ScopeRef]) -> core::result::Result<i64, memory_storage::StorageError>
+pub fn memory_storage::MemoryStorage::list_changes(&self, core::option::Option<memory_storage::CommitSequence>, &[memory_domain::ScopeRef], usize) -> core::result::Result<memory_storage::ChangePage, memory_storage::StorageError>
+pub fn memory_storage::MemoryStorage::prepare_version(&mut self, memory_storage::PrepareRequest, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage::PreparedCommitReceipt, memory_storage::StorageError>
+pub fn memory_storage::MemoryStorage::prepare_version_with_trust(&mut self, memory_storage::PrepareRequest, memory_domain::trust::ContentTrustState, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage::PreparedCommitReceipt, memory_storage::StorageError>
+pub fn memory_storage::MemoryStorage::publication_state(&self, &str, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_storage::PublicationState>, memory_storage::StorageError>
+pub fn memory_storage::MemoryStorage::publish_prepared(&mut self, &str, core::option::Option<memory_domain::OpaqueId>, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage::CommitReceipt, memory_storage::StorageError>
+pub fn memory_storage::MemoryStorage::read_content_trust(&self, &memory_domain::OpaqueId, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_domain::trust::ContentTrustState>, memory_storage::StorageError>
+pub fn memory_storage::MemoryStorage::read_current(&self, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_domain::MemoryVersion>, memory_storage::StorageError>
+pub fn memory_storage::MemoryStorage::read_memory(&self, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_domain::Memory>, memory_storage::StorageError>
+pub fn memory_storage::MemoryStorage::read_version(&self, &memory_domain::OpaqueId, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_domain::MemoryVersion>, memory_storage::StorageError>
+pub fn memory_storage::MemoryStorage::resolve_idempotency(&self, &str, &str, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_storage::CommitReceipt>, memory_storage::StorageError>

@@ -1,0 +1,18 @@
+[package]
+name = "memory-event-store-sqlite"
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+memory-domain = { path = "../memory-domain" }
+memory-event-store = { path = "../memory-event-store" }
+memory-storage-sqlite = { path = "../memory-storage-sqlite" }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[dev-dependencies]
+memory-storage = { path = "../memory-storage" }

@@ -1,0 +1,20 @@
+[package]
+name = "memory-store"
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+memory-domain = { path = "../memory-domain" }
+memory-storage = { path = "../memory-storage" }
+memory-event-store = { path = "../memory-event-store" }
+
+[dev-dependencies]
+memory-storage-sqlite = { path = "../memory-storage-sqlite" }
+memory-event-store-sqlite = { path = "../memory-event-store-sqlite" }
+
+[features]
+default = []
+test-fixtures = []
+
