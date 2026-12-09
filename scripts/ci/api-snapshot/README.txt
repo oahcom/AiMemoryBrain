@@ -35,4 +35,3 @@ Regenerate every snapshot after an intentional public API change:
 repaired instead of being skipped; `bootstrap` additionally reports that no
 comparison was performed. `--self-test` runs the offline checks without
 invoking Cargo.
-

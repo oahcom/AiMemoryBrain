@@ -11,4 +11,3 @@ memory-domain = { path = "../memory-domain" }
 [features]
 default = []
 test-fixtures = []
-

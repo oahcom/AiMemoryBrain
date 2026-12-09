@@ -9,7 +9,7 @@ cargo.exe :     Blocking waiting for file lock on package cache
 +          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: (    Blocking wa...n package cache:String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
- 
+
     Blocking waiting for file lock on package cache
     Finished `test` profile [unoptimized + debuginfo] target(s) in 1.69s
      Running tests\rt_01_single_uow.rs (target\debug\build\memory-storage-sqlite/1416dcd3dedd9697\out\rt_01_single_uow-
@@ -20,5 +20,3 @@ test rt01_mid_transaction_failure_rolls_back_whole_batch ... ok
 test rt01_second_writer_fails_closed ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
-
-

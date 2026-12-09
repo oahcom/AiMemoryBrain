@@ -10,7 +10,7 @@ cargo.exe :    Compiling memory-domain v0.1.0 (D:\code\_wt\rt-exec-chain\crates\
 +          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: (   Compiling me...\memory-domain):String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
- 
+
    Compiling memory-storage v0.1.0 (D:\code\_wt\rt-exec-chain\crates\memory-storage)
    Compiling memory-storage-sqlite v0.1.0 (D:\code\_wt\rt-exec-chain\crates\memory-storage-sqlite)
     Finished `test` profile [unoptimized + debuginfo] target(s) in 43.58s
@@ -33,7 +33,7 @@ cargo.exe :    Compiling memory-storage-sqlite v0.1.0 (D:\code\_wt\rt-exec-chain
 +          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: (   Compiling me...storage-sqlite):String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
- 
+
     Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 03s
      Running tests\uow_atomicity.rs (target\debug\build\memory-storage-sqlite/bade34509acde999\out\uow_atomicity-bade34
 509acde999.exe)
@@ -59,7 +59,7 @@ cargo.exe :    Compiling memory-storage-sqlite v0.1.0 (D:\code\_wt\rt-exec-chain
 +          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: (   Compiling me...storage-sqlite):String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
- 
+
     Finished `test` profile [unoptimized + debuginfo] target(s) in 6.19s
      Running tests\sc12_projection_fail_closed.rs (target\debug\build\memory-storage-sqlite/8de87163e906e8ae\out\sc12_p
 rojection_fail_closed-8de87163e906e8ae.exe)
@@ -72,6 +72,3 @@ test stale_projection_blocks_read ... ok
 test underscoped_projection_blocks_read ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
-
-
-

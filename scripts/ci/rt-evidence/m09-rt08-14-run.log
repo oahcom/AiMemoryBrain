@@ -7,7 +7,7 @@ python : usage: check_rt_gates.py [-h] [--file FILE] [--repo-root REPO_ROOT] [--
 + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: (usage: check_rt...O_ROOT] [--run]:String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
- 
+
                          [--report REPORT] [--self-test]
 check_rt_gates.py: error: argument --report: expected one argument
 
