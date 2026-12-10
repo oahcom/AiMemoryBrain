@@ -83,6 +83,29 @@ pub enum AdmissionVerdict {
     },
 }
 
+/// Closed-world set of producer classes admitted by the compiler boundary.
+pub const ADMITTED_PRODUCER_CLASSES: &[&str] =
+    &["compiler", "extractor", "consolidator", "ingestor"];
+
+/// Closed-world adjudication for a producer class identifier.
+///
+/// Any empty or unrecognized producer class is definitively rejected rather
+/// than defaulting to admitted.
+pub fn validate_closed_world_producer_class(producer_class: &str) -> AdmissionVerdict {
+    let trimmed = producer_class.trim();
+    if trimmed.is_empty() {
+        return AdmissionVerdict::Invalid {
+            reason: "producer class is empty",
+        };
+    }
+    if trimmed != producer_class || !ADMITTED_PRODUCER_CLASSES.contains(&trimmed) {
+        return AdmissionVerdict::Invalid {
+            reason: "producer class not in closed-world allowlist",
+        };
+    }
+    AdmissionVerdict::Valid
+}
+
 /// Evaluates the nine normative admission levels in order.
 ///
 /// Definite invalidity returns immediately and can never be overwritten.
@@ -99,38 +122,62 @@ pub fn decide_producer_admission(input: &ProducerAdmissionInput) -> AdmissionVer
         }
     };
     // 2. Owner conflict.
+    if registration.owner.trim().is_empty() || input.requested_owner.trim().is_empty() {
+        return AdmissionVerdict::Invalid {
+            reason: "owner is empty",
+        };
+    }
     if registration.owner != input.requested_owner {
         return AdmissionVerdict::Invalid {
             reason: "owner conflict",
         };
     }
     // 3. Namespace conflict.
+    if registration.namespace.trim().is_empty() || input.requested_namespace.trim().is_empty() {
+        return AdmissionVerdict::Invalid {
+            reason: "namespace is empty",
+        };
+    }
     if registration.namespace != input.requested_namespace {
         return AdmissionVerdict::Invalid {
             reason: "namespace conflict",
         };
     }
-    // 4. Registration high-water and cutoff boundary.
-    if let Ok(counter) = input.counter.parse::<u64>() {
-        if counter > registration.high_water.0 {
-            return AdmissionVerdict::Invalid {
-                reason: "counter exceeds registration high-water",
-            };
-        }
-        if registration.cutoff.is_some_and(|cutoff| counter <= cutoff) {
-            return AdmissionVerdict::Invalid {
-                reason: "counter is at or below cutoff",
-            };
-        }
-    }
-    // 5. Counter must be canonical unsigned decimal.
+    // 4. Counter must be canonical unsigned decimal BEFORE numeric range checks
+    // so non-canonical representations (e.g. "0101" or "05") are never
+    // misclassified as high-water or cutoff violations.
     if !is_canonical_decimal(&input.counter) {
         return AdmissionVerdict::Invalid {
             reason: "counter is not canonical unsigned decimal",
         };
     }
+    // 5. Registration high-water and cutoff boundary (counter is guaranteed canonical u64).
+    let counter = input
+        .counter
+        .parse::<u64>()
+        .expect("canonical decimal counter must parse as u64");
+    if counter > registration.high_water.0 {
+        return AdmissionVerdict::Invalid {
+            reason: "counter exceeds registration high-water",
+        };
+    }
+    if registration.cutoff.is_some_and(|cutoff| counter <= cutoff) {
+        return AdmissionVerdict::Invalid {
+            reason: "counter is at or below cutoff",
+        };
+    }
     // 6. Uniqueness and idempotency identity.
+    if input.requested_unique_key.trim().is_empty() {
+        return AdmissionVerdict::Invalid {
+            reason: "uniqueness key is empty",
+        };
+    }
     let mut unknown = match input.established_unique_key.as_deref() {
+        Some(key) if key.trim().is_empty() => {
+            return AdmissionVerdict::Invalid {
+                reason: "uniqueness key is empty",
+            };
+        }
         Some(key) if input.requested_unique_key.as_str() != key => {
             return AdmissionVerdict::Invalid {
                 reason: "uniqueness key mismatch",
@@ -299,6 +346,75 @@ mod tests {
         value.write_order = WriteOrderStatus::Invalid;
         assert!(matches!(
             decide_producer_admission(&value),
+            AdmissionVerdict::Invalid { .. }
+        ));
+    }
+    #[test]
+    fn noncanonical_counter_above_high_water_reports_canonical_format_error() {
+        let mut value = input();
+        value.counter = "0101".into();
+        assert_eq!(
+            decide_producer_admission(&value),
+            AdmissionVerdict::Invalid {
+                reason: "counter is not canonical unsigned decimal"
+            }
+        );
+    }
+    #[test]
+    fn noncanonical_counter_below_cutoff_reports_canonical_format_error() {
+        let mut value = input();
+        value.counter = "05".into();
+        assert_eq!(
+            decide_producer_admission(&value),
+            AdmissionVerdict::Invalid {
+                reason: "counter is not canonical unsigned decimal"
+            }
+        );
+    }
+    #[test]
+    fn empty_owner_namespace_or_unique_key_is_rejected() {
+        let mut empty_owner = input();
+        empty_owner.registration.as_mut().unwrap().owner = "".into();
+        empty_owner.requested_owner = "".into();
+        assert_eq!(
+            decide_producer_admission(&empty_owner),
+            AdmissionVerdict::Invalid {
+                reason: "owner is empty"
+            }
+        );
+
+        let mut empty_ns = input();
+        empty_ns.registration.as_mut().unwrap().namespace = "   ".into();
+        empty_ns.requested_namespace = "   ".into();
+        assert_eq!(
+            decide_producer_admission(&empty_ns),
+            AdmissionVerdict::Invalid {
+                reason: "namespace is empty"
+            }
+        );
+
+        let mut empty_key = input();
+        empty_key.requested_unique_key = "".into();
+        empty_key.established_unique_key = Some("".into());
+        assert_eq!(
+            decide_producer_admission(&empty_key),
+            AdmissionVerdict::Invalid {
+                reason: "uniqueness key is empty"
+            }
+        );
+    }
+    #[test]
+    fn closed_world_producer_class_rejects_unknown_or_empty() {
+        assert_eq!(
+            validate_closed_world_producer_class("compiler"),
+            AdmissionVerdict::Valid
+        );
+        assert!(matches!(
+            validate_closed_world_producer_class(""),
+            AdmissionVerdict::Invalid { .. }
+        ));
+        assert!(matches!(
+            validate_closed_world_producer_class("untrusted-plugin"),
             AdmissionVerdict::Invalid { .. }
         ));
     }

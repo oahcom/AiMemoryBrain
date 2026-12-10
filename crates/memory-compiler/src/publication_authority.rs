@@ -12,7 +12,7 @@
 //! (D3); `compiler-stage-contract.md` §8 states "E MUST NOT implement substitute
 //! authorization decisions".
 
-use memory_domain::OpaqueId;
+use memory_domain::{OpaqueId, ScopeRef};
 use memory_store::{MemoryStorage, PublicationState};
 
 use memory_event_store::admission::AdmissionLedgerPort;
@@ -22,6 +22,31 @@ use crate::{
     map_admission_error, CompilerError, ProducerWorkItemId, PublicationAuthority, PublicationProof,
     StagedDerivative, WorkerLease,
 };
+
+/// Authoritative port for resolving `publication_participant_admitted`.
+///
+/// Implementations must fail closed (`Err`) when the authoritative issuer
+/// cannot be reached or returns an indeterminate result.
+pub trait ParticipantAdmissionPort {
+    fn is_participant_admitted(
+        &self,
+        producer_identity: &OpaqueId,
+        scope_refs: &[ScopeRef],
+    ) -> Result<bool, CompilerError>;
+}
+
+/// Authoritative port for resolving `protected_visibility_authorized`.
+///
+/// Implementations must fail closed (`Err`) when the authoritative issuer
+/// cannot be reached or returns an indeterminate result.
+pub trait VisibilityAuthorizationPort {
+    fn is_protected_visibility_authorized(
+        &self,
+        artifact_ref: &OpaqueId,
+        artifact_version: &OpaqueId,
+        scope_refs: &[ScopeRef],
+    ) -> Result<bool, CompilerError>;
+}
 
 /// Adapts the durable admission ledger and the storage preparation row into a
 /// `PublicationProof`.
@@ -37,6 +62,8 @@ where
     storage: &'a dyn MemoryStorage,
     producer_work_item_id: OpaqueId,
     authenticated_principal: OpaqueId,
+    participant_admission_port: Option<&'a dyn ParticipantAdmissionPort>,
+    visibility_authorization_port: Option<&'a dyn VisibilityAuthorizationPort>,
 }
 
 impl<'a, R> AdmissionPublicationAuthority<'a, R>
@@ -54,7 +81,22 @@ where
             storage,
             producer_work_item_id: producer_work_item_id.as_opaque_id().clone(),
             authenticated_principal,
+            participant_admission_port: None,
+            visibility_authorization_port: None,
         }
+    }
+
+    /// Wire authoritative participant-admission and protected-visibility ports
+    /// so the adapter resolves those flags from durable issuers instead of
+    /// defaulting fail-closed to `false`.
+    pub fn with_authority_ports(
+        mut self,
+        participant_admission_port: &'a dyn ParticipantAdmissionPort,
+        visibility_authorization_port: &'a dyn VisibilityAuthorizationPort,
+    ) -> Self {
+        self.participant_admission_port = Some(participant_admission_port);
+        self.visibility_authorization_port = Some(visibility_authorization_port);
+        self
     }
 
     /// Resolve `canonical_commit_confirmed` from the durable record (§4.3).
@@ -114,7 +156,11 @@ where
             .map_err(|_| CompilerError::InvalidIdentity)?;
         let dependency_closure_complete = self
             .admission
-            .dependencies_complete(&artifact_ref, &artifact_version)
+            .dependencies_complete_for_work_item(
+                &artifact_ref,
+                &artifact_version,
+                &self.producer_work_item_id,
+            )
             .map_err(map_admission_error)?;
 
         // D4: the hidden state is durable already, so it is read rather than
@@ -137,6 +183,23 @@ where
         let canonical_commit_confirmed =
             self.canonical_commit_confirmed(staged, &producer_request)?;
 
+        let publication_participant_admitted = match self.participant_admission_port {
+            Some(port) => port.is_participant_admitted(
+                &producer_request.producer_identity,
+                &producer_request.scope_refs,
+            )?,
+            None => false,
+        };
+
+        let protected_visibility_authorized = match self.visibility_authorization_port {
+            Some(port) => port.is_protected_visibility_authorized(
+                &artifact_ref,
+                &artifact_version,
+                &producer_request.scope_refs,
+            )?,
+            None => false,
+        };
+
         Ok(PublicationProof {
             publication_id: staged.publication_id.clone(),
             generation: lease.generation,
@@ -144,13 +207,8 @@ where
             dependency_closure_complete,
             storage_prepared_hidden,
             canonical_commit_confirmed,
-            // OWNER-DECISION-PUBLICATION-RECORD-001 D3: no authoritative issuer
-            // exists for these flags, so the production adapter reports them as
-            // `false` and lets the gate return `Blocked`. They must not be
-            // inferred, defaulted or copied from the test-only authorities that
-            // hardcode `true`.
-            publication_participant_admitted: false,
-            protected_visibility_authorized: false,
+            publication_participant_admitted,
+            protected_visibility_authorized,
         })
     }
 }

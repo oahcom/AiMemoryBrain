@@ -25,7 +25,7 @@
 //!    does not duplicate provenance validation, store provenance records,
 //!    or maintain a parallel ancestry graph.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use memory_domain::{
     scope_set_contains_all, DomainError, Evidence, EvidenceAvailability, EvidenceExtension,
@@ -46,6 +46,9 @@ pub enum EvidenceRejection {
     /// Same identity, different content. Registering both would make the
     /// evidence identity ambiguous, so the second record is refused.
     IdentityConflict { evidence_id: OpaqueId },
+    /// Once an evidence ID is marked forgotten, it can never be resurrected
+    /// back to an attachable or non-forgotten state.
+    ForgottenCannotResurrect { evidence_id: OpaqueId },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -77,6 +80,7 @@ pub struct EvidenceEntry {
 #[derive(Clone, Debug, Default)]
 pub struct EvidenceRegistry {
     evidence: BTreeMap<OpaqueId, EvidenceEntry>,
+    forgotten_ids: BTreeSet<OpaqueId>,
 }
 
 impl EvidenceRegistry {
@@ -98,6 +102,15 @@ impl EvidenceRegistry {
         }
 
         let evidence_id = evidence.evidence_id.clone();
+        if self.forgotten_ids.contains(&evidence_id)
+            && extension.availability != EvidenceAvailability::Forgotten
+        {
+            return RegistrationOutcome::Rejected(EvidenceRejection::ForgottenCannotResurrect {
+                evidence_id,
+            });
+        }
+
+        let is_forgotten = extension.availability == EvidenceAvailability::Forgotten;
         let entry = EvidenceEntry {
             evidence,
             extension,
@@ -111,8 +124,24 @@ impl EvidenceRegistry {
             };
         }
 
-        self.evidence.insert(evidence_id, entry);
+        self.evidence.insert(evidence_id.clone(), entry);
+        if is_forgotten {
+            self.forgotten_ids.insert(evidence_id);
+        }
         RegistrationOutcome::Registered
+    }
+
+    /// Irreversibly mark an evidence identity as forgotten under a forget fence.
+    ///
+    /// If the evidence is already registered, its availability transitions
+    /// monotonically to `EvidenceAvailability::Forgotten`. Future attempts to
+    /// register or replay this identity as non-forgotten are rejected.
+    pub fn mark_forgotten(&mut self, evidence_id: &OpaqueId) -> bool {
+        let newly_forgotten = self.forgotten_ids.insert(evidence_id.clone());
+        if let Some(entry) = self.evidence.get_mut(evidence_id) {
+            entry.extension.availability = EvidenceAvailability::Forgotten;
+        }
+        newly_forgotten
     }
 
     /// Return a registered Evidence entry by its canonical identity.
@@ -213,6 +242,34 @@ impl EvidenceRegistry {
         }
 
         AttachmentDecision::Attach
+    }
+
+    /// Decide whether a Claim may cite this Evidence while also enforcing
+    /// authoritative permission epoch freshness and forget-fence suppression.
+    pub fn attachment_decision_with_authority(
+        &self,
+        evidence_id: &OpaqueId,
+        required_scopes: &[ScopeRef],
+        observed_permission_epoch: u64,
+        authoritative_permission_epoch: u64,
+        forget_fence_active: bool,
+    ) -> AttachmentDecision {
+        if forget_fence_active {
+            return AttachmentDecision::Defer {
+                reason: "forget fence active: evidence attachment suppressed".into(),
+            };
+        }
+        if observed_permission_epoch < authoritative_permission_epoch {
+            return AttachmentDecision::Defer {
+                reason: "stale permission epoch: observed epoch trails authoritative epoch".into(),
+            };
+        }
+        if self.forgotten_ids.contains(evidence_id) {
+            return AttachmentDecision::Defer {
+                reason: "forgotten: source was erased under a forget fence".into(),
+            };
+        }
+        self.attachment_decision_for_scopes(evidence_id, required_scopes)
     }
 }
 

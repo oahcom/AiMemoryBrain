@@ -105,12 +105,17 @@ impl<P: PublicationFencePort> AuthoritativeCompilerFenceGate<P> {
     ///
     /// There is no cross-namespace maximum, so a scope whose namespace carries
     /// no D projection is unaffected by projections recorded elsewhere.
+    ///
+    /// All scopes are scanned before returning a suppression decision so that a
+    /// stale observed watermark on a later scope is never masked by an earlier
+    /// fenced scope.
     fn find_stale_or_fenced(
         &self,
         scope_refs: &[ScopeRef],
         observed_d_fence_generation: u64,
         observed_i_permission_epoch: u64,
     ) -> Result<Option<(String, FenceProjection)>, AuthoritativeCompilerFenceError> {
+        let mut first_fenced: Option<(String, FenceProjection)> = None;
         for scope in scope_refs {
             let Some(projection) = self.fence.fence_projection(&scope.namespace_key)? else {
                 continue;
@@ -127,10 +132,12 @@ impl<P: PublicationFencePort> AuthoritativeCompilerFenceGate<P> {
                 });
             }
 
-            return Ok(Some((scope.namespace_key.clone(), projection)));
+            if first_fenced.is_none() {
+                first_fenced = Some((scope.namespace_key.clone(), projection));
+            }
         }
 
-        Ok(None)
+        Ok(first_fenced)
     }
 }
 

@@ -565,7 +565,16 @@ impl StagingStage {
             return Err(CompilerError::IncompleteDependencyClosure);
         }
 
-        let closure_digest = ordered.into_iter().collect::<Vec<_>>().join("|");
+        // Length-prefixed encoding prevents delimiter collisions such as
+        // `["a|b", "c"]` vs `["a", "b|c"]`.
+        let closure_digest = format!(
+            "len-v1:{}",
+            ordered
+                .into_iter()
+                .map(|id| format!("{}:{}", id.len(), id))
+                .collect::<Vec<_>>()
+                .join(";")
+        );
         let provenance = Provenance {
             source_event_id: input.normalized.event_id.clone(),
             source_payload_digest: input.normalized.provenance.source_payload_digest.clone(),
@@ -605,7 +614,12 @@ pub trait PublicationAuthority {
 pub struct PublicationGate;
 
 impl PublicationGate {
-    pub fn run<A: PublicationAuthority>(
+    /// Evaluates the publication gate while keeping `derivative.visibility == Hidden`.
+    ///
+    /// `MemoryCompiler::compile` and `MemoryCompiler::resume` use this entry point so
+    /// visibility never flips to `Visible` until the durable `final_publication_gate`
+    /// confirms `receipt.visible == true`.
+    pub(crate) fn evaluate_hidden<A: PublicationAuthority>(
         staged: StagedDerivative,
         lease: &WorkerLease,
         current_generation: u64,
@@ -656,13 +670,23 @@ impl PublicationGate {
             });
         }
 
-        let mut published = staged;
-        published.visibility = Visibility::Visible;
-
         Ok(PublishedDerivative {
-            derivative: published,
+            derivative: staged,
             disposition: PublicationDisposition::Published,
         })
+    }
+
+    pub fn run<A: PublicationAuthority>(
+        staged: StagedDerivative,
+        lease: &WorkerLease,
+        current_generation: u64,
+        authority: &mut A,
+    ) -> Result<PublishedDerivative, CompilerError> {
+        let mut result = Self::evaluate_hidden(staged, lease, current_generation, authority)?;
+        if result.disposition == PublicationDisposition::Published {
+            result.derivative.visibility = Visibility::Visible;
+        }
+        Ok(result)
     }
 }
 
@@ -706,6 +730,14 @@ where
         producer_work_item_id: &ProducerWorkItemId,
         authenticated_principal: &OpaqueId,
     ) -> Result<PublishedDerivative, CompilerError> {
+        // Capture the fence watermark BEFORE running any compilation or authority
+        // stages so a forget fence installed mid-compilation cannot be laundered
+        // by re-observing right before `final_publication_gate`.
+        let initial_observation = self
+            .admission
+            .observe_fence()
+            .map_err(map_admission_error)?;
+
         let producer_receipt = self
             .admission
             .producer_receipt(
@@ -723,6 +755,15 @@ where
                 authenticated_principal,
             )
             .map_err(map_admission_error)?;
+        if producer_admission::validate_closed_world_producer_class(
+            &producer_request.producer_class,
+        ) != AdmissionVerdict::Valid
+        {
+            return Err(CompilerError::MissingProducerAdmission);
+        }
+        if lease.operation_id.0 != producer_request.operation_id.as_str() {
+            return Err(CompilerError::InvalidPublicationProof);
+        }
 
         let artifact_ref = OpaqueId::new(staging.derivative_id.0.clone())
             .map_err(|_| CompilerError::InvalidIdentity)?;
@@ -730,7 +771,11 @@ where
             .map_err(|_| CompilerError::InvalidIdentity)?;
         if !self
             .admission
-            .dependencies_complete(&artifact_ref, &artifact_version)
+            .dependencies_complete_for_work_item(
+                &artifact_ref,
+                &artifact_version,
+                producer_work_item_id.as_opaque_id(),
+            )
             .map_err(map_admission_error)?
         {
             return Err(CompilerError::IncompleteDependencyClosure);
@@ -791,7 +836,8 @@ where
             },
             lease.generation,
         )?;
-        let gated = PublicationGate::run(staged, &lease, current_generation, &mut self.authority)?;
+        let mut gated =
+            PublicationGate::evaluate_hidden(staged, &lease, current_generation, &mut self.authority)?;
         if gated.disposition != PublicationDisposition::Published {
             // Preserve the publication gate's typed terminal outcome.
             // In particular, Suppressed must remain distinguishable from
@@ -799,10 +845,6 @@ where
             return Ok(gated);
         }
 
-        let observation = self
-            .admission
-            .observe_fence()
-            .map_err(map_admission_error)?;
         let publication_operation_id = OpaqueId::new(format!(
             "compiler-publication:{}",
             gated.derivative.publication_id.0
@@ -820,8 +862,8 @@ where
                 .map_err(|_| CompilerError::InvalidIdentity)?,
             dependency_receipt_ids,
             permission_epoch: producer_request.permission_epoch,
-            observed_fence_generation: observation.fence_generation,
-            observed_protocol_sequence: observation.protocol_sequence,
+            observed_fence_generation: initial_observation.fence_generation,
+            observed_protocol_sequence: initial_observation.protocol_sequence,
             scope_refs: producer_request.scope_refs,
             request_digest: format!(
                 "compiler-publication:{}:{}:{}",
@@ -837,25 +879,26 @@ where
         if !receipt.visible {
             return Err(CompilerError::PublicationSuppressed);
         }
+        // Flip visibility strictly AFTER durable final_publication_gate confirmation.
+        gated.derivative.visibility = Visibility::Visible;
         Ok(gated)
     }
 
     /// §6.3 recovery entry point.
     ///
-    /// The supplied StagingInput contains the normalized stage result, so this
-    /// reference implementation resumes from that typed result and does not
-    /// repeat ingestion, extraction, or normalization. A missing durable-stage
-    /// marker does not provide an AcceptedEvent to this API; consequently the
-    /// available normalized input is the earliest stage result it can consume.
-    ///
-    /// This is deterministic in-process recovery only. It does not establish
-    /// durable storage, commit-outcome resolution, or production authorization.
+    /// Resumes from a durable post-normalization checkpoint while enforcing the
+    /// exact same fail-closed admission ledger, closed-world producer class,
+    /// dependency closure, fence watermark, and `final_publication_gate` checks
+    /// as `compile()`. Caller-supplied admission booleans and dependency lists
+    /// on `StagingInput` are never trusted and are overwritten from the ledger.
     pub fn resume(
         &mut self,
         execution: &StageExecution,
-        staging: StagingInput,
+        mut staging: StagingInput,
         lease: WorkerLease,
         current_generation: u64,
+        producer_work_item_id: &ProducerWorkItemId,
+        authenticated_principal: &OpaqueId,
     ) -> Result<PublishedDerivative, CompilerError> {
         if execution.state.is_terminal() {
             return Err(CompilerError::IllegalStateTransition);
@@ -873,19 +916,143 @@ where
             return Err(CompilerError::LeaseExpired);
         }
 
+        // Resume consumes normalized output; earlier checkpoints cannot skip
+        // ingestion, extraction, or normalization.
         if !matches!(
             execution.last_durable_stage,
-            None | Some(StageName::Ingestion)
-                | Some(StageName::Extraction)
-                | Some(StageName::Normalization)
+            Some(StageName::Normalization)
                 | Some(StageName::Staging)
                 | Some(StageName::PublicationGate)
         ) {
             return Err(CompilerError::IllegalStateTransition);
         }
 
+        let initial_observation = self
+            .admission
+            .observe_fence()
+            .map_err(map_admission_error)?;
+
+        let producer_receipt = self
+            .admission
+            .producer_receipt(
+                producer_work_item_id.as_opaque_id(),
+                authenticated_principal,
+            )
+            .map_err(map_admission_error)?;
+        if producer_receipt.disposition != admission::RegistrationDisposition::Accepted {
+            return Err(CompilerError::MissingProducerAdmission);
+        }
+        let producer_request = self
+            .admission
+            .producer_request(
+                producer_work_item_id.as_opaque_id(),
+                authenticated_principal,
+            )
+            .map_err(map_admission_error)?;
+        if producer_admission::validate_closed_world_producer_class(
+            &producer_request.producer_class,
+        ) != AdmissionVerdict::Valid
+        {
+            return Err(CompilerError::MissingProducerAdmission);
+        }
+        if lease.operation_id.0 != producer_request.operation_id.as_str() {
+            return Err(CompilerError::InvalidPublicationProof);
+        }
+
+        let artifact_ref = OpaqueId::new(staging.derivative_id.0.clone())
+            .map_err(|_| CompilerError::InvalidIdentity)?;
+        let artifact_version = OpaqueId::new(staging.publication_id.0.clone())
+            .map_err(|_| CompilerError::InvalidIdentity)?;
+        if !self
+            .admission
+            .dependencies_complete_for_work_item(
+                &artifact_ref,
+                &artifact_version,
+                producer_work_item_id.as_opaque_id(),
+            )
+            .map_err(map_admission_error)?
+        {
+            return Err(CompilerError::IncompleteDependencyClosure);
+        }
+        let dependency_entries = self
+            .admission
+            .dependency_entries_for(
+                &artifact_ref,
+                &artifact_version,
+                producer_work_item_id.as_opaque_id(),
+            )
+            .map_err(map_admission_error)?;
+        if dependency_entries.is_empty() {
+            return Err(CompilerError::IncompleteDependencyClosure);
+        }
+        let dependency_ids = dependency_entries
+            .iter()
+            .map(|(request, _)| Identity(request.source_ref.as_str().to_owned()))
+            .collect::<Vec<_>>();
+        let dependency_receipt_ids = dependency_entries
+            .iter()
+            .map(|(_, receipt)| receipt.receipt_id.clone())
+            .collect::<Vec<_>>();
+        let derivation_run_id = dependency_entries[0].0.derivation_run_id.clone();
+        if dependency_entries
+            .iter()
+            .any(|(request, _)| request.derivation_run_id != derivation_run_id)
+        {
+            return Err(CompilerError::IncompleteDependencyClosure);
+        }
+        if producer_request.admission_canonical_commit_cursor.is_none() {
+            return Err(CompilerError::MissingCanonicalCommit);
+        }
+
+        // Overwrite caller-supplied flags and dependency IDs from durable ledger truth.
+        staging.producer_admitted = true;
+        staging.dependency_closure_complete = true;
+        staging.canonical_commit_cursor_recorded = true;
+        staging.dependency_ids = dependency_ids;
+
         let staged = StagingStage::run(staging, lease.generation)?;
-        PublicationGate::run(staged, &lease, current_generation, &mut self.authority)
+        let mut gated =
+            PublicationGate::evaluate_hidden(staged, &lease, current_generation, &mut self.authority)?;
+        if gated.disposition != PublicationDisposition::Published {
+            return Ok(gated);
+        }
+
+        let publication_operation_id = OpaqueId::new(format!(
+            "compiler-publication:{}",
+            gated.derivative.publication_id.0
+        ))
+        .map_err(|_| CompilerError::InvalidIdentity)?;
+        let gate_request = admission::PublicationGateRequest {
+            publication_operation_id: publication_operation_id.clone(),
+            artifact_ref,
+            artifact_version,
+            producer_work_item_id: producer_work_item_id.as_opaque_id().clone(),
+            derivation_run_id,
+            attempt_id: OpaqueId::new(format!("attempt:{}", lease.generation))
+                .map_err(|_| CompilerError::InvalidIdentity)?,
+            lease_id: OpaqueId::new(lease.worker_id.0.clone())
+                .map_err(|_| CompilerError::InvalidIdentity)?,
+            dependency_receipt_ids,
+            permission_epoch: producer_request.permission_epoch,
+            observed_fence_generation: initial_observation.fence_generation,
+            observed_protocol_sequence: initial_observation.protocol_sequence,
+            scope_refs: producer_request.scope_refs,
+            request_digest: format!(
+                "compiler-publication:{}:{}:{}",
+                gated.derivative.publication_id.0,
+                producer_work_item_id.as_opaque_id().as_str(),
+                lease.generation
+            ),
+        };
+        let receipt = self
+            .admission
+            .final_publication_gate(gate_request)
+            .map_err(map_admission_error)?;
+        if !receipt.visible {
+            return Err(CompilerError::PublicationSuppressed);
+        }
+        gated.derivative.visibility = Visibility::Visible;
+        Ok(gated)
     }
 }
 
@@ -1900,9 +2067,18 @@ mod state_tests {
         let mut execution = execution();
         execution.state = ExecutionState::Published;
         execution.lease = Some(worker_lease(1));
+        let work_id = ProducerWorkItemId::new(OpaqueId::new("work-recovery").unwrap());
+        let principal = OpaqueId::new("producer-recovery").unwrap();
 
         assert_eq!(
-            compiler.resume(&execution, staging_input(), worker_lease(1), 1,),
+            compiler.resume(
+                &execution,
+                staging_input(),
+                worker_lease(1),
+                1,
+                &work_id,
+                &principal,
+            ),
             Err(CompilerError::IllegalStateTransition)
         );
         assert_eq!(compiler.authority.calls, 0);
@@ -1918,9 +2094,18 @@ mod state_tests {
         };
         let mut execution = execution();
         execution.lease = Some(worker_lease(1));
+        let work_id = ProducerWorkItemId::new(OpaqueId::new("work-recovery").unwrap());
+        let principal = OpaqueId::new("producer-recovery").unwrap();
 
         assert_eq!(
-            compiler.resume(&execution, staging_input(), worker_lease(1), 2,),
+            compiler.resume(
+                &execution,
+                staging_input(),
+                worker_lease(1),
+                2,
+                &work_id,
+                &principal,
+            ),
             Err(CompilerError::LeaseExpired)
         );
         assert_eq!(compiler.authority.calls, 0);
@@ -1928,11 +2113,62 @@ mod state_tests {
 
     #[test]
     fn resume_from_last_durable_stage_skips_completed_work() {
+        let mut store = admission::AdmissionLedger::new(
+            memory_event_store::testing::InMemoryAdmissionLedger::new(),
+        );
+        let principal = OpaqueId::new("producer-recovery").unwrap();
+        let work_oid = OpaqueId::new("work-recovery").unwrap();
+        let scope = memory_domain::ScopeRef {
+            scope_id: OpaqueId::new("scope-recovery").unwrap(),
+            scope_kind: memory_domain::ScopeKind::User,
+            namespace_key: "user:recovery".into(),
+        };
+        store
+            .register_producer(&principal, "recovery-registry-digest")
+            .unwrap();
+        store
+            .register_producer_work(admission::ProducerRegistrationRequest {
+                producer_work_item_id: work_oid.clone(),
+                producer_class: "compiler".into(),
+                producer_identity: principal.clone(),
+                source_refs: vec![OpaqueId::new("event-1").unwrap()],
+                source_lineage_digest: "lineage-recovery".into(),
+                scope_refs: vec![scope.clone()],
+                operation_id: OpaqueId::new("operation-1").unwrap(),
+                correlation_id: OpaqueId::new("correlation-1").unwrap(),
+                causation_id: None,
+                admission_canonical_commit_cursor: Some(
+                    OpaqueId::new("canonical-commit-recovery").unwrap(),
+                ),
+                canonical_commit_ref: memory_domain::CanonicalCommitRef::pending_d(),
+                observed_fence_cursor: OpaqueId::new("fence-0").unwrap(),
+                permission_epoch: OpaqueId::new("permission-epoch-1").unwrap(),
+                request_digest: "producer-request-recovery".into(),
+                producer_schema_version: "v1".into(),
+            })
+            .unwrap();
+        for (dep_id, source) in [("dep-rec-1", "event-1"), ("dep-rec-2", "source-1")] {
+            store
+                .register_dependency(admission::DependencyRegistrationRequest {
+                    dependency_registration_id: OpaqueId::new(dep_id).unwrap(),
+                    artifact_ref: OpaqueId::new("derivative-recovery").unwrap(),
+                    artifact_version: OpaqueId::new("publication-recovery").unwrap(),
+                    producer_work_item_id: work_oid.clone(),
+                    derivation_run_id: OpaqueId::new("run-recovery").unwrap(),
+                    source_ref: OpaqueId::new(source).unwrap(),
+                    source_version: None,
+                    provenance_ref: OpaqueId::new("provenance-recovery").unwrap(),
+                    scope_refs: vec![scope.clone()],
+                    lineage_digest: "lineage-recovery".into(),
+                    required_dependency_count: 2,
+                    request_digest: format!("digest-{dep_id}"),
+                })
+                .unwrap();
+        }
+        let work_id = ProducerWorkItemId::new(work_oid);
         let mut compiler = MemoryCompiler {
             authority: RecoveryAuthority { calls: 0 },
-            admission: admission::AdmissionLedger::new(
-                memory_event_store::testing::InMemoryAdmissionLedger::new(),
-            ),
+            admission: store,
         };
         let mut execution = execution();
         execution.state = ExecutionState::PublicationAdmission;
@@ -1940,7 +2176,14 @@ mod state_tests {
         execution.lease = Some(worker_lease(1));
 
         let result = compiler
-            .resume(&execution, staging_input(), worker_lease(1), 1)
+            .resume(
+                &execution,
+                staging_input(),
+                worker_lease(1),
+                1,
+                &work_id,
+                &principal,
+            )
             .unwrap();
 
         assert_eq!(result.disposition, PublicationDisposition::Published);
@@ -2318,6 +2561,7 @@ pub mod authoritative_fence;
 
 pub mod producer_admission;
 pub use producer_admission::{
-    decide_producer_admission, AdmissionVerdict, ProducerAdmissionInput, ProducerRegistration,
-    ProducerRegistrationHighWater, SignatureStatus, WriteOrderStatus,
+    decide_producer_admission, validate_closed_world_producer_class, AdmissionVerdict,
+    ProducerAdmissionInput, ProducerRegistration, ProducerRegistrationHighWater, SignatureStatus,
+    WriteOrderStatus, ADMITTED_PRODUCER_CLASSES,
 };

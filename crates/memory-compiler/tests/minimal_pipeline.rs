@@ -102,7 +102,7 @@ fn mixed_candidates() -> Vec<CompilableCandidate> {
             "e-04",
             "fact:revision",
             1,
-            "revision-one-other",
+            "revision-one",
             "dddddddd",
             options(25, ContextTier::P1),
             false,
@@ -233,12 +233,18 @@ fn deduplicates_same_identity_and_revision_with_different_content() {
         false,
     );
 
-    let (retained, dropped) = deduplicate(vec![first, second]).expect("deduplication must succeed");
+    let err = deduplicate(vec![first, second])
+        .expect_err("same (identity, revision) with conflicting content hashes must fail closed");
 
-    assert_eq!(retained.len(), 1);
-    assert_eq!(retained[0].candidate.entry_id, id("e-1"));
-    assert_eq!(dropped.len(), 1);
-    assert_eq!(dropped[0].kept_entry_id, id("e-1"));
+    assert_eq!(
+        err,
+        PipelineError::RevisionContentHashConflict {
+            identity_key: "fact:timezone".to_owned(),
+            revision: 3,
+            first_entry_id: id("e-1"),
+            conflicting_entry_id: id("e-2"),
+        }
+    );
 }
 
 #[test]
