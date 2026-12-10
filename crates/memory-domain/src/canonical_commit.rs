@@ -189,7 +189,7 @@ pub fn is_sha256_hex(value: &str) -> bool {
 /// Enforces:
 /// - year in `0001..=9999` (rejects year `0000`),
 /// - leap second `60` only at `23:59:60`,
-/// - optional fractional seconds bounded to `1..=9` ASCII digits,
+/// - optional fractional seconds of `1+` ASCII digits (`"." 1*DIGIT`),
 /// - UTC `Z` suffix only.
 pub fn is_rfc3339_utc(value: &str) -> bool {
     let bytes = value.as_bytes();
@@ -246,7 +246,9 @@ fn days_in_month(year: u32, month: u32) -> u32 {
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
-        2 if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 => 29,
+        2 if (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400) => {
+            29
+        }
         2 => 28,
         _ => 0,
     }

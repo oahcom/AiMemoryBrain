@@ -164,13 +164,14 @@ fn authorization_decision_data_serde_rejects_bad_fields_and_unknown_fields() {
     }))
     .is_err());
 
-    // >9 fractional digits rejected
+    // Empty fractional seconds rejected (RFC 3339 secfrac requires "." 1*DIGIT);
+    // uses valid PascalCase decision_kind so rejection is strictly from issued_at.
     assert!(serde_json::from_value::<AuthorizationDecisionData>(json!({
         "decision_id": "dec-1",
         "issuer": TEST_DECISION_ISSUER,
         "subject_digest": "a".repeat(64),
-        "issued_at": "2026-06-30T12:00:00.1234567890Z",
-        "decision_kind": "approved"
+        "issued_at": "2026-06-30T12:00:00.Z",
+        "decision_kind": "Approved"
     }))
     .is_err());
 }

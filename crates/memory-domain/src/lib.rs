@@ -2594,6 +2594,7 @@ mod tests {
             Err(DomainError::EmptyRequiredField("integrity_digest"))
         );
 
+        #[allow(deprecated)]
         let evidence = Evidence {
             evidence_id: id("e"),
             source_ref: id("ev"),

@@ -960,6 +960,7 @@ fn dm2_10_evidence_availability_and_scope_enforced_independently() {
         Err(DomainError::EmptyRequiredField("integrity_digest"))
     );
 
+    #[allow(deprecated)]
     let evidence = Evidence {
         evidence_id: id("ev-1"),
         source_ref: id("source-1"),
@@ -1268,6 +1269,7 @@ fn dm2_14_phase1_serialization_remains_compatible() {
         event
     );
 
+    #[allow(deprecated)]
     let evidence = Evidence {
         evidence_id: id("ev-1"),
         source_ref: id("src-1"),
