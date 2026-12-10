@@ -3,8 +3,8 @@ use memory_storage::{CommitRequest, MemoryStorage, StorageError};
 use memory_storage_sqlite::{
     forget::RetrievalMode,
     fts5::{Fts5ConsistencyMode, Fts5SearchRequest},
-    AnchorAuthKey, AntiRollbackAnchor, AuthenticatedFileAnchorSource, CanonicalFenceTargetKind,
-    MonotonicAnchorSource, RestoreOutcome, SqliteMemoryStorage,
+    AnchorAuthKey, AntiRollbackAnchor, AppliedPosition, AuthenticatedFileAnchorSource,
+    CanonicalFenceTargetKind, MonotonicAnchorSource, RestoreOutcome, SqliteMemoryStorage,
 };
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
@@ -386,6 +386,31 @@ fn restore_fenced_blocks_serving_across_reopen_until_verified_activation() {
         reopened.list_changes(None, &[scope()], 10),
         Err(StorageError::PermissionDenied)
     );
+    assert_eq!(
+        reopened.resolve_idempotency("op-v1", "request-v1", &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.projection_gate("proj-1", 1, 1, &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.projection_gate_opaque("proj-1", 1, 1, &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    let pos = AppliedPosition {
+        commit_sequence: 1,
+        d_fence_generation: 1,
+        i_permission_epoch: 1,
+    };
+    assert_eq!(
+        reopened.replica_serving_decision("replica-1", pos),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.replica_serving_decision_verified("replica-1", pos, "d1", "d1"),
+        Err(StorageError::PermissionDenied)
+    );
     let search_req = Fts5SearchRequest {
         partition_id: "default".into(),
         query: "m1".into(),
@@ -432,6 +457,17 @@ fn restore_fenced_blocks_serving_across_reopen_until_verified_activation() {
     assert!(!reopened.is_restore_fenced().unwrap());
     assert_eq!(reopened.read_current(&id("m1"), &[scope()]), Ok(None));
     assert!(reopened.list_changes(None, &[scope()], 10).is_ok());
+    assert!(reopened
+        .resolve_idempotency("op-v1", "request-v1", &[scope()])
+        .is_ok());
+    assert!(reopened.projection_gate("proj-1", 1, 1, &[scope()]).is_ok());
+    assert!(reopened
+        .projection_gate_opaque("proj-1", 1, 1, &[scope()])
+        .is_ok());
+    assert!(reopened.replica_serving_decision("replica-1", pos).is_ok());
+    assert!(reopened
+        .replica_serving_decision_verified("replica-1", pos, "d1", "d1")
+        .is_ok());
     assert!(reopened
         .retrieve(RetrievalMode::LexicalFallback, &search_req, &[scope()])
         .is_ok());

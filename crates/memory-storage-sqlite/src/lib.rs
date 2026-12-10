@@ -1610,6 +1610,7 @@ impl MemoryStorage for SqliteMemoryStorage {
         request_digest: &str,
         scope: &[ScopeRef],
     ) -> Result<Option<CommitReceipt>, StorageError> {
+        self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
         let row = self
             .connection

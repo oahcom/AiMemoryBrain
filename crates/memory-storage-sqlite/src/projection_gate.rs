@@ -158,6 +158,7 @@ impl super::SqliteMemoryStorage {
         required_d_fence_generation: u64,
         scope: &[ScopeRef],
     ) -> Result<ProjectionGateDecision, StorageError> {
+        self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
         let row: Option<(i64, i64, i64, String, i64)> = self
             .connection
