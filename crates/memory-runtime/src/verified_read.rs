@@ -469,7 +469,7 @@ impl VerifiedReadAuthority {
             fence_cursor: Some(fence_cursor),
             commit_cursor: Some(commit_cursor),
             index_generation: None,
-            restore_fence_state: Some(RestoreFenceState::Clear),
+            restore_fence_state: None,
         }
     }
 

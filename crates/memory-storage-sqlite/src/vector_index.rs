@@ -480,10 +480,10 @@ impl SqliteVectorIndex {
             return Err(VectorIndexError::GenerationMismatch);
         }
 
+        let expected_dim =
+            Self::load_embedding_dim_from(transaction, &recovered_watermark.partition_id)?;
+        let mut observed_dim: Option<usize> = expected_dim;
         {
-            let expected_dim =
-                Self::load_embedding_dim_from(transaction, &recovered_watermark.partition_id)?;
-            let mut observed_dim: Option<usize> = expected_dim;
             let mut statement = transaction.prepare(
                 "SELECT memory_id, version_id, scope_refs_json, embedding_json,
                         canonical_cursor, forget_fence_cursor, permission_epoch
@@ -566,20 +566,28 @@ impl SqliteVectorIndex {
         transaction.execute(
             "INSERT INTO vector_watermarks (
                 partition_id, applied_through, applied_fence_cursor,
-                permission_epoch, verified_generation, has_gap
-             ) VALUES (?1, ?2, ?3, ?4, ?5, 0)
+                permission_epoch, verified_generation, has_gap, embedding_dim
+             ) VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6)
              ON CONFLICT(partition_id) DO UPDATE SET
                 applied_through = excluded.applied_through,
                 applied_fence_cursor = excluded.applied_fence_cursor,
                 permission_epoch = excluded.permission_epoch,
                 verified_generation = excluded.verified_generation,
-                has_gap = 0",
+                has_gap = 0,
+                embedding_dim = COALESCE(vector_watermarks.embedding_dim, excluded.embedding_dim)",
             params![
                 recovered_watermark.partition_id,
                 applied_through,
                 applied_fence_cursor,
                 permission_epoch,
                 verified_generation,
+                observed_dim
+                    .map(|dim| {
+                        i64::try_from(dim).map_err(|_| {
+                            VectorIndexError::CorruptedEntry("embedding_dim exceeds i64".to_owned())
+                        })
+                    })
+                    .transpose()?,
             ],
         )?;
 

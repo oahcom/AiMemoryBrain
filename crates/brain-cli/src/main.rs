@@ -2753,11 +2753,23 @@ fn gate_candidates_with_activation_policy_and_cursors(
     // Proving an empty store requires a D-issued signing channel. That channel
     // is currently unavailable to the CLI, so treating zero watermarks as
     // proof of an empty store is unsafe. This remains a Phase 2 gap.
+    let commit_cursor_authority = if authority.required_commit_cursor > 0 {
+        CommitCursorAuthority::RequirePositive
+    } else if let Some(snapshot_cursor) = candidate_commit_cursors
+        .and_then(|cursors| cursors.iter().copied().max())
+        .filter(|cursor| *cursor > 0)
+    {
+        CommitCursorAuthority::RequireCommittedWithinSnapshot {
+            snapshot_cursor: CanonicalCommitCursor::new(snapshot_cursor),
+        }
+    } else {
+        CommitCursorAuthority::RequirePositive
+    };
     let gate = ActivationGateContext::new(
         required_scopes,
         PermissionEpoch::new(authority.required_permission_epoch),
         CanonicalCommitCursor::new(authority.required_commit_cursor),
-        CommitCursorAuthority::RequirePositive,
+        commit_cursor_authority,
         ForgetFenceCursor::new(authority.active_forget_fence_cursor),
         authority.fenced_memory_ids.clone(),
         verified_index_gap_state,
@@ -4253,7 +4265,7 @@ mod tests {
         candidate.epistemic_qualifiers.push("Disputed".to_owned());
 
         let decision = activation_test_decision(&candidate, 1);
-        assert_eq!(decision.outcome, ActivationOutcome::RecommendNow);
+        assert_eq!(decision.outcome, ActivationOutcome::RequireExplicitRecall);
         assert!(decision.reason_codes.contains(
             &memory_runtime::activation_policy::ActivationReasonCode::UnresolvedConflictPreserved
         ));

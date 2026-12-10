@@ -351,6 +351,8 @@ fn linux_seccomp_rejects_each_missing_required_syscall() {
         "sendmsg",
         "recvmsg",
         "fork",
+        "vfork",
+        "clone",
         "dup",
         "dup2",
         "dup3",
