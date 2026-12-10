@@ -38,3 +38,16 @@ cargo bench -p brain-bench --bench nt10
 The separate `core`, `concurrency`, and `nt10` targets are declared
 independently in `Cargo.toml`; use `--bench nt10` to run the nine NT-10
 scenarios documented above.
+
+## 3. Cognitive Memory Evaluation Suite
+
+The offline `cognitive_eval` target evaluates retrieval fidelity against an
+Okapi BM25 baseline, temporal separation, knowledge update accuracy,
+abstention on unanswerable/forgotten queries, selective forgetting and scope
+isolation, context byte-budget Pareto efficiency, and deterministic dual-domain
+SHA-256 + RFC 8785 JCS snapshot digests (`aimba-eval-snapshot/jcs-v1`):
+
+```bash
+cargo test -p brain-bench --test cognitive_eval_regression
+cargo bench -p brain-bench --bench cognitive_eval -- --quick
+```

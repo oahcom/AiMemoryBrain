@@ -5,6 +5,14 @@ edition = "2021"
 license = "UNLICENSED"
 publish = false
 
+[dependencies]
+memory-context = { path = "../../crates/memory-context" }
+memory-domain = { path = "../../crates/memory-domain" }
+memory-storage-sqlite = { path = "../../crates/memory-storage-sqlite" }
+memory-store = { path = "../../crates/memory-store" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
 [dev-dependencies]
 bmcp-server = { path = "../../crates/bmcp-server" }
 memory-compiler = { path = "../../crates/memory-compiler" }
@@ -24,4 +32,8 @@ harness = false
 
 [[bench]]
 name = "nt10"
+harness = false
+
+[[bench]]
+name = "cognitive_eval"
 harness = false
