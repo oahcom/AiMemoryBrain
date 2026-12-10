@@ -290,6 +290,7 @@ impl SqliteMemoryStorage {
         request: &Fts5SearchRequest,
         scope: &[ScopeRef],
     ) -> Result<Fts5SearchResponse, StorageError> {
+        self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
 
         // D Authority, not the local Storage Fence projection, decides whether

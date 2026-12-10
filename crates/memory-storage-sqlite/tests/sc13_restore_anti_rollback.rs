@@ -1,8 +1,9 @@
 use memory_domain::{Memory, MemoryLifecycle, MemoryVersion, OpaqueId, ScopeKind, ScopeRef};
 use memory_storage::{CommitRequest, MemoryStorage, StorageError};
 use memory_storage_sqlite::{
-    AnchorAuthKey, AntiRollbackAnchor, CanonicalFenceTargetKind, RestoreOutcome,
-    SqliteMemoryStorage,
+    fts5::{Fts5ConsistencyMode, Fts5SearchRequest},
+    AnchorAuthKey, AntiRollbackAnchor, AuthenticatedFileAnchorSource, CanonicalFenceTargetKind,
+    MonotonicAnchorSource, RestoreOutcome, SqliteMemoryStorage,
 };
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
@@ -334,4 +335,139 @@ fn rejected_restore_leaves_live_database_unchanged() {
     cleanup(&db);
     cleanup(&backup);
     cleanup(&anchor_path);
+}
+
+#[test]
+fn restore_fenced_blocks_serving_across_reopen_until_verified_activation() {
+    let db = path("fenced-serving");
+    let backup = path("fenced-backup");
+    let anchor_path = anchor_file("fenced");
+
+    {
+        let mut store = open_store(&db);
+        commit_one(&mut store);
+        apply_fence(&db);
+        store.bind_restore_anchor(&initial_anchor()).unwrap();
+    }
+
+    copy_closed(&db, &backup);
+    let key = anchor_key();
+    let source = AuthenticatedFileAnchorSource::new(&anchor_path, &key);
+    source.advance_anchor(&initial_anchor()).unwrap();
+
+    {
+        let mut store = open_store(&db);
+        store
+            .set_restore_fenced("quarantine_before_restore")
+            .unwrap();
+        assert!(store.is_restore_fenced().unwrap());
+    }
+
+    let mut reopened = open_store(&db);
+    assert!(reopened.is_restore_fenced().unwrap());
+    assert_eq!(
+        reopened.read_memory(&id("m1"), &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.read_current(&id("m1"), &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.read_version(&id("m1"), &id("v1"), &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.create_memory(memory(), &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert!(matches!(
+        reopened.search_fts5(
+            &Fts5SearchRequest {
+                partition_id: "default".into(),
+                query: "m1".into(),
+                limit: 5,
+                consistency: Fts5ConsistencyMode::NonStrict,
+            },
+            &[scope()],
+        ),
+        Err(StorageError::PermissionDenied)
+    ));
+
+    let bad_anchor_path = anchor_file("fenced-bad");
+    let bad_source = AuthenticatedFileAnchorSource::new(&bad_anchor_path, &key);
+    assert_eq!(
+        reopened.restore_backup_with_monotonic_source(&backup, &bad_source),
+        Err(StorageError::PermissionDenied)
+    );
+    assert!(reopened.is_restore_fenced().unwrap());
+
+    assert_eq!(
+        reopened.restore_backup_with_monotonic_source(&backup, &source),
+        Ok(RestoreOutcome::Activated)
+    );
+    assert!(!reopened.is_restore_fenced().unwrap());
+    assert_eq!(reopened.read_current(&id("m1"), &[scope()]), Ok(None));
+
+    drop(reopened);
+    cleanup(&db);
+    cleanup(&backup);
+    cleanup(&anchor_path);
+    cleanup(&bad_anchor_path);
+}
+
+struct StaticTestAnchorSource {
+    anchor: AntiRollbackAnchor,
+}
+
+impl MonotonicAnchorSource for StaticTestAnchorSource {
+    fn read_anchor(&self) -> Result<AntiRollbackAnchor, StorageError> {
+        Ok(self.anchor.clone())
+    }
+
+    fn advance_anchor(&self, _anchor: &AntiRollbackAnchor) -> Result<(), StorageError> {
+        Ok(())
+    }
+}
+
+#[test]
+fn monotonic_anchor_source_rejects_invalid_and_stale_external_anchors() {
+    let db = path("monotonic-source");
+    let backup = path("monotonic-backup");
+
+    {
+        let mut store = open_store(&db);
+        commit_one(&mut store);
+        store.bind_restore_anchor(&initial_anchor()).unwrap();
+    }
+    copy_closed(&db, &backup);
+
+    let invalid_source = StaticTestAnchorSource {
+        anchor: AntiRollbackAnchor {
+            anchor_id: "anchor-1".into(),
+            d_fence_generation: 0,
+            i_permission_epoch: 1,
+            d_commit_cursor: 1,
+        },
+    };
+    assert_eq!(
+        SqliteMemoryStorage::validate_restore_candidate_with_source(&backup, &invalid_source),
+        Err(StorageError::PermissionDenied)
+    );
+
+    let mut live = open_store(&db);
+    apply_fence(&db);
+    live.bind_restore_anchor(&current_anchor()).unwrap();
+
+    let stale_source = StaticTestAnchorSource {
+        anchor: initial_anchor(),
+    };
+    assert_eq!(
+        live.restore_backup_with_monotonic_source(&backup, &stale_source),
+        Err(StorageError::StaleVersion)
+    );
+
+    drop(live);
+    cleanup(&db);
+    cleanup(&backup);
 }

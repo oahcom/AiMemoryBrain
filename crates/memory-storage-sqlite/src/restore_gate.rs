@@ -102,6 +102,44 @@ pub enum RestoreOutcome {
     Activated,
 }
 
+/// Independent monotonic state source for anti-rollback restore anchors.
+///
+/// Implementations must authenticate anchor integrity on `read_anchor` and
+/// enforce monotonic non-decreasing `(d_fence_generation, i_permission_epoch,
+/// d_commit_cursor)` progression for a stable `anchor_id` on `advance_anchor`.
+pub trait MonotonicAnchorSource {
+    fn read_anchor(&self) -> Result<AntiRollbackAnchor, StorageError>;
+    fn advance_anchor(&self, anchor: &AntiRollbackAnchor) -> Result<(), StorageError>;
+}
+
+/// File-backed `MonotonicAnchorSource` authenticated with HMAC-SHA256
+/// (`AnchorAuthKey`).
+pub struct AuthenticatedFileAnchorSource<'a> {
+    path: PathBuf,
+    key: &'a AnchorAuthKey,
+}
+
+impl<'a> AuthenticatedFileAnchorSource<'a> {
+    pub fn new(path: impl AsRef<Path>, key: &'a AnchorAuthKey) -> Self {
+        Self {
+            path: path.as_ref().to_path_buf(),
+            key,
+        }
+    }
+}
+
+impl MonotonicAnchorSource for AuthenticatedFileAnchorSource<'_> {
+    fn read_anchor(&self) -> Result<AntiRollbackAnchor, StorageError> {
+        super::SqliteMemoryStorage::read_authenticated_anti_rollback_anchor(&self.path, self.key)
+    }
+
+    fn advance_anchor(&self, anchor: &AntiRollbackAnchor) -> Result<(), StorageError> {
+        super::SqliteMemoryStorage::write_authenticated_anti_rollback_anchor(
+            &self.path, anchor, self.key,
+        )
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 struct AuthenticatedAnchorEnvelope {
     version: u32,
@@ -415,6 +453,29 @@ impl super::SqliteMemoryStorage {
         Ok(matches!(state.as_deref(), Some("RESTORE_FENCED")))
     }
 
+    pub(crate) fn require_not_restore_fenced(&self) -> Result<(), StorageError> {
+        if self.is_restore_fenced()? {
+            return Err(StorageError::PermissionDenied);
+        }
+        Ok(())
+    }
+
+    fn clear_restore_fenced_for_verified_activation(&mut self) -> Result<(), StorageError> {
+        let tx = self.begin_write()?;
+        tx.connection()
+            .execute(
+                "INSERT INTO restore_fence_state(singleton, state, reason, updated_at)
+                 VALUES (1, 'SERVING', 'verified_restore_activated', strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+                 ON CONFLICT(singleton) DO UPDATE SET
+                     state = 'SERVING',
+                     reason = excluded.reason,
+                     updated_at = excluded.updated_at",
+                [],
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        tx.commit()
+    }
+
     pub fn bind_restore_anchor(
         &mut self,
         anchor: &AntiRollbackAnchor,
@@ -545,16 +606,24 @@ impl super::SqliteMemoryStorage {
         anchor_path: impl AsRef<Path>,
         key: &AnchorAuthKey,
     ) -> Result<AnchorBinding, StorageError> {
-        Self::validate_restore_candidate_details_with_key(path, anchor_path, key)
+        let source = AuthenticatedFileAnchorSource::new(anchor_path, key);
+        Self::validate_restore_candidate_with_source(path, &source)
+    }
+
+    pub fn validate_restore_candidate_with_source(
+        path: impl AsRef<Path>,
+        source: &dyn MonotonicAnchorSource,
+    ) -> Result<AnchorBinding, StorageError> {
+        Self::validate_restore_candidate_details_with_source(path, source)
             .map(|(binding, _)| binding)
     }
 
-    fn validate_restore_candidate_details_with_key(
+    fn validate_restore_candidate_details_with_source(
         path: impl AsRef<Path>,
-        anchor_path: impl AsRef<Path>,
-        key: &AnchorAuthKey,
+        source: &dyn MonotonicAnchorSource,
     ) -> Result<(AnchorBinding, (u64, u64, u64)), StorageError> {
-        let anchor = Self::read_authenticated_anti_rollback_anchor(anchor_path, key)?;
+        let anchor = source.read_anchor()?;
+        validate_anchor(&anchor).map_err(|_| StorageError::PermissionDenied)?;
         let connection =
             Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
                 .map_err(|_| StorageError::InvalidSchema)?;
@@ -754,8 +823,16 @@ impl super::SqliteMemoryStorage {
         anchor_path: impl AsRef<Path>,
         key: &AnchorAuthKey,
     ) -> Result<RestoreOutcome, StorageError> {
+        let source = AuthenticatedFileAnchorSource::new(anchor_path, key);
+        self.restore_backup_with_monotonic_source(backup, &source)
+    }
+
+    pub fn restore_backup_with_monotonic_source(
+        &mut self,
+        backup: impl AsRef<Path>,
+        anchor_source: &dyn MonotonicAnchorSource,
+    ) -> Result<RestoreOutcome, StorageError> {
         let backup = backup.as_ref();
-        let anchor_path = anchor_path.as_ref();
 
         let parent = backup.parent().unwrap_or_else(|| Path::new("."));
         let file_name = backup
@@ -794,7 +871,7 @@ impl super::SqliteMemoryStorage {
         }
 
         let validation =
-            Self::validate_restore_candidate_details_with_key(&staging_path, anchor_path, key);
+            Self::validate_restore_candidate_details_with_source(&staging_path, anchor_source);
 
         let (candidate_binding, candidate_watermarks) = match validation {
             Ok(details) => details,
@@ -916,9 +993,13 @@ impl super::SqliteMemoryStorage {
         drop(staging_connection);
         let cleanup_result = remove_staging_files(&staging_path);
 
-        restore_result?;
+        if let Err(error) = restore_result {
+            let _ = self.set_restore_fenced("restore_activation_failed");
+            return Err(error);
+        }
         locking_mode_result?;
         cleanup_result?;
+        self.clear_restore_fenced_for_verified_activation()?;
         Ok(RestoreOutcome::Activated)
     }
 

@@ -1688,3 +1688,95 @@ fn rt14_physical_purge_evidence_matrix() {
     println!("RT14 physical purge evidence matrix: {matrix:#?}");
     println!("RT14_PHYSICAL_PURGE_EVIDENCE_MATRIX_COMPLETE");
 }
+
+#[test]
+fn rt14_restore_fenced_quarantine_blocks_serving_until_verified_activation() {
+    use memory_storage_sqlite::{AuthenticatedFileAnchorSource, MonotonicAnchorSource};
+
+    let paths = Paths::new();
+    let mut store = SqliteMemoryStorage::open(&paths.database).expect("open primary database");
+    seed(&mut store);
+    let commit_cursor = store.canonical_commit_cursor().expect("read commit cursor");
+
+    {
+        let connection = Connection::open(&paths.database).expect("open restore schema");
+        SqliteMemoryStorage::init_restore_anchor_schema(&connection)
+            .expect("init restore anchor schema");
+    }
+
+    let anchor = AntiRollbackAnchor {
+        anchor_id: "rt14-fenced-anchor".to_owned(),
+        d_fence_generation: 1,
+        i_permission_epoch: 1,
+        d_commit_cursor: commit_cursor,
+    };
+    store
+        .bind_restore_anchor(&anchor)
+        .expect("bind restore anchor");
+
+    let t1_sequence = store
+        .forget_t1(&id("rt14-memory"), "rt14-fence-reason", &[scope()])
+        .expect("T1 forget");
+    let t2 = store
+        .forget_t2(&id("rt14-memory"), CANARY.as_bytes())
+        .expect("T2 purge");
+    assert_eq!(t2.canary_hits, 0);
+
+    let current_anchor = AntiRollbackAnchor {
+        anchor_id: "rt14-fenced-anchor".to_owned(),
+        d_fence_generation: t1_sequence as u64,
+        i_permission_epoch: 1,
+        d_commit_cursor: commit_cursor,
+    };
+    store
+        .bind_restore_anchor(&current_anchor)
+        .expect("advance bound anchor");
+
+    let key = AnchorAuthKey::new([0x5A; 32]).unwrap();
+    let source = AuthenticatedFileAnchorSource::new(&paths.anchor, &key);
+    source
+        .advance_anchor(&current_anchor)
+        .expect("write authenticated anchor");
+
+    store
+        .set_restore_fenced("quarantine_during_recovery")
+        .expect("enter restore fence");
+    checkpoint_and_copy(&paths.database, &paths.snapshot);
+
+    assert!(store.is_restore_fenced().unwrap());
+    assert_eq!(
+        store.read_memory(&id("rt14-memory"), &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert!(matches!(
+        store.search_fts5(
+            &Fts5SearchRequest {
+                partition_id: "rt14-partition".into(),
+                query: CANARY.into(),
+                limit: 10,
+                consistency: Fts5ConsistencyMode::NonStrict,
+            },
+            &[scope()],
+        ),
+        Err(StorageError::PermissionDenied)
+    ));
+
+    assert_eq!(
+        store.restore_backup_with_monotonic_source(&paths.snapshot, &source),
+        Ok(RestoreOutcome::Activated)
+    );
+    assert!(!store.is_restore_fenced().unwrap());
+    assert_eq!(store.read_memory(&id("rt14-memory"), &[scope()]), Ok(None));
+    let search = store
+        .search_fts5(
+            &Fts5SearchRequest {
+                partition_id: "rt14-partition".into(),
+                query: CANARY.into(),
+                limit: 10,
+                consistency: Fts5ConsistencyMode::NonStrict,
+            },
+            &[scope()],
+        )
+        .expect("fts5 search after verified activation");
+    assert!(search.hits.is_empty());
+}

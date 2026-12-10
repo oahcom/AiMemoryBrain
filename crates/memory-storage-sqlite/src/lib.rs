@@ -500,6 +500,7 @@ impl SqliteMemoryStorage {
         trust: Option<ContentTrustState>,
         scope: &[ScopeRef],
     ) -> Result<CommitReceipt, StorageError> {
+        self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
         if request.memory_id != request.new_version.memory_id {
             return Err(StorageError::InvalidReference);
@@ -703,6 +704,7 @@ impl SqliteMemoryStorage {
         trust: Option<ContentTrustState>,
         scope: &[ScopeRef],
     ) -> Result<PreparedCommitReceipt, StorageError> {
+        self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
         if request.memory_id != request.new_version.memory_id {
             return Err(StorageError::InvalidReference);
@@ -933,6 +935,7 @@ impl SqliteMemoryStorage {
 
 impl MemoryStorage for SqliteMemoryStorage {
     fn create_memory(&mut self, memory: Memory, scope: &[ScopeRef]) -> Result<(), StorageError> {
+        self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
         memory.validate().map_err(|_| StorageError::InvalidSchema)?;
         if memory.current_version_id.is_some() {
@@ -966,6 +969,7 @@ impl MemoryStorage for SqliteMemoryStorage {
         memory_id: &OpaqueId,
         scope: &[ScopeRef],
     ) -> Result<Option<Memory>, StorageError> {
+        self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
         let row = self
             .connection
@@ -1006,6 +1010,7 @@ impl MemoryStorage for SqliteMemoryStorage {
         memory_id: &OpaqueId,
         scope: &[ScopeRef],
     ) -> Result<Option<MemoryVersion>, StorageError> {
+        self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
         let row = self
             .connection
@@ -1037,6 +1042,7 @@ impl MemoryStorage for SqliteMemoryStorage {
         version_id: &OpaqueId,
         scope: &[ScopeRef],
     ) -> Result<Option<MemoryVersion>, StorageError> {
+        self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
         self.read_version_row(memory_id, version_id, scope)
     }
@@ -1046,6 +1052,7 @@ impl MemoryStorage for SqliteMemoryStorage {
         publication_id: &str,
         scope: &[ScopeRef],
     ) -> Result<Option<PublicationState>, StorageError> {
+        self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
         let row = self
             .connection
@@ -1134,6 +1141,7 @@ impl MemoryStorage for SqliteMemoryStorage {
         version_id: &OpaqueId,
         scope: &[ScopeRef],
     ) -> Result<Option<ContentTrustState>, StorageError> {
+        self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
         // Visibility must be the same predicate read_version_row applies,
         // fence clauses included: a forgotten version cannot still disclose
@@ -1187,6 +1195,7 @@ impl MemoryStorage for SqliteMemoryStorage {
         expected_current_version: Option<OpaqueId>,
         scope: &[ScopeRef],
     ) -> Result<CommitReceipt, StorageError> {
+        self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
         if publication_id.is_empty() {
             return Err(StorageError::InvalidSchema);
@@ -1396,6 +1405,7 @@ impl MemoryStorage for SqliteMemoryStorage {
         reason_digest: &str,
         scope: &[ScopeRef],
     ) -> Result<i64, StorageError> {
+        self.require_not_restore_fenced()?;
         // Single T1 kernel: fence + projection + index erasure + payload
         // tombstone + cleanup-task enqueue in one transaction.
         self.forget_t1(memory_id, reason_digest, scope)
@@ -1408,6 +1418,7 @@ impl MemoryStorage for SqliteMemoryStorage {
         reason_digest: &str,
         scope: &[ScopeRef],
     ) -> Result<i64, StorageError> {
+        self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
 
         if reason_digest.is_empty() {
@@ -4769,7 +4780,8 @@ pub use projection_gate::{
 mod anchor_crypto;
 mod restore_gate;
 pub use restore_gate::{
-    AnchorAuthKey, AnchorBinding, AntiRollbackAnchor, BackupPurgeReceipt, RestoreOutcome,
+    AnchorAuthKey, AnchorBinding, AntiRollbackAnchor, AuthenticatedFileAnchorSource,
+    BackupPurgeReceipt, MonotonicAnchorSource, RestoreOutcome,
 };
 
 mod gid_ledger;
