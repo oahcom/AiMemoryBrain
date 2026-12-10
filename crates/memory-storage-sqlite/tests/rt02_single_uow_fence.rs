@@ -52,6 +52,17 @@ impl Fixture {
             .expect("count FTS documents")
     }
 
+    fn count_document_in_partition(&self, partition_id: &str, memory_id: &str) -> i64 {
+        let connection = Connection::open(&self.path).expect("open partition count connection");
+        connection
+            .query_row(
+                "SELECT COUNT(*) FROM fts5_documents WHERE partition_id = ?1 AND memory_id = ?2",
+                [partition_id, memory_id],
+                |row| row.get(0),
+            )
+            .expect("count FTS documents in partition")
+    }
+
     fn insert_local_projection(&self, memory_id: &str) {
         let connection = Connection::open(&self.path).expect("open projection connection");
         connection
@@ -262,7 +273,11 @@ fn local_projection_neither_vetoes_writes_nor_authorizes_erasure() {
         .rebuild_fts5_index_with_authority("rt02-partition", 0, 0, None)
         .expect("public authority-aware rebuild without snapshot");
 
-    assert_eq!(fixture.count_document("m-local"), 1);
+    assert_eq!(
+        fixture.count_document_in_partition("rt02-partition", "m-local"),
+        1
+    );
+    assert_eq!(fixture.count_document_in_partition("default", "m-local"), 1);
 
     // A local projection alone must not authorize erasure.
     {
@@ -274,7 +289,10 @@ fn local_projection_neither_vetoes_writes_nor_authorizes_erasure() {
         tx.commit().expect("commit no-op erase");
     }
     assert_eq!(fixture.store.erase_and_reindex(&[id("m-local")]), Ok(0));
-    assert_eq!(fixture.count_document("m-local"), 1);
+    assert_eq!(
+        fixture.count_document_in_partition("rt02-partition", "m-local"),
+        1
+    );
 }
 
 fn authoritative_d_fence_gates_writes_rebuild_and_erasure() {

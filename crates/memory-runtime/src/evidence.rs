@@ -1,3 +1,6 @@
+#[cfg(all(feature = "test-fixtures", not(debug_assertions)))]
+compile_error!("`test-fixtures` feature must not be enabled in release builds");
+
 use memory_authorization::forget_fence::{
     FenceOperation, ForgetFence, ForgetFenceError, ForgetFenceState,
 };
@@ -345,24 +348,31 @@ impl CommitEvidence {
         self.canonical_commit
     }
 
-    /// Canonical representation used for cross-evidence scope comparison.
+    /// Canonical length-prefixed representation used for cross-evidence scope
+    /// comparison, preventing delimiter-collision spoofing.
     pub fn canonical_scopes(&self) -> Vec<String> {
-        let mut values: Vec<String> = self
-            .scopes
-            .iter()
-            .map(|scope| {
-                format!(
-                    "{:?}:{}:{}",
-                    scope.scope_kind,
-                    scope.scope_id.as_str(),
-                    scope.namespace_key
-                )
-            })
-            .collect();
+        let mut values: Vec<String> = self.scopes.iter().map(encode_canonical_scope).collect();
         values.sort();
         values.dedup();
         values
     }
+}
+
+/// Length-prefixed canonical encoding for a `ScopeRef` to prevent delimiter
+/// collision attacks (e.g. `scope_id="a:b", ns="c"` vs `scope_id="a", ns="b:c"`).
+pub(crate) fn encode_canonical_scope(scope: &ScopeRef) -> String {
+    let kind = format!("{:?}", scope.scope_kind);
+    let id = scope.scope_id.as_str();
+    let ns = scope.namespace_key.as_str();
+    format!(
+        "{}:{}:{}:{}:{}:{}",
+        kind.len(),
+        kind,
+        id.len(),
+        id,
+        ns.len(),
+        ns
+    )
 }
 
 /// Test-only fence evidence issuer.

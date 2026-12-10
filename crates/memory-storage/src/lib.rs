@@ -16,6 +16,7 @@ pub enum StorageError {
     ScopeMismatch,
     PermissionDenied,
     InvalidSchema,
+    InvalidQuery,
     ProvenanceIncomplete,
     ContentDigestMismatch,
     HistoryUnavailable,

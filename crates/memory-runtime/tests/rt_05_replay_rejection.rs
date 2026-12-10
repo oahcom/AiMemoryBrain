@@ -30,7 +30,7 @@ fn authorization(principal: &str, tenant: &str, scope_id: &str) -> Authorization
         principal,
         tenant,
         vec![scope(scope_id)],
-        AuthorizationOperation::MemoryWriteVersion,
+        AuthorizationOperation::MemoryReadVersion,
         PermissionEpoch::new(EPOCH),
     )
     .expect("valid authorization evidence")
@@ -39,9 +39,9 @@ fn authorization(principal: &str, tenant: &str, scope_id: &str) -> Authorization
 fn fence() -> ForgetFenceEvidence {
     issue_fence_for_test(
         memory_authorization::AuthorizationResourceRef::new("memory-a").expect("valid resource"),
-        FenceOperation::Write,
+        FenceOperation::Read,
         PermissionEpoch::new(EPOCH),
-        FENCE,
+        COMMIT,
     )
     .expect("valid fence evidence")
 }
@@ -198,6 +198,15 @@ impl memory_runtime::VerifiedIndexAuthority for Rt05AuthorityPorts {
     }
 }
 
+impl memory_runtime::RestoreFenceAuthority for Rt05AuthorityPorts {
+    fn restore_fence_state(
+        &self,
+        _principal: &memory_runtime::ResolvedPrincipal,
+    ) -> memory_runtime::AuthorityPortResult<memory_runtime::RestoreFenceState> {
+        Ok(memory_runtime::RestoreFenceState::Clear)
+    }
+}
+
 struct Rt05PartitionRegistry;
 
 impl memory_runtime::TrustedPartitionRegistry for Rt05PartitionRegistry {
@@ -243,9 +252,10 @@ fn rt05_verified_read_fixture() -> (
         generation: VerifiedIndexGeneration(3),
     };
 
-    let authority = VerifiedReadAuthorityFactory::new(&ports, &ports, &ports, &ports, &ports)
-        .build(&request)
-        .expect("trusted RT-05 authority fixture");
+    let authority =
+        VerifiedReadAuthorityFactory::new(&ports, &ports, &ports, &ports, &ports, &ports)
+            .build(&request)
+            .expect("trusted RT-05 authority fixture");
 
     let registry = Rt05PartitionRegistry;
 
@@ -257,7 +267,7 @@ fn rt05_verified_read_fixture() -> (
             applied_fence_cursor: Some(ForgetFenceCursor::new(FENCE)),
             permission_epoch: Some(PermissionEpoch::new(EPOCH)),
             applied_lifecycle_cursor: None,
-            index_generation: 0,
+            index_generation: 3,
             schema_version: None,
             has_gap: false,
         },
@@ -268,7 +278,7 @@ fn rt05_verified_read_fixture() -> (
             applied_fence_cursor: Some(ForgetFenceCursor::new(FENCE)),
             permission_epoch: Some(PermissionEpoch::new(EPOCH)),
             applied_lifecycle_cursor: None,
-            index_generation: 0,
+            index_generation: 3,
             schema_version: None,
             has_gap: false,
         },
@@ -349,17 +359,17 @@ fn rt05_seven_dimension_binding_replay_rejected() {
         Err(EvidenceVerificationError::ScopeMismatch)
     );
 
-    let read_authorization = issue_authorization_for_test(
+    let write_authorization = issue_authorization_for_test(
         "alice",
         "tenant-a",
         vec![scope("scope-a")],
-        AuthorizationOperation::MemoryReadVersion,
+        AuthorizationOperation::MemoryWriteVersion,
         PermissionEpoch::new(EPOCH),
     )
-    .expect("valid read authorization fixture");
+    .expect("valid write authorization fixture");
 
     assert_eq!(
-        VerifiedReadAuthority::verify(&read_authorization, &base_fence, &base_commit,),
+        VerifiedReadAuthority::verify(&write_authorization, &base_fence, &base_commit,),
         Err(EvidenceVerificationError::OperationMismatch)
     );
 
@@ -384,7 +394,7 @@ fn rt05_seven_dimension_binding_replay_rejected() {
 
     let blocked_fence = issue_fence_for_test_state(
         memory_authorization::AuthorizationResourceRef::new("memory-a").expect("valid resource"),
-        FenceOperation::Write,
+        FenceOperation::Read,
         PermissionEpoch::new(EPOCH),
         COMMIT,
         ForgetFenceState::Active,
@@ -397,9 +407,9 @@ fn rt05_seven_dimension_binding_replay_rejected() {
 
     let fence_ahead_of_commit = issue_fence_for_test(
         memory_authorization::AuthorizationResourceRef::new("memory-a").expect("valid resource"),
-        FenceOperation::Write,
+        FenceOperation::Read,
         PermissionEpoch::new(EPOCH),
-        COMMIT + 1,
+        COMMIT - 1,
     )
     .expect("valid fence fixture ahead of commit");
 

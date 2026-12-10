@@ -65,8 +65,8 @@ fn scope_predicate_drops_out_of_scope_candidates() {
         candidate("m1", "v1", "trusted", 2),
         candidate("m2", "v1", "other", 2),
     ]);
-    assert_eq!(batch.candidates.len(), 1);
-    assert_eq!(batch.candidates[0].memory_id, "m1");
+    assert_eq!(batch.candidates().len(), 1);
+    assert_eq!(batch.candidates()[0].memory_id, "m1");
 }
 
 #[test]
@@ -123,7 +123,7 @@ fn exact_pair_dedup_preserves_distinct_versions() {
         candidate("m1", "v1", "trusted", 2),
         candidate("m1", "v2", "trusted", 2),
     ]);
-    assert_eq!(batch.candidates.len(), 2);
+    assert_eq!(batch.candidates().len(), 2);
 }
 
 #[test]
@@ -141,12 +141,12 @@ fn unknown_checkpoint_authority_fails_closed() {
 
 #[test]
 fn unknown_final_authority_fails_closed() {
+    let mut checkpoint = SuppressionCheckpoint::default();
+    let checked =
+        apply_suppression_checkpoint(generated(&[]), &mut checkpoint, &authority(1, &[], 2))
+            .unwrap();
     assert_eq!(
-        emit_results(
-            CheckedBatch { candidates: vec![] },
-            &SuppressionCheckpoint::default(),
-            &SuppressionAuthorityState::Unknown
-        ),
+        emit_results(checked, &checkpoint, &SuppressionAuthorityState::Unknown),
         Err(RuntimeSuppressionError::AuthorityIndeterminate)
     );
 }
@@ -160,8 +160,8 @@ fn fenced_memory_is_suppressed_and_recorded() {
         &authority(1, &["m1"], 2),
     )
     .unwrap();
-    assert!(checked.candidates.is_empty());
-    assert!(checkpoint.suppressed_memory_ids.contains("m1"));
+    assert!(checked.candidates().is_empty());
+    assert!(checkpoint.suppressed_memory_ids().contains("m1"));
 }
 
 #[test]
@@ -179,7 +179,7 @@ fn suppression_is_monotonic_when_fence_list_omits_memory() {
         &authority(2, &[], 2),
     )
     .unwrap();
-    assert!(checked.candidates.is_empty());
+    assert!(checked.candidates().is_empty());
 }
 
 #[test]
@@ -212,8 +212,8 @@ fn stale_permission_epoch_is_suppressed() {
         &authority(1, &[], 2),
     )
     .unwrap();
-    assert!(checked.candidates.is_empty());
-    assert!(checkpoint.suppressed_memory_ids.contains("m1"));
+    assert!(checked.candidates().is_empty());
+    assert!(checkpoint.suppressed_memory_ids().contains("m1"));
 }
 
 #[test]

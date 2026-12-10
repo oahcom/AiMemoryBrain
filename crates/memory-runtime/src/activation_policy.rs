@@ -41,13 +41,21 @@ pub enum ActivationReasonCode {
     IndexGapStateUnknown,
     LifecycleIneligible,
     ExpiredFreshness,
+    InvalidTokenEstimate,
+    FutureEvaluationTimestamp,
     ExplicitRecallRequired,
     HighRiskRequiresRecall,
+    LowTrustRequiresRecall,
     UnresolvedConflictPreserved,
     DuplicateAlreadyInContext,
     OverBudgetDeferred,
     LowRelevanceExcluded,
 }
+
+/// Minimum source trust (in milli-units) required before a candidate may be
+/// automatically injected (`RecommendNow`). Candidates below this threshold
+/// require explicit recall.
+pub const MIN_SOURCE_TRUST_FOR_AUTO_INJECT_MILLI: u16 = 500;
 
 /// Deterministic feature snapshot for one activation candidate.
 ///
@@ -86,18 +94,108 @@ pub struct ActivationCandidate {
 }
 
 /// Authority and freshness boundary for a single evaluation batch.
+///
+/// All fields are private so callers must construct gate contexts through the
+/// validated constructor and cannot disable fail-closed fence proof checks.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ActivationGateContext {
-    pub required_scopes: BTreeSet<String>,
-    pub required_permission_epoch: PermissionEpoch,
-    pub required_commit_cursor: CanonicalCommitCursor,
-    pub commit_cursor_authority: CommitCursorAuthority,
-    pub active_forget_fence_cursor: ForgetFenceCursor,
-    pub fenced_memory_ids: BTreeSet<String>,
-    pub verified_index_gap_state: GapState,
-    pub authority_verified: bool,
-    pub require_candidate_fence_proof: bool,
-    pub now_unix_secs: u64,
+    required_scopes: BTreeSet<String>,
+    required_permission_epoch: PermissionEpoch,
+    required_commit_cursor: CanonicalCommitCursor,
+    commit_cursor_authority: CommitCursorAuthority,
+    active_forget_fence_cursor: ForgetFenceCursor,
+    fenced_memory_ids: BTreeSet<String>,
+    verified_index_gap_state: GapState,
+    authority_verified: bool,
+    now_unix_secs: u64,
+}
+
+impl ActivationGateContext {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        required_scopes: BTreeSet<String>,
+        required_permission_epoch: PermissionEpoch,
+        required_commit_cursor: CanonicalCommitCursor,
+        commit_cursor_authority: CommitCursorAuthority,
+        active_forget_fence_cursor: ForgetFenceCursor,
+        fenced_memory_ids: BTreeSet<String>,
+        verified_index_gap_state: GapState,
+        authority_verified: bool,
+        now_unix_secs: u64,
+    ) -> Self {
+        Self {
+            required_scopes,
+            required_permission_epoch,
+            required_commit_cursor,
+            commit_cursor_authority,
+            active_forget_fence_cursor,
+            fenced_memory_ids,
+            verified_index_gap_state,
+            authority_verified,
+            now_unix_secs,
+        }
+    }
+
+    pub fn required_scopes(&self) -> &BTreeSet<String> {
+        &self.required_scopes
+    }
+
+    pub fn required_permission_epoch(&self) -> PermissionEpoch {
+        self.required_permission_epoch
+    }
+
+    pub fn required_commit_cursor(&self) -> CanonicalCommitCursor {
+        self.required_commit_cursor
+    }
+
+    pub fn commit_cursor_authority(&self) -> CommitCursorAuthority {
+        self.commit_cursor_authority
+    }
+
+    pub fn active_forget_fence_cursor(&self) -> ForgetFenceCursor {
+        self.active_forget_fence_cursor
+    }
+
+    pub fn fenced_memory_ids(&self) -> &BTreeSet<String> {
+        &self.fenced_memory_ids
+    }
+
+    pub fn verified_index_gap_state(&self) -> GapState {
+        self.verified_index_gap_state
+    }
+
+    pub fn authority_verified(&self) -> bool {
+        self.authority_verified
+    }
+
+    pub fn now_unix_secs(&self) -> u64 {
+        self.now_unix_secs
+    }
+
+    pub fn with_fenced_memory_id(mut self, memory_id: impl Into<String>) -> Self {
+        self.fenced_memory_ids.insert(memory_id.into());
+        self
+    }
+
+    pub fn with_verified_index_gap_state(mut self, gap_state: GapState) -> Self {
+        self.verified_index_gap_state = gap_state;
+        self
+    }
+
+    pub fn with_authority_verified(mut self, authority_verified: bool) -> Self {
+        self.authority_verified = authority_verified;
+        self
+    }
+
+    pub fn with_commit_cursor_authority(
+        mut self,
+        required_commit_cursor: CanonicalCommitCursor,
+        commit_cursor_authority: CommitCursorAuthority,
+    ) -> Self {
+        self.required_commit_cursor = required_commit_cursor;
+        self.commit_cursor_authority = commit_cursor_authority;
+        self
+    }
 }
 
 /// Versioned deterministic policy configuration.
@@ -222,7 +320,9 @@ impl ActivationPolicyEngine {
         self.evaluate_with_budget(candidate, gate, self.config.remaining_token_budget)
     }
 
-    /// Evaluate candidates in input order against one shared token budget.
+    /// Evaluate candidates in deterministic priority order (score descending,
+    /// then memory_id ascending, then version_id ascending) against one shared
+    /// token budget, returning decisions aligned to the input slice order.
     ///
     /// Only `RecommendNow` decisions consume budget. Deferred, excluded, and
     /// explicit-recall decisions do not consume it.
@@ -231,20 +331,45 @@ impl ActivationPolicyEngine {
         candidates: &[ActivationCandidate],
         gate: &ActivationGateContext,
     ) -> Vec<ActivationDecision> {
-        let mut remaining_budget = self.config.remaining_token_budget;
-        let mut decisions = Vec::with_capacity(candidates.len());
+        let mut order: Vec<(usize, bool, std::cmp::Reverse<u16>, &str, &str)> = candidates
+            .iter()
+            .enumerate()
+            .map(|(idx, candidate)| {
+                let failed = Self::fail_closed_reason(candidate, gate).is_some();
+                let score = if failed {
+                    0
+                } else {
+                    Self::weighted_score_milli(&candidate.features)
+                };
+                (
+                    idx,
+                    failed,
+                    std::cmp::Reverse(score),
+                    candidate.memory_id.as_str(),
+                    candidate.version_id.as_str(),
+                )
+            })
+            .collect();
+        order.sort_by(|a, b| (a.1, a.2, a.3, a.4).cmp(&(b.1, b.2, b.3, b.4)));
 
-        for candidate in candidates {
+        let mut remaining_budget = self.config.remaining_token_budget;
+        let mut decisions: Vec<Option<ActivationDecision>> = vec![None; candidates.len()];
+
+        for (idx, _, _, _, _) in order {
+            let candidate = &candidates[idx];
             let decision = self.evaluate_with_budget(candidate, gate, remaining_budget);
 
             if decision.outcome == ActivationOutcome::RecommendNow {
                 remaining_budget = remaining_budget.saturating_sub(decision.estimated_tokens);
             }
 
-            decisions.push(decision);
+            decisions[idx] = Some(decision);
         }
 
         decisions
+            .into_iter()
+            .map(|decision| decision.expect("every input candidate is evaluated"))
+            .collect()
     }
 
     fn evaluate_with_budget(
@@ -288,6 +413,7 @@ impl ActivationPolicyEngine {
         let explicit_recall_required = candidate.features.requires_explicit_recall;
         let high_risk =
             candidate.features.risk_sensitivity_milli > self.config.max_risk_for_auto_inject_milli;
+        let unresolved_conflict = candidate.features.has_unresolved_conflict;
 
         if explicit_recall_required {
             reason_codes.push(ActivationReasonCode::ExplicitRecallRequired);
@@ -295,7 +421,7 @@ impl ActivationPolicyEngine {
         if high_risk {
             reason_codes.push(ActivationReasonCode::HighRiskRequiresRecall);
         }
-        if explicit_recall_required || high_risk {
+        if explicit_recall_required || high_risk || unresolved_conflict {
             return self.make_decision(
                 candidate,
                 ActivationOutcome::RequireExplicitRecall,
@@ -322,6 +448,17 @@ impl ActivationPolicyEngine {
             return self.make_decision(
                 candidate,
                 ActivationOutcome::Exclude,
+                reason_codes,
+                score_milli,
+                conflict_warning,
+            );
+        }
+
+        if candidate.features.source_trust_milli < MIN_SOURCE_TRUST_FOR_AUTO_INJECT_MILLI {
+            reason_codes.push(ActivationReasonCode::LowTrustRequiresRecall);
+            return self.make_decision(
+                candidate,
+                ActivationOutcome::RequireExplicitRecall,
                 reason_codes,
                 score_milli,
                 conflict_warning,
@@ -392,7 +529,7 @@ impl ActivationPolicyEngine {
             }
         }
 
-        if gate.require_candidate_fence_proof && candidate.forget_fence_cursor.is_none() {
+        if candidate.forget_fence_cursor.is_none() {
             return Some(ActivationReasonCode::MissingFenceProof);
         }
 
@@ -415,20 +552,14 @@ impl ActivationPolicyEngine {
         match gate.commit_cursor_authority {
             CommitCursorAuthority::RequirePositive => {
                 if candidate.canonical_cursor == CanonicalCommitCursor::new(0)
-                    || (gate.required_commit_cursor != CanonicalCommitCursor::new(0)
-                        && Self::candidate_cursor_exceeds_frontier(
-                            candidate.canonical_cursor,
-                            gate.required_commit_cursor,
-                        ))
+                    || gate.required_commit_cursor == CanonicalCommitCursor::new(0)
+                    || Self::candidate_cursor_exceeds_frontier(
+                        candidate.canonical_cursor,
+                        gate.required_commit_cursor,
+                    )
                 {
                     return Some(ActivationReasonCode::CommitCursorLag);
                 }
-
-                // A zero required cursor means that no canonical D fence
-                // frontier is available for comparison. It is not a synthesized
-                // maximum or a locally minted authority value. Positive candidate
-                // cursors remain eligible; zero candidate cursors remain unknown
-                // and fail closed.
             }
             CommitCursorAuthority::KnownEmptyInitialStore => {
                 let verified_empty_store = gate.authority_verified
@@ -453,9 +584,10 @@ impl ActivationPolicyEngine {
                 // a zero candidate cursor is accepted.
             }
             CommitCursorAuthority::RequireCommittedWithinSnapshot { snapshot_cursor } => {
-                if snapshot_cursor
-                    .cmp_same_partition(gate.required_commit_cursor)
-                    .is_lt()
+                if snapshot_cursor == CanonicalCommitCursor::new(0)
+                    || snapshot_cursor
+                        .cmp_same_partition(gate.required_commit_cursor)
+                        .is_lt()
                 {
                     return Some(ActivationReasonCode::CommitCursorLag);
                 }
@@ -464,15 +596,10 @@ impl ActivationPolicyEngine {
                     return Some(ActivationReasonCode::CommitCursorLag);
                 }
 
-                // The snapshot cursor is the authoritative frontier.
-                // A zero snapshot means no frontier is available for comparison,
-                // not that only a zero candidate can be accepted.
-                if snapshot_cursor != CanonicalCommitCursor::new(0)
-                    && Self::candidate_cursor_exceeds_frontier(
-                        candidate.canonical_cursor,
-                        snapshot_cursor,
-                    )
-                {
+                if Self::candidate_cursor_exceeds_frontier(
+                    candidate.canonical_cursor,
+                    snapshot_cursor,
+                ) {
                     return Some(ActivationReasonCode::CommitCursorLag);
                 }
             }
@@ -480,6 +607,14 @@ impl ActivationPolicyEngine {
 
         if !candidate.features.lifecycle_eligible {
             return Some(ActivationReasonCode::LifecycleIneligible);
+        }
+
+        if candidate.features.estimated_tokens == 0 {
+            return Some(ActivationReasonCode::InvalidTokenEstimate);
+        }
+
+        if candidate.evaluated_at_unix_secs > gate.now_unix_secs {
+            return Some(ActivationReasonCode::FutureEvaluationTimestamp);
         }
 
         if candidate

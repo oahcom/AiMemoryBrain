@@ -24,6 +24,8 @@ pub struct SchemaArtifactFacts {
 pub enum FenceAuthorityState {
     Current(Option<ForgetFenceBinding>),
     Unknown,
+    /// Authority lookup returned malformed or inconsistent binding data.
+    Invalid,
 }
 
 /// Candidate's typed ForgetFence binding, if one was supplied.
@@ -39,6 +41,7 @@ pub enum ActivationDecision {
     RejectedGenerationMismatch,
     RejectedSchemaDefinitionMissing,
     RejectedCurrentnessUnknown,
+    RejectedInvalidBinding,
 }
 
 fn binding_is_complete(binding: &ForgetFenceBinding) -> bool {
@@ -69,15 +72,21 @@ pub fn decide_activation(
         return ActivationDecision::RejectedCurrentnessUnknown;
     };
     if !binding_is_complete(candidate_binding) {
-        return ActivationDecision::RejectedCurrentnessUnknown;
+        return ActivationDecision::RejectedInvalidBinding;
     }
-    let FenceAuthorityState::Current(Some(authority_binding)) = authority else {
-        return ActivationDecision::RejectedCurrentnessUnknown;
+    let authority_binding = match authority {
+        FenceAuthorityState::Current(Some(binding)) => binding,
+        FenceAuthorityState::Current(None) | FenceAuthorityState::Unknown => {
+            return ActivationDecision::RejectedCurrentnessUnknown;
+        }
+        FenceAuthorityState::Invalid => {
+            return ActivationDecision::RejectedInvalidBinding;
+        }
     };
     if !binding_is_complete(authority_binding)
         || !same_binding(candidate_binding, authority_binding)
     {
-        return ActivationDecision::RejectedCurrentnessUnknown;
+        return ActivationDecision::RejectedInvalidBinding;
     }
     if candidate_binding.generation != authority_binding.generation {
         return ActivationDecision::RejectedGenerationMismatch;
@@ -204,7 +213,7 @@ mod tests {
                 FenceAuthorityState::Current(Some(binding("ns", "op", "2"))),
                 false
             ),
-            ActivationDecision::RejectedCurrentnessUnknown
+            ActivationDecision::RejectedInvalidBinding
         );
         assert_eq!(
             decide(
@@ -212,7 +221,19 @@ mod tests {
                 FenceAuthorityState::Current(Some(binding("ns-b", "op", "1"))),
                 false
             ),
-            ActivationDecision::RejectedCurrentnessUnknown
+            ActivationDecision::RejectedInvalidBinding
+        );
+    }
+
+    #[test]
+    fn invalid_authority_state_is_distinguished_from_unknown() {
+        assert_eq!(
+            decide(
+                Some(binding("ns", "op", "2")),
+                FenceAuthorityState::Invalid,
+                false
+            ),
+            ActivationDecision::RejectedInvalidBinding
         );
     }
 

@@ -11,6 +11,48 @@ pub use memory_storage::{IndexPartitionKind, IndexWatermark};
 use rusqlite::{params, Connection, OptionalExtension};
 
 const FTS_SCHEMA_VERSION: &str = "2";
+const DEFAULT_FTS5_PARTITION: &str = "default";
+const MAX_FTS5_QUERY_BYTES: usize = 4096;
+
+/// Compiles an untrusted user search string into a safe FTS5 `MATCH` query.
+///
+/// Every whitespace-delimited token is quoted as a literal FTS5 phrase token
+/// with internal double quotes escaped (`""`), neutralizing FTS5 operators
+/// (`OR`, `AND`, `NOT`, `NEAR`, column prefixes, `*`, `^`, parentheses).
+/// Empty, control-character, or oversized queries fail closed with
+/// `StorageError::InvalidQuery`.
+pub fn compile_fts5_match_query(raw: &str) -> Result<String, StorageError> {
+    if raw.len() > MAX_FTS5_QUERY_BYTES {
+        return Err(StorageError::InvalidQuery);
+    }
+    if raw
+        .chars()
+        .any(|ch| ch.is_control() && !matches!(ch, '\t' | '\n' | '\r'))
+    {
+        return Err(StorageError::InvalidQuery);
+    }
+
+    let tokens: Vec<String> = raw
+        .split_whitespace()
+        .filter(|token| !token.is_empty())
+        .map(|token| {
+            if let Some(prefix) = token.strip_suffix('*') {
+                if !prefix.is_empty() && prefix.chars().any(char::is_alphanumeric) {
+                    let escaped = prefix.replace('"', "\"\"");
+                    return format!("\"{escaped}\"*");
+                }
+            }
+            let escaped = token.replace('"', "\"\"");
+            format!("\"{escaped}\"")
+        })
+        .collect();
+
+    if tokens.is_empty() {
+        return Err(StorageError::InvalidQuery);
+    }
+
+    Ok(tokens.join(" "))
+}
 
 /// Persisted authority facts accompanying one FTS5 partition watermark.
 ///
@@ -50,6 +92,7 @@ pub struct Fts5SearchHit {
     pub memory_id: String,
     pub version_id: String,
     pub content_text: String,
+    pub bm25_score: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -85,13 +128,11 @@ impl SqliteMemoryStorage {
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS fts5_documents (
                  doc_id INTEGER PRIMARY KEY,
+                 partition_id TEXT NOT NULL DEFAULT 'default',
                  memory_id TEXT NOT NULL,
                  version_id TEXT NOT NULL,
                  content_text TEXT NOT NULL
              );
-
-             CREATE UNIQUE INDEX IF NOT EXISTS fts5_documents_target
-             ON fts5_documents(memory_id, version_id);
 
              CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts
              USING fts5(
@@ -141,11 +182,55 @@ impl SqliteMemoryStorage {
         if secure_delete != 1 {
             return Err(StorageError::InvalidSchema);
         }
-        Ok(())
+
+        let has_partition_col: bool = conn
+            .query_row(
+                "SELECT EXISTS(
+                     SELECT 1 FROM pragma_table_info('fts5_documents')
+                     WHERE name = 'partition_id'
+                 )",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+
+        if !has_partition_col {
+            conn.execute_batch(
+                "ALTER TABLE fts5_documents
+                 ADD COLUMN partition_id TEXT NOT NULL DEFAULT 'default';",
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        }
+
+        conn.execute_batch(
+            "DROP INDEX IF EXISTS fts5_documents_target;
+             CREATE UNIQUE INDEX IF NOT EXISTS fts5_documents_partition_target
+             ON fts5_documents(partition_id, memory_id, version_id);
+             CREATE INDEX IF NOT EXISTS fts5_documents_partition_idx
+             ON fts5_documents(partition_id);",
+        )
+        .map_err(|_| StorageError::TransactionUnavailable)
     }
 
     pub fn upsert_fts5_entry(
         &mut self,
+        memory_id: &str,
+        version_id: &str,
+        content_text: &str,
+        scope: &[ScopeRef],
+    ) -> Result<(), StorageError> {
+        self.upsert_fts5_entry_for_partition(
+            DEFAULT_FTS5_PARTITION,
+            memory_id,
+            version_id,
+            content_text,
+            scope,
+        )
+    }
+
+    pub fn upsert_fts5_entry_for_partition(
+        &mut self,
+        partition_id: &str,
         memory_id: &str,
         version_id: &str,
         content_text: &str,
@@ -156,9 +241,10 @@ impl SqliteMemoryStorage {
         // owns the single commit. The adapter body below never commits.
         let authority = SqliteDAuthority;
         let mut tx = SqliteUnitOfWork::begin(&mut self.connection)?;
-        upsert_fts5_entry_in_tx(
+        upsert_fts5_entry_for_partition_in_tx(
             &mut tx,
             &authority,
+            partition_id,
             memory_id,
             version_id,
             content_text,
@@ -279,11 +365,12 @@ impl SqliteMemoryStorage {
 
     pub fn fts5_indexed_match_count(&self, query: &str) -> Result<usize, StorageError> {
         self.require_not_restore_fenced()?;
+        let compiled_query = compile_fts5_match_query(query)?;
         self.connection
             .query_row(
                 "SELECT COUNT(*) FROM memories_fts
                  WHERE memories_fts MATCH ?1",
-                params![query],
+                params![compiled_query],
                 |row| row.get::<_, i64>(0),
             )
             .map(|count| count.max(0) as usize)
@@ -297,12 +384,18 @@ impl SqliteMemoryStorage {
     ) -> Result<Fts5SearchResponse, StorageError> {
         self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
+        if request.partition_id.trim().is_empty() {
+            return Err(StorageError::InvalidQuery);
+        }
+        let compiled_query = compile_fts5_match_query(&request.query)?;
 
         // D Authority, not the local Storage Fence projection, decides whether
         // a candidate is still visible.
         let authority = SqliteDAuthority;
 
         let watermark = self.fts5_watermark(&request.partition_id)?;
+        let partition_authority = self.fts5_partition_authority(&request.partition_id)?;
+        let authority_watermarks = Self::read_watermarks(&self.connection)?;
 
         // The authoritative canonical commit cursor is read from
         // authoritative_canonical_fences; it is not interchangeable with
@@ -322,8 +415,19 @@ impl SqliteMemoryStorage {
             None => true,
         };
 
-        if stale && request.consistency == Fts5ConsistencyMode::Strict {
-            return Err(StorageError::StaleVersion);
+        if request.consistency == Fts5ConsistencyMode::Strict {
+            if stale {
+                return Err(StorageError::StaleVersion);
+            }
+            let Some(auth) = partition_authority.as_ref() else {
+                return Err(StorageError::StaleVersion);
+            };
+            if auth.has_gap
+                || auth.verified_generation == 0
+                || auth.applied_fence_cursor.value() < authority_watermarks.max_d_fence_generation
+            {
+                return Err(StorageError::StaleVersion);
+            }
         }
 
         let limit = request.limit.clamp(1, 1000);
@@ -334,11 +438,24 @@ impl SqliteMemoryStorage {
             .connection
             .prepare(
                 "SELECT d.memory_id, d.version_id, f.content_text,
-                        m.memory_json, m.scope_json
+                        m.memory_json, m.scope_json, bm25(memories_fts) AS rank
                  FROM memories_fts f
                  JOIN fts5_documents d ON d.doc_id = f.rowid
                  JOIN memories m ON m.memory_id = d.memory_id
                  WHERE memories_fts MATCH ?1
+                   AND (
+                       d.partition_id = ?3
+                       OR (
+                           d.partition_id = 'default'
+                           AND NOT EXISTS (
+                               SELECT 1
+                               FROM fts5_documents d2
+                               WHERE d2.partition_id = ?3
+                                 AND d2.memory_id = d.memory_id
+                                 AND d2.version_id = d.version_id
+                           )
+                       )
+                   )
 
                    AND EXISTS (
                        SELECT 1
@@ -375,13 +492,19 @@ impl SqliteMemoryStorage {
                               AND af.target_id = d.version_id)
                    )
 
-                 LIMIT ?3",
+                 ORDER BY rank ASC, d.memory_id ASC
+                 LIMIT ?4",
             )
             .map_err(|_| StorageError::TransactionUnavailable)?;
 
         let rows = stmt
             .query_map(
-                params![request.query, requested_scopes_json, limit as i64],
+                params![
+                    compiled_query,
+                    requested_scopes_json,
+                    request.partition_id,
+                    limit as i64
+                ],
                 |row| {
                     Ok((
                         row.get::<_, String>(0)?,
@@ -389,15 +512,16 @@ impl SqliteMemoryStorage {
                         row.get::<_, String>(2)?,
                         row.get::<_, String>(3)?,
                         row.get::<_, String>(4)?,
+                        row.get::<_, f64>(5)?,
                     ))
                 },
             )
-            .map_err(|_| StorageError::InvalidSchema)?;
+            .map_err(|_| StorageError::InvalidQuery)?;
 
         let mut hits = Vec::new();
 
         for row in rows {
-            let (memory_id, version_id, content_text, memory_json, scope_json) =
+            let (memory_id, version_id, content_text, memory_json, scope_json, bm25_score) =
                 row.map_err(|_| StorageError::TransactionUnavailable)?;
 
             let memory: Memory = Self::decode(&memory_json)?;
@@ -425,6 +549,7 @@ impl SqliteMemoryStorage {
                 memory_id,
                 version_id,
                 content_text,
+                bm25_score,
             });
         }
 
@@ -616,7 +741,30 @@ pub fn upsert_fts5_entry_in_tx(
     content_text: &str,
     scope: &[ScopeRef],
 ) -> Result<(), StorageError> {
+    upsert_fts5_entry_for_partition_in_tx(
+        tx,
+        authority,
+        DEFAULT_FTS5_PARTITION,
+        memory_id,
+        version_id,
+        content_text,
+        scope,
+    )
+}
+
+pub fn upsert_fts5_entry_for_partition_in_tx(
+    tx: &mut ActiveWriteTx<'_>,
+    authority: &dyn DAuthorityPort,
+    partition_id: &str,
+    memory_id: &str,
+    version_id: &str,
+    content_text: &str,
+    scope: &[ScopeRef],
+) -> Result<(), StorageError> {
     SqliteMemoryStorage::validate_scope_set(scope)?;
+    if partition_id.trim().is_empty() {
+        return Err(StorageError::InvalidQuery);
+    }
 
     let connection = tx.connection();
 
@@ -653,8 +801,8 @@ pub fn upsert_fts5_entry_in_tx(
         .query_row(
             "SELECT doc_id, content_text
              FROM fts5_documents
-             WHERE memory_id = ?1 AND version_id = ?2",
-            params![memory_id, version_id],
+             WHERE partition_id = ?1 AND memory_id = ?2 AND version_id = ?3",
+            params![partition_id, memory_id, version_id],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()
@@ -693,9 +841,9 @@ pub fn upsert_fts5_entry_in_tx(
             connection
                 .execute(
                     "INSERT INTO fts5_documents
-                     (memory_id, version_id, content_text)
-                     VALUES (?1, ?2, ?3)",
-                    params![memory_id, version_id, content_text],
+                     (partition_id, memory_id, version_id, content_text)
+                     VALUES (?1, ?2, ?3, ?4)",
+                    params![partition_id, memory_id, version_id, content_text],
                 )
                 .map_err(|_| StorageError::TransactionUnavailable)?;
 
@@ -877,11 +1025,17 @@ pub fn rebuild_fts5_index_with_authority_in_tx(
     if canonical_cursor < 0 || lifecycle_cursor < 0 {
         return Err(StorageError::InvalidSchema);
     }
+    if partition_id.trim().is_empty() {
+        return Err(StorageError::InvalidQuery);
+    }
 
     let connection = tx.connection();
 
     connection
-        .execute("DELETE FROM fts5_documents", [])
+        .execute(
+            "DELETE FROM fts5_documents WHERE partition_id = ?1",
+            params![partition_id],
+        )
         .map_err(|_| StorageError::TransactionUnavailable)?;
 
     let mut entries = Vec::new();
@@ -948,9 +1102,9 @@ pub fn rebuild_fts5_index_with_authority_in_tx(
         connection
             .execute(
                 "INSERT INTO fts5_documents
-                 (memory_id, version_id, content_text)
-                 VALUES (?1, ?2, ?3)",
-                params![memory_id, version_id, content_text],
+                 (partition_id, memory_id, version_id, content_text)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![partition_id, memory_id, version_id, content_text],
             )
             .map_err(|_| StorageError::TransactionUnavailable)?;
     }
@@ -1624,7 +1778,8 @@ mod tests {
             std::slice::from_ref(&scope),
         )
         .unwrap();
-        db.advance_fts5_watermark(&watermark("p", 1, 10, 10))
+        let auth = authority_snapshot(0, 1, 1, false);
+        db.advance_fts5_watermark_with_authority(&watermark("p", 1, 10, 10), Some(&auth))
             .unwrap();
         let result = search(
             &db,
@@ -1693,7 +1848,8 @@ mod tests {
         )
         .unwrap();
 
-        db.advance_fts5_watermark(&watermark("p", 1, 200, 1))
+        let auth = authority_snapshot(100, 1, 1, false);
+        db.advance_fts5_watermark_with_authority(&watermark("p", 1, 200, 1), Some(&auth))
             .unwrap();
 
         let result = search(
@@ -1739,7 +1895,8 @@ mod tests {
         db.apply_authoritative_forget_fence_inner(&marker_fence, std::slice::from_ref(&scope))
             .unwrap();
 
-        db.advance_fts5_watermark(&watermark("p", 1, 10, 1))
+        let auth = authority_snapshot(1, 100, 1, false);
+        db.advance_fts5_watermark_with_authority(&watermark("p", 1, 10, 1), Some(&auth))
             .unwrap();
 
         let result = search(
@@ -2046,5 +2203,125 @@ mod tests {
             db.fts5_partition_authority("bad-generation"),
             Err(StorageError::InvalidSchema)
         );
+    }
+
+    #[test]
+    fn issue28_compile_fts5_match_query_escapes_operators_and_rejects_empty() {
+        assert_eq!(
+            compile_fts5_match_query("   "),
+            Err(StorageError::InvalidQuery)
+        );
+        let compiled =
+            compile_fts5_match_query("content_text:alpha OR NOT \"beta\"*").expect("compiled");
+        assert!(compiled.contains("\"content_text:alpha\""));
+        assert!(compiled.contains("\"OR\""));
+        assert!(compiled.contains("\"NOT\""));
+        assert!(compiled.contains("\"\"\"beta\"\"\"*"));
+    }
+
+    #[test]
+    fn issue28_strict_search_rejects_missing_or_gapped_partition_authority() {
+        let mut db = storage();
+        let scope = scope("s-auth");
+        let wm = IndexWatermark {
+            partition_id: "p-auth".into(),
+            partition_kind: IndexPartitionKind::Fts5,
+            applied_through: CanonicalCommitCursor::new(0),
+            applied_fence_cursor: None,
+            permission_epoch: None,
+            applied_lifecycle_cursor: Some(LifecycleEventCursor::new(0)),
+            index_generation: 1,
+            schema_version: Some(FTS_SCHEMA_VERSION.into()),
+            has_gap: false,
+        };
+        db.advance_fts5_watermark(&wm).unwrap();
+        assert_eq!(
+            db.search_fts5(
+                &Fts5SearchRequest {
+                    partition_id: "p-auth".into(),
+                    query: "hello".into(),
+                    limit: 10,
+                    consistency: Fts5ConsistencyMode::Strict,
+                },
+                &[scope.clone()],
+            )
+            .unwrap_err(),
+            StorageError::StaleVersion
+        );
+
+        db.advance_fts5_watermark_with_authority(
+            &wm,
+            Some(&IndexAuthoritySnapshot {
+                applied_fence_cursor: ForgetFenceCursor::new(0),
+                permission_epoch: PermissionEpoch::new(1),
+                verified_generation: 1,
+                has_gap: true,
+            }),
+        )
+        .unwrap();
+        assert_eq!(
+            db.search_fts5(
+                &Fts5SearchRequest {
+                    partition_id: "p-auth".into(),
+                    query: "hello".into(),
+                    limit: 10,
+                    consistency: Fts5ConsistencyMode::Strict,
+                },
+                &[scope],
+            )
+            .unwrap_err(),
+            StorageError::StaleVersion
+        );
+    }
+
+    #[test]
+    fn issue28_partition_rebuild_does_not_wipe_other_partitions() {
+        let mut db = storage();
+        let scope = scope("s-part");
+        let m = Memory {
+            memory_id: id("m-part"),
+            memory_kind: "knowledge".into(),
+            scope_refs: vec![scope.clone()],
+            current_version_id: None,
+            lifecycle_state: MemoryLifecycle::Active,
+            retention_class: "default".into(),
+            sensitivity: "normal".into(),
+            created_at: "now".into(),
+            updated_at: "now".into(),
+        };
+        db.create_memory(m, &[scope.clone()]).unwrap();
+        let mut tx = db.begin_write().unwrap();
+        upsert_fts5_entry_for_partition_in_tx(
+            &mut tx,
+            &SqliteDAuthority,
+            "part-a",
+            "m-part",
+            "v1",
+            "alpha",
+            &[scope.clone()],
+        )
+        .unwrap();
+        upsert_fts5_entry_for_partition_in_tx(
+            &mut tx,
+            &SqliteDAuthority,
+            "part-b",
+            "m-part",
+            "v1",
+            "beta",
+            &[scope],
+        )
+        .unwrap();
+        tx.commit().unwrap();
+
+        db.rebuild_fts5_index("part-a", 0, 0).unwrap();
+        let part_b_count: i64 = db
+            .connection
+            .query_row(
+                "SELECT COUNT(*) FROM fts5_documents WHERE partition_id = 'part-b'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(part_b_count, 1);
     }
 }

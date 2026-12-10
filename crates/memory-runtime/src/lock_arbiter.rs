@@ -105,7 +105,11 @@ impl<T> Drop for OrderedLockGuard<'_, T> {
         HELD_LOCKS.with(|stack| {
             let mut held = stack.borrow_mut();
             let popped = held.pop();
-            debug_assert_eq!(popped, Some(self.level), "non-LIFO lock release detected");
+            assert_eq!(
+                popped,
+                Some(self.level),
+                "non-LIFO lock release detected: fail-closed lock hierarchy invariant violated"
+            );
         });
     }
 }
@@ -437,6 +441,18 @@ impl WorkerAdmissionCoordinator {
                     );
                     reclaimed.push(wid);
                 }
+                WorkerAdmissionState::Admitted { db_handle_open } if is_crashed => {
+                    if db_handle_open {
+                        l1.open_db_handle_count = l1.open_db_handle_count.saturating_sub(1);
+                    }
+                    l1.workers.insert(
+                        wid.clone(),
+                        WorkerAdmissionState::Reclaimed {
+                            reason: ReclaimReason::HandleCloseCrashP012,
+                        },
+                    );
+                    reclaimed.push(wid);
+                }
                 _ => {}
             }
         }
@@ -462,25 +478,17 @@ impl WorkerAdmissionCoordinator {
         restore_op_id: &str,
         l3_exclusive_mutex: &Mutex<()>,
     ) -> Result<(), ArbitrationError> {
-        {
-            let l1 = OrderedLockGuard::lock(LockLevel::L1, &self.l1_state)?;
-            if !matches!(&l1.restore_state, RestoreState::RestorePending { restore_op_id: id } if id == restore_op_id)
-            {
-                return Err(ArbitrationError::RestoreNotPending);
-            }
-            if l1.open_db_handle_count != 0 {
-                return Err(ArbitrationError::OpenHandlesRemaining(
-                    l1.open_db_handle_count,
-                ));
-            }
-            let _l3 = OrderedLockGuard::lock(LockLevel::L3, l3_exclusive_mutex)?;
-        }
         let mut l1 = OrderedLockGuard::lock(LockLevel::L1, &self.l1_state)?;
+        if !matches!(&l1.restore_state, RestoreState::RestorePending { restore_op_id: id } if id == restore_op_id)
+        {
+            return Err(ArbitrationError::RestoreNotPending);
+        }
         if l1.open_db_handle_count != 0 {
             return Err(ArbitrationError::OpenHandlesRemaining(
                 l1.open_db_handle_count,
             ));
         }
+        let _l3 = OrderedLockGuard::lock(LockLevel::L3, l3_exclusive_mutex)?;
         l1.restore_state = RestoreState::Replacing {
             restore_op_id: restore_op_id.to_owned(),
         };
@@ -555,5 +563,26 @@ impl<T> BoundedExecutor<T> {
     pub fn is_broken(&self) -> Result<bool, ExecutorError> {
         let guard = self.inner.lock().map_err(|_| ExecutorError::Poisoned)?;
         Ok(guard.broken)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn issue28_reap_expired_or_crashed_reclaims_admitted_db_handle_count() {
+        let coord = WorkerAdmissionCoordinator::new(1_000, 1_000);
+        coord.launcher_preregister("w-crash", 1, 100).unwrap();
+        coord.begin_pending_admission("w-crash", true, 110).unwrap();
+        assert_eq!(
+            coord.admit_after_closing_l3_shared("w-crash"),
+            Ok(AdmissionDecision::Admitted)
+        );
+        assert_eq!(coord.open_db_handle_count(), Ok(1));
+
+        let reaped = coord.reap_expired_or_crashed(200, &["w-crash"]).unwrap();
+        assert_eq!(reaped, vec!["w-crash".to_owned()]);
+        assert_eq!(coord.open_db_handle_count(), Ok(0));
     }
 }

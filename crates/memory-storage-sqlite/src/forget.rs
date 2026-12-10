@@ -694,6 +694,7 @@ impl SqliteMemoryStorage {
                 memory_id,
                 version_id,
                 content_text: version_json,
+                bm25_score: 0.0,
             });
 
             if hits.len() >= limit as usize {

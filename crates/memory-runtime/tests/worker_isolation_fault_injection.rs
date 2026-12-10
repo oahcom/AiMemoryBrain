@@ -66,6 +66,7 @@ fn valid_windows_spec() -> LaunchIsolationSpec {
                 active_process_limit: 1,
                 kill_on_job_close: true,
                 breakaway_allowed: false,
+                process_memory_limit_bytes: DEFAULT_WORKER_PROCESS_MEMORY_LIMIT_BYTES,
             },
             handle_inheritance: HandleInheritanceSpec {
                 enabled: true,
@@ -766,7 +767,12 @@ fn windows_creation_flag_constructor_sets_suspended() {
 
 #[test]
 fn windows_job_object_limit_flag_is_active_process() {
-    assert_eq!(job_object_limit_flags(), JOB_OBJECT_LIMIT_ACTIVE_PROCESS);
+    assert_eq!(
+        job_object_limit_flags(),
+        JOB_OBJECT_LIMIT_ACTIVE_PROCESS
+            | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            | JOB_OBJECT_LIMIT_PROCESS_MEMORY
+    );
 }
 
 #[test]

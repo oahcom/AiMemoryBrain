@@ -64,18 +64,52 @@ pub enum SuppressionAuthorityState {
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct SuppressionCheckpoint {
-    pub suppressed_memory_ids: BTreeSet<String>,
-    pub observed_fence_cursor: Option<ForgetFenceCursor>,
+    suppressed_memory_ids: BTreeSet<String>,
+    observed_fence_cursor: Option<ForgetFenceCursor>,
+}
+
+impl SuppressionCheckpoint {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn suppressed_memory_ids(&self) -> &BTreeSet<String> {
+        &self.suppressed_memory_ids
+    }
+
+    pub fn observed_fence_cursor(&self) -> Option<ForgetFenceCursor> {
+        self.observed_fence_cursor
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CandidateBatch {
-    pub candidates: Vec<CandidateRecord>,
+    candidates: Vec<CandidateRecord>,
+}
+
+impl CandidateBatch {
+    pub fn candidates(&self) -> &[CandidateRecord] {
+        &self.candidates
+    }
+
+    pub fn into_candidates(self) -> Vec<CandidateRecord> {
+        self.candidates
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CheckedBatch {
-    pub candidates: Vec<CandidateRecord>,
+    candidates: Vec<CandidateRecord>,
+}
+
+impl CheckedBatch {
+    pub fn candidates(&self) -> &[CandidateRecord] {
+        &self.candidates
+    }
+
+    pub fn into_candidates(self) -> Vec<CandidateRecord> {
+        self.candidates
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -314,7 +348,7 @@ mod verified_suppression_pipeline_tests {
                 applied_fence_cursor: Some(ForgetFenceCursor::new(20)),
                 permission_epoch: Some(PermissionEpoch::new(7)),
                 applied_lifecycle_cursor: None,
-                index_generation: 0,
+                index_generation: 3,
                 schema_version: None,
                 has_gap: false,
             },
@@ -325,7 +359,7 @@ mod verified_suppression_pipeline_tests {
                 applied_fence_cursor: Some(ForgetFenceCursor::new(20)),
                 permission_epoch: Some(PermissionEpoch::new(7)),
                 applied_lifecycle_cursor: None,
-                index_generation: 0,
+                index_generation: 3,
                 schema_version: None,
                 has_gap: false,
             },
@@ -379,9 +413,11 @@ mod verified_suppression_pipeline_tests {
         .unwrap();
 
         assert_eq!(result, vec![candidate("memory-live", 99)]);
-        assert!(checkpoint.suppressed_memory_ids.contains("memory-deleted"));
+        assert!(checkpoint
+            .suppressed_memory_ids()
+            .contains("memory-deleted"));
         assert_eq!(
-            checkpoint.observed_fence_cursor,
+            checkpoint.observed_fence_cursor(),
             Some(ForgetFenceCursor::new(20))
         );
     }
@@ -489,7 +525,7 @@ mod verified_suppression_pipeline_tests {
     }
 
     #[test]
-    fn candidate_generation_rejects_imbalanced_gap_state() {
+    fn candidate_generation_allows_independent_fence_and_commit_cursors() {
         let filter = RetrievalScopeFilter {
             trusted_scopes: vec!["memory:read".to_owned()],
             principal_id: "alice".to_owned(),
@@ -507,10 +543,7 @@ mod verified_suppression_pipeline_tests {
             has_gap: false,
         };
 
-        assert_eq!(
-            candidate_generation(&filter, &watermark, &[]),
-            Err(RuntimeSuppressionError::IndexGapUnknown)
-        );
+        assert!(candidate_generation(&filter, &watermark, &[]).is_ok());
     }
 
     #[test]

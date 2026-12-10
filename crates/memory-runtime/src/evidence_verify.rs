@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use crate::evidence::{CommitEvidence, ForgetFenceEvidence};
+use crate::evidence::{encode_canonical_scope, CommitEvidence, ForgetFenceEvidence};
 
 use memory_authorization::forget_fence::{FenceOperation, ForgetFenceState};
 use memory_authorization::{AuthorizationEvidence, AuthorizationOperation};
@@ -20,6 +20,7 @@ pub enum EvidenceVerificationError {
     ScopeMismatch,
     OperationMismatch,
     PermissionEpochMismatch,
+    ResourceMismatch,
 
     EpochExpired,
     FenceBlocked,
@@ -50,8 +51,12 @@ fn expected_fence_operation(operation: AuthorizationOperation) -> Option<FenceOp
 }
 
 fn canonical_scopes_equal(authorization: &AuthorizationEvidence, commit: &CommitEvidence) -> bool {
-    let left: BTreeSet<String> = authorization.canonical_scopes().into_iter().collect();
-    let right: BTreeSet<String> = commit.canonical_scopes().into_iter().collect();
+    let left: BTreeSet<String> = authorization
+        .scopes()
+        .iter()
+        .map(encode_canonical_scope)
+        .collect();
+    let right: BTreeSet<String> = commit.scopes().iter().map(encode_canonical_scope).collect();
 
     !left.is_empty() && left == right
 }
@@ -108,8 +113,20 @@ impl VerifiedReadAuthority {
             return Err(EvidenceVerificationError::ScopeMismatch);
         }
 
-        if auth.operation() != commit.operation()
-            || expected_fence_operation(auth.operation()) != Some(fence.operation())
+        if fence.resource().as_str() != commit.memory_id().as_str() {
+            return Err(EvidenceVerificationError::ResourceMismatch);
+        }
+
+        // VerifiedReadAuthority authorizes read operations only; the commit
+        // evidence records the underlying canonical write commit.
+        if expected_fence_operation(auth.operation()) != Some(FenceOperation::Read)
+            || fence.operation() != FenceOperation::Read
+            || !matches!(
+                commit.operation(),
+                AuthorizationOperation::MemoryCreate
+                    | AuthorizationOperation::MemoryWriteVersion
+                    | AuthorizationOperation::MemoryPublishPrepared
+            )
         {
             return Err(EvidenceVerificationError::OperationMismatch);
         }
@@ -143,7 +160,10 @@ impl VerifiedReadAuthority {
             return Err(EvidenceVerificationError::InvalidCanonicalCommit);
         }
 
-        if commit.canonical_commit() < fence.observed_commit() {
+        // The Forget fence observation must be at or ahead of the canonical
+        // commit being read (`commit.canonical_commit() <= fence.observed_commit()`),
+        // otherwise the fence does not cover the commit.
+        if commit.canonical_commit() > fence.observed_commit() {
             return Err(EvidenceVerificationError::CommitBehindFence);
         }
 
@@ -156,7 +176,7 @@ impl VerifiedReadAuthority {
             }
         })?;
 
-        let scopes: BTreeSet<String> = auth.canonical_scopes().into_iter().collect();
+        let scopes: BTreeSet<String> = auth.scopes().iter().map(encode_canonical_scope).collect();
 
         if scopes.is_empty() {
             return Err(EvidenceVerificationError::MissingField);
@@ -258,10 +278,10 @@ mod tests {
                 "alice",
                 "tenant-a",
                 vec![scope("scope-a")],
-                AuthorizationOperation::MemoryWriteVersion,
+                AuthorizationOperation::MemoryReadVersion,
                 EPOCH,
             ),
-            fence(FenceOperation::Write, EPOCH, COMMIT),
+            fence(FenceOperation::Read, EPOCH, COMMIT),
             commit(
                 "alice",
                 "tenant-a",
@@ -287,10 +307,10 @@ mod tests {
             "alice",
             "tenant-a",
             vec![scope("scope-a")],
-            AuthorizationOperation::MemoryWriteVersion,
+            AuthorizationOperation::MemoryReadVersion,
             EPOCH,
         );
-        let fence = fence(FenceOperation::Write, EPOCH, COMMIT);
+        let fence = fence(FenceOperation::Read, EPOCH, COMMIT);
         let commit = commit(
             "bob",
             "tenant-a",
@@ -313,10 +333,10 @@ mod tests {
             "alice",
             "tenant-a",
             vec![scope("scope-a")],
-            AuthorizationOperation::MemoryWriteVersion,
+            AuthorizationOperation::MemoryReadVersion,
             EPOCH,
         );
-        let fence = fence(FenceOperation::Write, EPOCH, COMMIT);
+        let fence = fence(FenceOperation::Read, EPOCH, COMMIT);
         let commit = commit(
             "alice",
             "tenant-b",
@@ -339,10 +359,10 @@ mod tests {
             "alice",
             "tenant-a",
             vec![scope("scope-a")],
-            AuthorizationOperation::MemoryWriteVersion,
+            AuthorizationOperation::MemoryReadVersion,
             EPOCH,
         );
-        let fence = fence(FenceOperation::Write, EPOCH, COMMIT);
+        let fence = fence(FenceOperation::Read, EPOCH, COMMIT);
         let commit = commit(
             "alice",
             "tenant-a",
@@ -368,7 +388,7 @@ mod tests {
             AuthorizationOperation::MemoryWriteVersion,
             EPOCH,
         );
-        let fence = fence(FenceOperation::Read, EPOCH, COMMIT);
+        let fence = fence(FenceOperation::Write, EPOCH, COMMIT);
         let commit = commit(
             "alice",
             "tenant-a",
@@ -391,10 +411,10 @@ mod tests {
             "alice",
             "tenant-a",
             vec![scope("scope-a")],
-            AuthorizationOperation::MemoryWriteVersion,
+            AuthorizationOperation::MemoryReadVersion,
             EPOCH,
         );
-        let fence = fence(FenceOperation::Write, EPOCH, COMMIT);
+        let fence = fence(FenceOperation::Read, EPOCH, COMMIT);
         let commit = commit(
             "alice",
             "tenant-a",
@@ -417,14 +437,14 @@ mod tests {
             "alice",
             "tenant-a",
             vec![scope("scope-a")],
-            AuthorizationOperation::MemoryWriteVersion,
+            AuthorizationOperation::MemoryReadVersion,
             EPOCH,
         );
 
         let fence = issue_fence_for_test_state(
             memory_authorization::AuthorizationResourceRef::new("memory-a")
                 .expect("valid resource"),
-            FenceOperation::Write,
+            FenceOperation::Read,
             PermissionEpoch::new(EPOCH),
             COMMIT,
             ForgetFenceState::Active,
@@ -452,14 +472,14 @@ mod tests {
             "alice",
             "tenant-a",
             vec![scope("scope-a")],
-            AuthorizationOperation::MemoryWriteVersion,
+            AuthorizationOperation::MemoryReadVersion,
             EPOCH,
         );
 
         let fence = issue_fence_for_test_state(
             memory_authorization::AuthorizationResourceRef::new("memory-a")
                 .expect("valid resource"),
-            FenceOperation::Write,
+            FenceOperation::Read,
             PermissionEpoch::new(EPOCH),
             COMMIT,
             ForgetFenceState::Unknown,
@@ -487,10 +507,10 @@ mod tests {
             "alice",
             "tenant-a",
             vec![scope("scope-a")],
-            AuthorizationOperation::MemoryWriteVersion,
+            AuthorizationOperation::MemoryReadVersion,
             EPOCH,
         );
-        let fence = fence(FenceOperation::Write, EPOCH, COMMIT + 1);
+        let fence = fence(FenceOperation::Read, EPOCH, COMMIT - 1);
         let commit = commit(
             "alice",
             "tenant-a",
@@ -513,10 +533,10 @@ mod tests {
             "alice",
             "tenant-a",
             vec![scope("scope-a")],
-            AuthorizationOperation::MemoryWriteVersion,
+            AuthorizationOperation::MemoryReadVersion,
             EPOCH - 1,
         );
-        let fence = fence(FenceOperation::Write, EPOCH, COMMIT);
+        let fence = fence(FenceOperation::Read, EPOCH, COMMIT);
         let commit = commit(
             "alice",
             "tenant-a",
@@ -530,6 +550,74 @@ mod tests {
         assert_eq!(
             VerifiedReadAuthority::verify(&auth, &fence, &commit),
             Err(EvidenceVerificationError::EpochExpired)
+        );
+    }
+
+    #[test]
+    fn resource_mismatch_between_fence_and_commit_is_rejected() {
+        let auth = auth(
+            "alice",
+            "tenant-a",
+            vec![scope("scope-a")],
+            AuthorizationOperation::MemoryReadVersion,
+            EPOCH,
+        );
+        let fence = issue_fence_for_test(
+            memory_authorization::AuthorizationResourceRef::new("memory-other")
+                .expect("valid resource"),
+            FenceOperation::Read,
+            PermissionEpoch::new(EPOCH),
+            COMMIT,
+        )
+        .expect("valid fence fixture");
+        let commit = commit(
+            "alice",
+            "tenant-a",
+            vec![scope("scope-a")],
+            AuthorizationOperation::MemoryWriteVersion,
+            EPOCH,
+            FENCE,
+            COMMIT,
+        );
+
+        assert_eq!(
+            VerifiedReadAuthority::verify(&auth, &fence, &commit),
+            Err(EvidenceVerificationError::ResourceMismatch)
+        );
+    }
+
+    #[test]
+    fn length_prefixed_canonical_scopes_prevent_delimiter_collision() {
+        let left = ScopeRef {
+            scope_id: OpaqueId::new("a:b").expect("valid ID"),
+            scope_kind: ScopeKind::User,
+            namespace_key: "c".to_owned(),
+        };
+        let right = ScopeRef {
+            scope_id: OpaqueId::new("a").expect("valid ID"),
+            scope_kind: ScopeKind::User,
+            namespace_key: "b:c".to_owned(),
+        };
+        let auth = auth(
+            "alice",
+            "tenant-a",
+            vec![left],
+            AuthorizationOperation::MemoryReadVersion,
+            EPOCH,
+        );
+        let fence = fence(FenceOperation::Read, EPOCH, COMMIT);
+        let commit = commit(
+            "alice",
+            "tenant-a",
+            vec![right],
+            AuthorizationOperation::MemoryWriteVersion,
+            EPOCH,
+            FENCE,
+            COMMIT,
+        );
+        assert_eq!(
+            VerifiedReadAuthority::verify(&auth, &fence, &commit),
+            Err(EvidenceVerificationError::ScopeMismatch)
         );
     }
 
@@ -577,7 +665,7 @@ mod tests {
                 applied_fence_cursor: Some(ForgetFenceCursor::new(FENCE)),
                 permission_epoch: Some(PermissionEpoch::new(EPOCH)),
                 applied_lifecycle_cursor: None,
-                index_generation: 0,
+                index_generation: 1,
                 schema_version: None,
                 has_gap: false,
             },
@@ -588,7 +676,7 @@ mod tests {
                 applied_fence_cursor: Some(ForgetFenceCursor::new(FENCE)),
                 permission_epoch: Some(PermissionEpoch::new(EPOCH)),
                 applied_lifecycle_cursor: None,
-                index_generation: 0,
+                index_generation: 1,
                 schema_version: None,
                 has_gap: false,
             },

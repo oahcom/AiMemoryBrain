@@ -6,15 +6,16 @@ use std::path::Path;
 use std::time::Duration;
 
 use memory_domain::{
-    CanonicalCommitCursor, LifecycleEventCursor, Memory, MemoryLifecycle, OpaqueId, ScopeKind,
-    ScopeRef,
+    CanonicalCommitCursor, ForgetFenceCursor, LifecycleEventCursor, Memory, MemoryLifecycle,
+    OpaqueId, PermissionEpoch, ScopeKind, ScopeRef,
 };
-use memory_storage::{MemoryStorage, StorageError};
+use memory_storage::{IndexAuthoritySnapshot, MemoryStorage, StorageError};
 use memory_storage_sqlite::authority::{DAuthorityPort, SqliteDAuthority};
 use memory_storage_sqlite::fts5::{
-    advance_fts5_watermark_in_tx, erase_and_reindex_in_tx, rebuild_fts5_index_in_tx,
-    upsert_fts5_entry_in_tx, Fts5ConsistencyMode, Fts5SearchCompleteness, Fts5SearchRequest,
-    IndexPartitionKind, IndexWatermark,
+    advance_fts5_watermark_in_tx, advance_fts5_watermark_with_authority_in_tx,
+    erase_and_reindex_in_tx, rebuild_fts5_index_in_tx, upsert_fts5_entry_in_tx,
+    Fts5ConsistencyMode, Fts5SearchCompleteness, Fts5SearchRequest, IndexPartitionKind,
+    IndexWatermark,
 };
 use memory_storage_sqlite::uow::{ActiveWriteTx, SqliteUnitOfWork, UowRetryConfig};
 use memory_storage_sqlite::{
@@ -562,8 +563,17 @@ fn rt02_stale_when_cursor_advances_without_generation_change() {
         let mut tx = store
             .begin_write()
             .expect("begin watermark catch-up transaction");
-        advance_fts5_watermark_in_tx(&mut tx, &caught_up_watermark)
-            .expect("advance applied canonical cursor without changing generation");
+        advance_fts5_watermark_with_authority_in_tx(
+            &mut tx,
+            &caught_up_watermark,
+            Some(&IndexAuthoritySnapshot {
+                applied_fence_cursor: ForgetFenceCursor::new(3),
+                permission_epoch: PermissionEpoch::new(1),
+                verified_generation: 7,
+                has_gap: false,
+            }),
+        )
+        .expect("advance applied canonical cursor without changing generation");
         tx.commit().expect("commit watermark catch-up");
     }
 

@@ -1,7 +1,8 @@
 use super::{
     private, AuthorityKnowledge, AuthorityProvider, AuthorityProviderError, CanonicalCommitCursor,
-    ForgetFenceCursor, PermissionEpoch, ResolvedPrincipal, VerifiedAuthorityStamp,
-    VerifiedIndexGeneration, VerifiedReadAuthority, VerifiedReadError, VerifiedReadRequest,
+    ForgetFenceCursor, PermissionEpoch, ResolvedPrincipal, RestoreFenceState,
+    VerifiedAuthorityStamp, VerifiedIndexGeneration, VerifiedReadAuthority, VerifiedReadError,
+    VerifiedReadRequest,
 };
 use std::collections::BTreeSet;
 
@@ -70,6 +71,14 @@ pub trait VerifiedIndexAuthority {
     ) -> AuthorityPortResult<VerifiedIndexGeneration>;
 }
 
+/// Obtains the authoritative restore-fence state for the resolved principal.
+pub trait RestoreFenceAuthority {
+    fn restore_fence_state(
+        &self,
+        principal: &ResolvedPrincipal,
+    ) -> AuthorityPortResult<RestoreFenceState>;
+}
+
 /// Builds provider-issued verified-read authority from trusted runtime ports.
 ///
 /// The factory does not accept caller-supplied stamps or preassembled authority.
@@ -81,6 +90,7 @@ pub struct VerifiedReadAuthorityFactory<'a> {
     forget_fence: &'a dyn ForgetFenceAuthority,
     canonical_commit: &'a dyn CanonicalCommitAuthority,
     verified_index: &'a dyn VerifiedIndexAuthority,
+    restore_fence: &'a dyn RestoreFenceAuthority,
 }
 
 impl<'a> VerifiedReadAuthorityFactory<'a> {
@@ -90,6 +100,7 @@ impl<'a> VerifiedReadAuthorityFactory<'a> {
         forget_fence: &'a dyn ForgetFenceAuthority,
         canonical_commit: &'a dyn CanonicalCommitAuthority,
         verified_index: &'a dyn VerifiedIndexAuthority,
+        restore_fence: &'a dyn RestoreFenceAuthority,
     ) -> Self {
         Self {
             identity,
@@ -97,6 +108,7 @@ impl<'a> VerifiedReadAuthorityFactory<'a> {
             forget_fence,
             canonical_commit,
             verified_index,
+            restore_fence,
         }
     }
 
@@ -139,6 +151,14 @@ impl<'a> VerifiedReadAuthorityFactory<'a> {
         }
         if authority.index_generation != Some(request.index_generation) {
             return Err(VerifiedReadError::IndexGenerationMismatch);
+        }
+        match request.restore_fence_state {
+            RestoreFenceState::Clear => {}
+            RestoreFenceState::RestoreFenced => return Err(VerifiedReadError::RestoreFenceActive),
+            RestoreFenceState::Unknown => return Err(VerifiedReadError::RestoreFenceUnknown),
+        }
+        if authority.restore_fence_state != Some(request.restore_fence_state) {
+            return Err(VerifiedReadError::RestoreFenceMismatch);
         }
 
         Ok(authority)
@@ -233,6 +253,17 @@ impl AuthorityProvider for FactoryProvider<'_, '_> {
             }
         };
 
+        let restore_fence_state = match self.factory.restore_fence.restore_fence_state(&identity) {
+            Ok(value) => value,
+            Err(AuthorityPortError::Unknown) => return Ok(unknown_stamp()),
+            Err(AuthorityPortError::Unavailable) => {
+                return Err(AuthorityProviderError::Unavailable);
+            }
+            Err(AuthorityPortError::Invalid) => {
+                return Err(AuthorityProviderError::InvalidSnapshot);
+            }
+        };
+
         Ok(VerifiedAuthorityStamp {
             knowledge: AuthorityKnowledge::Known,
             principal: Some(identity),
@@ -241,6 +272,7 @@ impl AuthorityProvider for FactoryProvider<'_, '_> {
             fence_cursor: Some(fence_cursor),
             commit_cursor: Some(commit_cursor),
             index_generation: Some(index_generation),
+            restore_fence_state: Some(restore_fence_state),
         })
     }
 }
@@ -254,6 +286,7 @@ fn unknown_stamp() -> VerifiedAuthorityStamp {
         fence_cursor: None,
         commit_cursor: None,
         index_generation: None,
+        restore_fence_state: None,
     }
 }
 
@@ -268,6 +301,7 @@ mod tests {
         ForgetFence,
         CanonicalCommit,
         VerifiedIndex,
+        RestoreFence,
     }
 
     struct MockPorts {
@@ -277,6 +311,7 @@ mod tests {
         fence: ForgetFenceCursor,
         commit: CanonicalCommitCursor,
         generation: VerifiedIndexGeneration,
+        restore_fence_state: RestoreFenceState,
     }
 
     impl MockPorts {
@@ -291,6 +326,7 @@ mod tests {
                 fence: ForgetFenceCursor::new(20),
                 commit: CanonicalCommitCursor::new(100),
                 generation: VerifiedIndexGeneration(3),
+                restore_fence_state: RestoreFenceState::Clear,
             }
         }
 
@@ -302,7 +338,7 @@ mod tests {
         }
 
         fn factory(&self) -> VerifiedReadAuthorityFactory<'_> {
-            VerifiedReadAuthorityFactory::new(self, self, self, self, self)
+            VerifiedReadAuthorityFactory::new(self, self, self, self, self, self)
         }
 
         fn request(&self) -> VerifiedReadRequest {
@@ -374,6 +410,16 @@ mod tests {
         }
     }
 
+    impl RestoreFenceAuthority for MockPorts {
+        fn restore_fence_state(
+            &self,
+            _principal: &ResolvedPrincipal,
+        ) -> AuthorityPortResult<RestoreFenceState> {
+            self.check(Port::RestoreFence)?;
+            Ok(self.restore_fence_state)
+        }
+    }
+
     #[test]
     fn factory_builds_authority_matching_all_six_request_dimensions() {
         let ports = MockPorts::healthy();
@@ -388,6 +434,10 @@ mod tests {
         assert_eq!(authority.fence_cursor, Some(request.fence_cursor));
         assert_eq!(authority.commit_cursor, Some(request.commit_cursor));
         assert_eq!(authority.index_generation, Some(request.index_generation));
+        assert_eq!(
+            authority.restore_fence_state,
+            Some(RestoreFenceState::Clear)
+        );
     }
 
     #[test]
@@ -398,6 +448,7 @@ mod tests {
             Port::ForgetFence,
             Port::CanonicalCommit,
             Port::VerifiedIndex,
+            Port::RestoreFence,
         ];
 
         for port in ports_to_fail {
@@ -422,6 +473,7 @@ mod tests {
             Port::ForgetFence,
             Port::CanonicalCommit,
             Port::VerifiedIndex,
+            Port::RestoreFence,
         ];
 
         for port in ports_to_fail {
@@ -448,6 +500,7 @@ mod tests {
             Port::ForgetFence,
             Port::CanonicalCommit,
             Port::VerifiedIndex,
+            Port::RestoreFence,
         ];
 
         for port in ports_to_fail {

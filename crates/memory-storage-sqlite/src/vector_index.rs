@@ -226,7 +226,8 @@ impl SqliteVectorIndex {
                 applied_fence_cursor INTEGER NOT NULL,
                 permission_epoch INTEGER NOT NULL,
                 verified_generation INTEGER NOT NULL,
-                has_gap INTEGER NOT NULL
+                has_gap INTEGER NOT NULL,
+                embedding_dim INTEGER
             );
 
             CREATE TABLE IF NOT EXISTS vector_documents (
@@ -245,7 +246,49 @@ impl SqliteVectorIndex {
                 ON vector_documents(partition_id);
             ",
         )?;
+        let has_embedding_dim: bool = self.connection.query_row(
+            "SELECT EXISTS(
+                 SELECT 1 FROM pragma_table_info('vector_watermarks')
+                 WHERE name = 'embedding_dim'
+             )",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_embedding_dim {
+            self.connection
+                .execute_batch("ALTER TABLE vector_watermarks ADD COLUMN embedding_dim INTEGER;")?;
+        }
         Ok(())
+    }
+
+    /// Returns the persisted embedding dimension bound to a partition, if any.
+    pub fn partition_embedding_dim(
+        &self,
+        partition_id: &str,
+    ) -> Result<Option<usize>, VectorIndexError> {
+        Self::load_embedding_dim_from(&self.connection, partition_id)
+    }
+
+    fn load_embedding_dim_from(
+        connection: &Connection,
+        partition_id: &str,
+    ) -> Result<Option<usize>, VectorIndexError> {
+        let raw: Option<Option<i64>> = connection
+            .query_row(
+                "SELECT embedding_dim FROM vector_watermarks WHERE partition_id = ?1",
+                params![partition_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        match raw.flatten() {
+            None => Ok(None),
+            Some(dim) if dim > 0 => usize::try_from(dim).map(Some).map_err(|_| {
+                VectorIndexError::CorruptedEntry("embedding_dim exceeds usize".to_owned())
+            }),
+            Some(_) => Err(VectorIndexError::CorruptedEntry(
+                "embedding_dim must be positive".to_owned(),
+            )),
+        }
     }
 
     /// Read-only handle, for callers that need to build a `DAuthorityPort`
@@ -438,8 +481,11 @@ impl SqliteVectorIndex {
         }
 
         {
+            let expected_dim =
+                Self::load_embedding_dim_from(transaction, &recovered_watermark.partition_id)?;
+            let mut observed_dim: Option<usize> = expected_dim;
             let mut statement = transaction.prepare(
-                "SELECT memory_id, scope_refs_json, embedding_json,
+                "SELECT memory_id, version_id, scope_refs_json, embedding_json,
                         canonical_cursor, forget_fence_cursor, permission_epoch
                  FROM vector_documents
                  WHERE partition_id = ?1",
@@ -448,11 +494,12 @@ impl SqliteVectorIndex {
 
             while let Some(row) = rows.next()? {
                 let memory_id: String = row.get(0)?;
-                let scope_refs_json: String = row.get(1)?;
-                let embedding_json: String = row.get(2)?;
-                let canonical_cursor: i64 = row.get(3)?;
-                let forget_fence_cursor_raw: i64 = row.get(4)?;
-                let document_permission_epoch: i64 = row.get(5)?;
+                let version_id: String = row.get(1)?;
+                let scope_refs_json: String = row.get(2)?;
+                let embedding_json: String = row.get(3)?;
+                let canonical_cursor: i64 = row.get(4)?;
+                let forget_fence_cursor_raw: i64 = row.get(5)?;
+                let document_permission_epoch: i64 = row.get(6)?;
 
                 let scope_refs: Vec<ScopeRef> =
                     serde_json::from_str(&scope_refs_json).map_err(|error| {
@@ -480,6 +527,16 @@ impl SqliteVectorIndex {
                         ))
                     })?;
                 validate_embedding(&embedding).map_err(VectorIndexError::CorruptedEntry)?;
+                if let Some(dim) = observed_dim {
+                    if embedding.len() != dim {
+                        return Err(VectorIndexError::CorruptedEntry(format!(
+                            "heterogeneous embedding dimension: expected {dim}, found {}",
+                            embedding.len()
+                        )));
+                    }
+                } else {
+                    observed_dim = Some(embedding.len());
+                }
 
                 let forget_fence_cursor =
                     decoded_integer(forget_fence_cursor_raw, "forget_fence_cursor")?;
@@ -490,6 +547,9 @@ impl SqliteVectorIndex {
                 if authority
                     .is_fenced(transaction, CanonicalFenceTargetKind::Memory, &memory_id)
                     .map_err(|error| VectorIndexError::Sqlite(format!("{error:?}")))?
+                    || authority
+                        .is_fenced(transaction, CanonicalFenceTargetKind::Version, &version_id)
+                        .map_err(|error| VectorIndexError::Sqlite(format!("{error:?}")))?
                 {
                     return Err(VectorIndexError::Forgotten);
                 }
@@ -622,6 +682,26 @@ impl SqliteVectorIndex {
 
         ensure_projection_not_ahead(transaction, partition_id, watermark.verified_generation)?;
 
+        let doc_dim = doc.embedding.len();
+        let persisted_dim = Self::load_embedding_dim_from(transaction, partition_id)?;
+        if let Some(expected_dim) = persisted_dim {
+            if doc_dim != expected_dim {
+                return Err(VectorIndexError::InvalidQuery(format!(
+                    "embedding dimension mismatch: partition expects {expected_dim}, got {doc_dim}"
+                )));
+            }
+        } else {
+            let doc_dim_i64 = i64::try_from(doc_dim).map_err(|_| {
+                VectorIndexError::InvalidQuery("embedding dimension exceeds i64".to_owned())
+            })?;
+            transaction.execute(
+                "UPDATE vector_watermarks
+                 SET embedding_dim = ?1
+                 WHERE partition_id = ?2 AND embedding_dim IS NULL",
+                params![doc_dim_i64, partition_id],
+            )?;
+        }
+
         let existing_cursor: Option<i64> = transaction
             .query_row(
                 "SELECT canonical_cursor
@@ -643,6 +723,13 @@ impl SqliteVectorIndex {
                 doc.memory_id.as_str(),
             )
             .map_err(|error| VectorIndexError::Sqlite(format!("{error:?}")))?
+            || authority
+                .is_fenced(
+                    transaction,
+                    CanonicalFenceTargetKind::Version,
+                    doc.version_id.as_str(),
+                )
+                .map_err(|error| VectorIndexError::Sqlite(format!("{error:?}")))?
         {
             return Err(VectorIndexError::Forgotten);
         }
@@ -727,6 +814,15 @@ impl SqliteVectorIndex {
         if watermark.verified_generation != query.required_verified_generation {
             return Err(VectorIndexError::GenerationMismatch);
         }
+        if let Some(expected_dim) = Self::load_embedding_dim_from(connection, &query.partition_id)?
+        {
+            if query.query_embedding.len() != expected_dim {
+                return Err(VectorIndexError::InvalidQuery(format!(
+                    "embedding dimension mismatch: partition expects {expected_dim}, got {}",
+                    query.query_embedding.len()
+                )));
+            }
+        }
 
         let mut statement = connection.prepare(
             "SELECT d.memory_id, d.version_id, d.scope_refs_json,
@@ -793,7 +889,14 @@ impl SqliteVectorIndex {
                     CanonicalFenceTargetKind::Memory,
                     memory_id.as_str(),
                 )
-                .map_err(|error| VectorIndexError::Sqlite(format!("{error:?}")))?;
+                .map_err(|error| VectorIndexError::Sqlite(format!("{error:?}")))?
+                || authority
+                    .is_fenced(
+                        connection,
+                        CanonicalFenceTargetKind::Version,
+                        version_id.as_str(),
+                    )
+                    .map_err(|error| VectorIndexError::Sqlite(format!("{error:?}")))?;
 
             if is_fenced
                 || canonical_cursor > query.required_commit_cursor
@@ -849,5 +952,29 @@ fn cosine_similarity(left: &[f32], right: &[f32]) -> f32 {
         right_norm += right * right;
     }
 
-    (dot / (left_norm.sqrt() * right_norm.sqrt())) as f32
+    let denom = left_norm.sqrt() * right_norm.sqrt();
+    if !denom.is_finite() || denom <= f64::MIN_POSITIVE {
+        return 0.0;
+    }
+    let raw = dot / denom;
+    if !raw.is_finite() {
+        return 0.0;
+    }
+    raw.clamp(-1.0, 1.0) as f32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn issue28_cosine_similarity_guards_zero_subnormal_and_nan() {
+        assert_eq!(cosine_similarity(&[0.0, 0.0], &[1.0, 0.0]), 0.0);
+        assert_eq!(cosine_similarity(&[f32::MIN_POSITIVE * 1e-10], &[1.0]), 0.0);
+        assert_eq!(cosine_similarity(&[f32::NAN, 1.0], &[1.0, 1.0]), 0.0);
+        assert_eq!(cosine_similarity(&[f32::INFINITY, 1.0], &[1.0, 1.0]), 0.0);
+        let identical = cosine_similarity(&[1.0, 2.0, 3.0], &[1.0, 2.0, 3.0]);
+        assert!((-1.0..=1.0).contains(&identical));
+        assert!((identical - 1.0).abs() < 1e-6);
+    }
 }

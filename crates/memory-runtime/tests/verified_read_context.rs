@@ -4,7 +4,6 @@ use memory_runtime::{
     RetrievalScopeFilter, RuntimeSuppressionError, SuppressionAuthorityState,
     SuppressionCheckpoint,
 };
-use std::collections::BTreeSet;
 
 fn candidate(scope_id: &str, cursor: u64) -> CandidateRecord {
     CandidateRecord {
@@ -54,8 +53,8 @@ fn public_candidate_generation_filters_untrusted_scopes_and_requires_fresh_index
 
     let generated = candidate_generation(&filter, &watermark, &candidates)
         .expect("fresh index and valid filter");
-    assert_eq!(generated.candidates.len(), 1);
-    assert_eq!(generated.candidates[0].scope_id, "memory:read");
+    assert_eq!(generated.candidates().len(), 1);
+    assert_eq!(generated.candidates()[0].scope_id, "memory:read");
 
     let stale = IndexWatermark {
         applied_through: CanonicalCommitCursor::new(9),
@@ -117,10 +116,21 @@ fn public_candidate_generation_reports_unknown_gap_state_when_fence_is_missing()
 
 #[test]
 fn public_suppression_api_fails_closed_when_authority_is_unknown() {
-    let mut checkpoint = SuppressionCheckpoint::default();
-    let batch = memory_runtime::CandidateBatch {
-        candidates: vec![candidate("memory:read", 10)],
+    let filter = RetrievalScopeFilter {
+        trusted_scopes: vec!["memory:read".to_owned()],
+        principal_id: "alice".to_owned(),
+        required_cursor: CanonicalCommitCursor::new(10),
     };
+    let mut watermark = IndexWatermark::new(
+        "fts5-primary",
+        IndexPartitionKind::Fts5,
+        CanonicalCommitCursor::new(10),
+        1,
+        false,
+    );
+    watermark.applied_fence_cursor = Some(ForgetFenceCursor::new(10));
+    let mut checkpoint = SuppressionCheckpoint::default();
+    let batch = candidate_generation(&filter, &watermark, &[candidate("memory:read", 10)]).unwrap();
 
     assert_eq!(
         apply_suppression_checkpoint(batch, &mut checkpoint, &SuppressionAuthorityState::Unknown,),
@@ -131,13 +141,30 @@ fn public_suppression_api_fails_closed_when_authority_is_unknown() {
 
 #[test]
 fn public_suppression_api_rejects_fence_cursor_regression() {
-    let mut checkpoint = SuppressionCheckpoint {
-        suppressed_memory_ids: BTreeSet::new(),
-        observed_fence_cursor: Some(ForgetFenceCursor::new(8)),
+    let filter = RetrievalScopeFilter {
+        trusted_scopes: vec!["memory:read".to_owned()],
+        principal_id: "alice".to_owned(),
+        required_cursor: CanonicalCommitCursor::new(10),
     };
-    let batch = memory_runtime::CandidateBatch {
-        candidates: vec![candidate("memory:read", 10)],
+    let mut watermark = IndexWatermark::new(
+        "fts5-primary",
+        IndexPartitionKind::Fts5,
+        CanonicalCommitCursor::new(10),
+        1,
+        false,
+    );
+    watermark.applied_fence_cursor = Some(ForgetFenceCursor::new(10));
+    let mut checkpoint = SuppressionCheckpoint::default();
+    let initial_authority = SuppressionAuthorityState::Current {
+        active_fence_cursor: ForgetFenceCursor::new(8),
+        fenced_memory_ids: Vec::new(),
+        current_permission_epoch: PermissionEpoch::new(2),
     };
+    let initial_batch =
+        candidate_generation(&filter, &watermark, &[candidate("memory:read", 10)]).unwrap();
+    apply_suppression_checkpoint(initial_batch, &mut checkpoint, &initial_authority).unwrap();
+
+    let batch = candidate_generation(&filter, &watermark, &[candidate("memory:read", 10)]).unwrap();
     let authority = SuppressionAuthorityState::Current {
         active_fence_cursor: ForgetFenceCursor::new(7),
         fenced_memory_ids: Vec::new(),
@@ -149,7 +176,7 @@ fn public_suppression_api_rejects_fence_cursor_regression() {
         Err(RuntimeSuppressionError::CursorRegression)
     );
     assert_eq!(
-        checkpoint.observed_fence_cursor,
+        checkpoint.observed_fence_cursor(),
         Some(ForgetFenceCursor::new(8))
     );
 }
