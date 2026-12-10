@@ -401,7 +401,9 @@ impl WorkerAdmissionCoordinator {
 
         for wid in keys {
             let is_crashed = crashed_worker_ids.contains(&wid.as_str());
-            let state = l1.workers.get(&wid).unwrap().clone();
+            let Some(state) = l1.workers.get(&wid).cloned() else {
+                continue;
+            };
             match state {
                 WorkerAdmissionState::SpawnedUnregistered {
                     registered_at_ms, ..

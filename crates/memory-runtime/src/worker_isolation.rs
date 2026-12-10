@@ -1430,7 +1430,6 @@ mod windows {
             handle_inheritance: plan.handle_inheritance.clone(),
         })?;
 
-        assign_process_to_job(job, process)?;
         assign_process_to_job(job.as_raw(), process)?;
 
         let result = unsafe { ResumeThread(thread) };
