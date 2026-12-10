@@ -4,7 +4,8 @@ use memory_storage_sqlite::{
     forget::RetrievalMode,
     fts5::{Fts5ConsistencyMode, Fts5SearchRequest},
     AnchorAuthKey, AntiRollbackAnchor, AppliedPosition, AuthenticatedFileAnchorSource,
-    CanonicalFenceTargetKind, MonotonicAnchorSource, RestoreOutcome, SqliteMemoryStorage,
+    CanonicalFenceTargetKind, MonotonicAnchorSource, ParticipantIdentity, RestoreOutcome,
+    SqliteMemoryStorage, TerminalDecision,
 };
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
@@ -411,6 +412,35 @@ fn restore_fenced_blocks_serving_across_reopen_until_verified_activation() {
         reopened.replica_serving_decision_verified("replica-1", pos, "d1", "d1"),
         Err(StorageError::PermissionDenied)
     );
+    assert_eq!(
+        reopened.record_projection("proj-1", 1, 1, 1, "digest-1", &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.mark_projection_corrupt("proj-1"),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.rebuild_projection_from_authority("proj-1", 1, 1, "digest-1", &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.record_replica_applied_position("replica-1", pos),
+        Err(StorageError::PermissionDenied)
+    );
+    let participant = ParticipantIdentity {
+        gid: "gid-fenced-1".into(),
+        participant_id: "part-1".into(),
+        participant_tuple_digest: "tuple-digest-1".into(),
+    };
+    assert_eq!(
+        reopened.record_participant_prepare(&participant),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.record_terminal_decision("gid-fenced-1", TerminalDecision::Commit, "auth-1", 1),
+        Err(StorageError::PermissionDenied)
+    );
     let search_req = Fts5SearchRequest {
         partition_id: "default".into(),
         query: "m1".into(),
@@ -468,6 +498,23 @@ fn restore_fenced_blocks_serving_across_reopen_until_verified_activation() {
     assert!(reopened
         .replica_serving_decision_verified("replica-1", pos, "d1", "d1")
         .is_ok());
+    reopened
+        .record_projection("proj-1", 1, 1, 1, "digest-1", &[scope()])
+        .unwrap();
+    reopened.mark_projection_corrupt("proj-1").unwrap();
+    assert_eq!(
+        reopened
+            .rebuild_projection_from_authority("proj-1", 1, 1, "digest-2", &[scope()])
+            .unwrap(),
+        2
+    );
+    reopened
+        .record_replica_applied_position("replica-1", pos)
+        .unwrap();
+    reopened.record_participant_prepare(&participant).unwrap();
+    reopened
+        .record_terminal_decision("gid-fenced-1", TerminalDecision::Commit, "auth-1", 1)
+        .unwrap();
     assert!(reopened
         .retrieve(RetrievalMode::LexicalFallback, &search_req, &[scope()])
         .is_ok());

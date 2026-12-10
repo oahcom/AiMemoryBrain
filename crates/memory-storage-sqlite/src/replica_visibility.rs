@@ -37,6 +37,7 @@ impl super::SqliteMemoryStorage {
         replica_id: &str,
         position: AppliedPosition,
     ) -> Result<(), StorageError> {
+        self.require_not_restore_fenced()?;
         if replica_id.trim().is_empty()
             || [
                 position.commit_sequence,
