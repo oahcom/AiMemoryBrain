@@ -47,11 +47,11 @@ pub struct SqliteAuthorityAdapters {
 }
 
 impl SqliteAuthorityAdapters {
+    #[cfg(test)]
     pub fn new(storage: SqliteMemoryStorage) -> Self {
         Self { storage }
     }
 
-    #[allow(dead_code)]
     pub fn open_read_only(path: impl AsRef<Path>) -> Result<Self, StorageError> {
         Ok(Self {
             storage: SqliteMemoryStorage::open_read_only(path)?,

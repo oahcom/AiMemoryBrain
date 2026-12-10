@@ -1316,20 +1316,16 @@ fn run_compile(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     // Final authority revalidation runs BEFORE any artifact is persisted to
     // disk so concurrent forgets or epoch advances leave zero output or
     // orphaned sidecars behind.
-    if let Err(error) = revalidate_cli_authority_snapshot(
+    // Because nothing has been written by this invocation yet, do NOT delete
+    // pre-existing outputs or append-only JSONL logs from earlier runs.
+    revalidate_cli_authority_snapshot(
         storage_database_path,
         event_database_path,
         &identity,
         &collection.candidates,
         &authority,
         &retained_memory_ids,
-    ) {
-        return Err(cleanup_compile_artifacts(
-            Path::new(&output_path),
-            &sidecar_path,
-            error,
-        ));
-    }
+    )?;
 
     // POSIX multi-file atomic persistence: write each artifact via same-dir
     // 0600 temp file + fsync + atomic rename + parent dir fsync, publishing
@@ -2459,13 +2455,15 @@ fn read_authority_snapshot(
     event_database_path: &Path,
     identity: &ContextIdentity,
 ) -> Result<AuthoritySnapshot, String> {
-    let storage = SqliteMemoryStorage::open(storage_database_path)
-        .map_err(|error| format!("cannot open authoritative memory storage: {error:?}"))?;
-
     // Read all SQLite authority watermarks and commit cursors from a single
-    // WAL read snapshot via `verified_read_authority::SqliteAuthorityAdapters`
-    // so concurrent writers cannot produce torn reads across tables.
-    let adapters = verified_read_authority::SqliteAuthorityAdapters::new(storage);
+    // read-only WAL snapshot via `verified_read_authority::SqliteAuthorityAdapters`
+    // so concurrent writers cannot produce torn reads across tables and readers
+    // never mutate the database.
+    let adapters =
+        verified_read_authority::SqliteAuthorityAdapters::open_read_only(storage_database_path)
+            .map_err(|error| {
+                format!("cannot open authoritative memory storage read-only: {error:?}")
+            })?;
     let consistent = adapters
         .read_consistent_watermarks()
         .map_err(|error| format!("cannot read consistent SQLite authority snapshot: {error:?}"))?;
@@ -2541,8 +2539,9 @@ fn validate_candidate_fences(
     event_database_path: &Path,
     candidates: &[ContextCandidate],
 ) -> Result<CandidateFenceValidation, String> {
-    let storage = SqliteMemoryStorage::open(storage_database_path)
-        .map_err(|error| format!("cannot open authoritative memory storage: {error:?}"))?;
+    let storage = SqliteMemoryStorage::open_read_only(storage_database_path).map_err(|error| {
+        format!("cannot open authoritative memory storage read-only: {error:?}")
+    })?;
 
     let fence_store = AuthoritativeForgetFence::open(event_database_path)
         .map_err(|error| format!("cannot open authoritative Forget Fence: {error}"))?;
@@ -2794,19 +2793,37 @@ fn sync_parent_dir(parent: &Path) -> Result<(), String> {
 
 /// Reads a secret/canary file while rejecting symlinks and non-0600 permissions
 /// on Unix so sensitive values are neither leaked via argv nor world-readable.
+///
+/// Validates `lstat` before open and re-verifies the opened file descriptor's
+/// `fstat` `(dev, ino, mode, is_file)` before reading from that exact handle
+/// so a concurrent symlink/permission swap cannot bypass validation (TOCTOU).
 fn read_restricted_secret_file(path: &Path, flag: &str) -> Result<String, String> {
-    let metadata = fs::symlink_metadata(path)
+    let lstat_meta = fs::symlink_metadata(path)
         .map_err(|error| format!("cannot stat {flag} {}: {error}", path.display()))?;
-    if metadata.file_type().is_symlink() {
+    if lstat_meta.file_type().is_symlink() {
         return Err(format!("{flag} must not be a symlink: {}", path.display()));
     }
-    if !metadata.is_file() {
+    if !lstat_meta.is_file() {
+        return Err(format!("{flag} must be a regular file: {}", path.display()));
+    }
+    let mut file = fs::File::open(path)
+        .map_err(|error| format!("cannot open {flag} {}: {error}", path.display()))?;
+    let fd_meta = file
+        .metadata()
+        .map_err(|error| format!("cannot fstat {flag} {}: {error}", path.display()))?;
+    if !fd_meta.is_file() {
         return Err(format!("{flag} must be a regular file: {}", path.display()));
     }
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        let mode = metadata.permissions().mode() & 0o777;
+        use std::os::unix::fs::MetadataExt;
+        if fd_meta.dev() != lstat_meta.dev() || fd_meta.ino() != lstat_meta.ino() {
+            return Err(format!(
+                "{flag} {} changed concurrently during open (TOCTOU rejected)",
+                path.display()
+            ));
+        }
+        let mode = fd_meta.mode() & 0o777;
         if mode != 0o600 {
             return Err(format!(
                 "{flag} {} must have 0600 permissions, got {:04o}",
@@ -2815,7 +2832,8 @@ fn read_restricted_secret_file(path: &Path, flag: &str) -> Result<String, String
             ));
         }
     }
-    let content = fs::read_to_string(path)
+    let mut content = String::new();
+    std::io::Read::read_to_string(&mut file, &mut content)
         .map_err(|error| format!("cannot read {flag} {}: {error}", path.display()))?;
     Ok(content.trim_end_matches(['\r', '\n']).to_owned())
 }
@@ -3864,6 +3882,7 @@ mod tests {
         let candidate = activation_test_candidate(&scope, "namespace-fenced-memory");
         let storage_db = TemporaryDatabase::new("namespace-fence-storage");
         let event_db = TemporaryDatabase::new("namespace-fence-event");
+        let _ = SqliteMemoryStorage::open(storage_db.path()).unwrap();
 
         let fence = AuthoritativeForgetFence::open(event_db.path()).unwrap();
         fence
@@ -5065,5 +5084,98 @@ mod tests {
         let effective_limit = recall_limit.min(baseline.max_candidates);
 
         assert_eq!(effective_limit, baseline.max_candidates);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn read_restricted_secret_file_verifies_handle_mode_and_rejects_symlinks_and_dirs() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+
+        let dir = TemporaryBrainDirectory::new().unwrap();
+        let good = dir.0.join("good.secret");
+        fs::write(&good, "canary-secret-value\n").unwrap();
+        fs::set_permissions(&good, fs::Permissions::from_mode(0o600)).unwrap();
+
+        let value = read_restricted_secret_file(&good, "--canary-file").unwrap();
+        assert_eq!(value, "canary-secret-value");
+
+        // Loose permissions must fail closed.
+        let loose = dir.0.join("loose.secret");
+        fs::write(&loose, "canary\n").unwrap();
+        fs::set_permissions(&loose, fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(read_restricted_secret_file(&loose, "--canary-file").is_err());
+
+        // Symlink to a 0600 file must fail closed.
+        let link = dir.0.join("link.secret");
+        symlink(&good, &link).unwrap();
+        assert!(read_restricted_secret_file(&link, "--canary-file").is_err());
+
+        // Directory must fail closed.
+        assert!(read_restricted_secret_file(&dir.0, "--canary-file").is_err());
+    }
+
+    #[test]
+    fn pre_write_revalidation_failure_preserves_preexisting_audit_and_sample_logs() {
+        let dir = TemporaryBrainDirectory::new().unwrap();
+        let storage_db = TemporaryDatabase::new("prewrite-storage");
+        let event_db = TemporaryDatabase::new("prewrite-event");
+        let scope = test_scope("prewrite-scope");
+        let identity = test_identity(vec![scope.clone()]);
+
+        let mut store = MemoryStore::new(SqliteMemoryStorage::open(storage_db.path()).unwrap());
+        write_test_memory(
+            &mut store,
+            "prewrite-mem",
+            "prewrite-claim",
+            std::slice::from_ref(&scope),
+            &["prewrite-src"],
+        );
+        drop(store);
+        drop(SqliteEventStore::open(event_db.path()).unwrap());
+
+        let output_path = dir.0.join("context.json");
+        let mut audit_name = output_path.as_os_str().to_os_string();
+        audit_name.push(".activation-audit.jsonl");
+        let audit_path = PathBuf::from(audit_name);
+        let mut samples_name = output_path.as_os_str().to_os_string();
+        samples_name.push(".candidate-samples.jsonl");
+        let samples_path = PathBuf::from(samples_name);
+
+        // Seed pre-existing logs from an earlier successful compile run.
+        fs::write(&output_path, "{\"prior\":true}\n").unwrap();
+        fs::write(&audit_path, "{\"prior_audit\":1}\n").unwrap();
+        fs::write(&samples_path, "{\"prior_sample\":1}\n").unwrap();
+
+        // Simulate an authority mismatch on pre-write revalidation.
+        let stale_authority = CliAuthoritySnapshot {
+            active_forget_fence_cursor: 99,
+            required_commit_cursor: 0,
+            required_permission_epoch: 0,
+            fenced_memory_ids: BTreeSet::new(),
+            authority_verified: true,
+        };
+        let result = revalidate_cli_authority_snapshot(
+            storage_db.path(),
+            event_db.path(),
+            &identity,
+            &[],
+            &stale_authority,
+            &BTreeSet::new(),
+        );
+        assert!(result.is_err());
+
+        // Pre-existing files must remain untouched when revalidation fails before writes.
+        assert_eq!(
+            fs::read_to_string(&output_path).unwrap(),
+            "{\"prior\":true}\n"
+        );
+        assert_eq!(
+            fs::read_to_string(&audit_path).unwrap(),
+            "{\"prior_audit\":1}\n"
+        );
+        assert_eq!(
+            fs::read_to_string(&samples_path).unwrap(),
+            "{\"prior_sample\":1}\n"
+        );
     }
 }

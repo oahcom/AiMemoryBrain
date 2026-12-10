@@ -90,7 +90,7 @@ impl RuntimeAdmissionController {
     pub fn new(config: AdmissionConfig) -> Self {
         let max_concurrency = config.max_concurrency.max(2);
         // Reserve at least 40% of global slots (minimum 1) for P0SafetyCritical.
-        let p0_reserved_slots = ((max_concurrency * 2).div_ceil(5)).max(1);
+        let p0_reserved_slots = (max_concurrency.saturating_mul(2).div_ceil(5)).max(1);
         Self {
             config: AdmissionConfig {
                 max_concurrency,
@@ -627,11 +627,28 @@ pub(crate) fn dispatch_with_options(
         None
     };
 
+    let dispatch_started = Instant::now();
     let arguments = arguments.unwrap_or(b"{}");
 
-    validate_arguments(descriptor, arguments)?;
+    let result = validate_arguments(descriptor, arguments).and_then(|()| {
+        dispatch_descriptor_with_memory_port(
+            descriptor,
+            caller,
+            Some(arguments),
+            memory_port,
+            anti_enumeration,
+        )
+    });
 
-    dispatch_descriptor_with_memory_port(descriptor, caller, Some(arguments), memory_port)
+    if let Some(controller) = admission {
+        let finished = Instant::now();
+        controller.record_sojourn(
+            finished.saturating_duration_since(dispatch_started),
+            finished,
+        );
+    }
+
+    result
 }
 
 /// Validates one `tools/call` arguments object against the descriptor's
@@ -778,7 +795,7 @@ fn dispatch_descriptor(
     caller: Option<&AuthenticatedCaller>,
     payload: Option<&[u8]>,
 ) -> Result<ToolTextResult, ToolError> {
-    dispatch_descriptor_with_memory_port(descriptor, caller, payload, None)
+    dispatch_descriptor_with_memory_port(descriptor, caller, payload, None, false)
 }
 
 fn dispatch_descriptor_with_memory_port(
@@ -786,10 +803,12 @@ fn dispatch_descriptor_with_memory_port(
     caller: Option<&AuthenticatedCaller>,
     payload: Option<&[u8]>,
     memory_port: Option<&dyn crate::memory_read::MemoryReadPort>,
+    anti_enumeration: bool,
 ) -> Result<ToolTextResult, ToolError> {
     match descriptor.handler {
         ToolHandler::ProtocolDiagnostics => {
             let names = phase1_descriptors()
+                .filter(|descriptor| !anti_enumeration || authorize(descriptor, caller).is_ok())
                 .map(|descriptor| format!("\"{}\"", json_escape(descriptor.name)))
                 .collect::<Vec<_>>()
                 .join(",");
@@ -1339,7 +1358,7 @@ pub(crate) fn dispatch_phase2_for_test(
         return Err(ToolError::UnavailableInPhase);
     }
 
-    dispatch_descriptor_with_memory_port(descriptor, None, Some(payload), None)
+    dispatch_descriptor_with_memory_port(descriptor, None, Some(payload), None, false)
 }
 
 /// Test-only descriptor for observing that validated argument bytes reach the

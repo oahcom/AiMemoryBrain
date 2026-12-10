@@ -2,9 +2,10 @@ use std::path::Path;
 
 use crate::memory_read::{MemoryReadPort, MemoryReadPortError};
 use crate::sqlite_memory_read::{default_read_pool_size, SqliteMemoryReadPort};
+use crate::tool_catalog::{AdmissionConfig, RuntimeAdmissionController};
 use crate::transport_auth::TransportAuthPolicy;
 use crate::{
-    handle_request_body_with_production_policy,
+    handle_request_body_with_admission,
     handle_request_body_with_transport_authenticator_and_memory_port, RequestOutcome,
     TransportAuthenticator, DEFAULT_REQUEST_DEADLINE_MS,
 };
@@ -16,6 +17,7 @@ use crate::{
 /// single mutex.
 pub struct ProductionMemoryReadComposition {
     read_port: SqliteMemoryReadPort,
+    admission: RuntimeAdmissionController,
 }
 
 impl ProductionMemoryReadComposition {
@@ -27,8 +29,19 @@ impl ProductionMemoryReadComposition {
         path: impl AsRef<Path>,
         pool_size: usize,
     ) -> Result<Self, MemoryReadPortError> {
+        Self::open_with_pool_and_admission(path, pool_size, AdmissionConfig::default())
+    }
+
+    pub fn open_with_pool_and_admission(
+        path: impl AsRef<Path>,
+        pool_size: usize,
+        admission_config: AdmissionConfig,
+    ) -> Result<Self, MemoryReadPortError> {
         let read_port = SqliteMemoryReadPort::open_read_only_pool(path, pool_size)?;
-        Ok(Self { read_port })
+        Ok(Self {
+            read_port,
+            admission: RuntimeAdmissionController::new(admission_config),
+        })
     }
 
     pub fn pool_size(&self) -> usize {
@@ -37,6 +50,10 @@ impl ProductionMemoryReadComposition {
 
     pub fn read_port(&self) -> &dyn MemoryReadPort {
         &self.read_port
+    }
+
+    pub fn admission(&self) -> &RuntimeAdmissionController {
+        &self.admission
     }
 
     pub fn handle_request(
@@ -65,13 +82,14 @@ impl ProductionMemoryReadComposition {
         authenticator: &dyn TransportAuthenticator,
         auth_policy: &TransportAuthPolicy,
     ) -> RequestOutcome {
-        handle_request_body_with_production_policy(
+        handle_request_body_with_admission(
             body,
             DEFAULT_REQUEST_DEADLINE_MS,
             credential,
             authenticator,
             auth_policy,
             Some(&self.read_port),
+            &self.admission,
         )
     }
 }

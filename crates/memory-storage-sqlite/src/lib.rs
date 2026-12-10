@@ -262,11 +262,14 @@ impl SqliteMemoryStorage {
         // Force SQLite to acquire the WAL read mark immediately on entry so
         // concurrent writers advancing after this point cannot cause a torn
         // read between the first and subsequent SELECT statements.
-        let _ = self
+        match self
             .connection
             .query_row("SELECT 1 FROM sqlite_master LIMIT 1", [], |row| {
                 row.get::<_, i64>(0)
-            });
+            }) {
+            Ok(_) | Err(rusqlite::Error::QueryReturnedNoRows) => {}
+            Err(_) => return Err(StorageError::TransactionUnavailable),
+        }
 
         Ok(f(self))
     }

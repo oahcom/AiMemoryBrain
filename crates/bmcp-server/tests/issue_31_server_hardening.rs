@@ -557,8 +557,18 @@ fn concurrent_read_only_pool_serves_parallel_readers_without_hol_blocking() {
         }
     }
 
-    let composition =
-        Arc::new(ProductionMemoryReadComposition::open_with_pool_size(&db.path, 4).unwrap());
+    let composition = Arc::new(
+        ProductionMemoryReadComposition::open_with_pool_and_admission(
+            &db.path,
+            4,
+            AdmissionConfig {
+                max_concurrency: 16,
+                max_per_principal: 8,
+                ..AdmissionConfig::default()
+            },
+        )
+        .unwrap(),
+    );
     let auth = Arc::new(MultiTenantAuth {
         now_ms: now_epoch_ms(),
     });
@@ -769,4 +779,336 @@ fn tcp_production_composition_wires_auth_and_verified_read() {
     }
 
     server.shutdown().expect("shutdown server");
+}
+
+#[test]
+fn protocol_diagnostics_hides_protected_tools_under_anti_enumeration() {
+    let auth = MultiTenantAuth {
+        now_ms: now_epoch_ms(),
+    };
+    let policy = TransportAuthPolicy::default();
+    let diag_req = br#"{"jsonrpc":"2.0","id":91,"method":"tools/call","params":{"name":"protocol.diagnostics","arguments":{}}}"#;
+
+    // Zero-trust anonymous caller: protected memory tools must NOT be disclosed.
+    let anon_resp = response_json(handle_request_body_with_production_policy(
+        diag_req, 5_000, b"", &auth, &policy, None,
+    ));
+    assert_eq!(anon_resp["result"]["isError"], false);
+    let anon_payload: Value =
+        serde_json::from_str(anon_resp["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    let anon_tools: Vec<&str> = anon_payload["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert_eq!(
+        anon_tools,
+        vec!["protocol.diagnostics", "validate_bmcp_message"]
+    );
+
+    // Zero-trust authenticated memory reader: sees all 4 Phase 1 tools.
+    let auth_resp = response_json(handle_request_body_with_production_policy(
+        diag_req,
+        5_000,
+        b"tok-tenant-a",
+        &auth,
+        &policy,
+        None,
+    ));
+    assert_eq!(auth_resp["result"]["isError"], false);
+    let auth_payload: Value =
+        serde_json::from_str(auth_resp["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    let auth_tools: Vec<&str> = auth_payload["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert_eq!(
+        auth_tools,
+        vec![
+            "protocol.diagnostics",
+            "memory.search_candidates",
+            "memory.read_verified",
+            "validate_bmcp_message",
+        ]
+    );
+
+    // Legacy non-anti-enumeration path preserves all 4 tools even anonymously.
+    let legacy_resp = response_json(handle_request_body(diag_req));
+    assert_eq!(legacy_resp["result"]["isError"], false);
+    let legacy_payload: Value = serde_json::from_str(
+        legacy_resp["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(legacy_payload["tools"].as_array().unwrap().len(), 4);
+}
+
+#[test]
+fn production_composition_enforces_admission_p0_reserve_quota_and_codel_recovery() {
+    // Overflow-safe admission controller construction for extreme max_concurrency.
+    let _huge = RuntimeAdmissionController::new(AdmissionConfig {
+        max_concurrency: usize::MAX,
+        ..AdmissionConfig::default()
+    });
+
+    let db = TempDb::new("composition-admission");
+    {
+        let mut store = SqliteMemoryStorage::open(&db.path).unwrap();
+        seed_memory(
+            &mut store,
+            "tenant-a",
+            "mem-adm",
+            "ver-adm",
+            "admission protected content",
+            Some("prov-adm"),
+            Some(ContentTrustState::new(
+                ContentTrust::Trusted,
+                TaintSet::clean(),
+            )),
+        );
+    }
+
+    let composition = ProductionMemoryReadComposition::open_with_pool_and_admission(
+        &db.path,
+        4,
+        AdmissionConfig {
+            max_concurrency: 4,
+            max_per_principal: 1,
+            codel_target_sojourn_ms: 15,
+            codel_interval_ms: 40,
+            overload_retry_after_ms: 60,
+        },
+    )
+    .unwrap();
+    let auth = MultiTenantAuth {
+        now_ms: now_epoch_ms(),
+    };
+    let policy = TransportAuthPolicy::default();
+
+    // 1. Trigger CoDel dropping on the composition's built-in admission controller,
+    // verify handle_request_zero_trust sheds P1 search_candidates, admits P0
+    // read_verified, and automatically recovers CoDel on the fast P0 sojourn.
+    let t0 = Instant::now();
+    composition
+        .admission()
+        .record_sojourn(Duration::from_millis(25), t0);
+    composition
+        .admission()
+        .record_sojourn(Duration::from_millis(25), t0 + Duration::from_millis(50));
+    assert!(composition.admission().is_codel_dropping());
+
+    let search_req = br#"{"jsonrpc":"2.0","id":101,"method":"tools/call","params":{"name":"memory.search_candidates","arguments":{"query":"admission","limit":5}}}"#;
+    let shed_resp = response_json(composition.handle_request_zero_trust(
+        search_req,
+        b"tok-tenant-a",
+        &auth,
+        &policy,
+    ));
+    assert_eq!(shed_resp["result"]["isError"], true);
+    let shed_payload: Value =
+        serde_json::from_str(shed_resp["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(shed_payload["error"], "Overloaded");
+    assert_eq!(shed_payload["retry_after_ms"], 60);
+
+    let p0_req = br#"{"jsonrpc":"2.0","id":102,"method":"tools/call","params":{"name":"memory.read_verified","arguments":{"candidate_id":"mem-adm|ver-adm"}}}"#;
+    let p0_resp = response_json(composition.handle_request_zero_trust(
+        p0_req,
+        b"tok-tenant-a",
+        &auth,
+        &policy,
+    ));
+    assert_eq!(p0_resp["result"]["isError"], false);
+    // Fast P0 execution (< 15ms target) automatically clears CoDel drop state.
+    assert!(!composition.admission().is_codel_dropping());
+
+    // Subsequent P1 search succeeds after automatic CoDel recovery.
+    let recovered_resp = response_json(composition.handle_request_zero_trust(
+        search_req,
+        b"tok-tenant-a",
+        &auth,
+        &policy,
+    ));
+    assert_eq!(recovered_resp["result"]["isError"], false);
+
+    // 2. Real slow dispatch triggers CoDel automatically, enforces per-principal
+    // QuotaExceeded, and preserves P0 reserved slots while non-P0 is saturated.
+    use std::sync::{Barrier, Condvar, Mutex};
+
+    struct SlowBlockingPort {
+        inner: Arc<ProductionMemoryReadComposition>,
+        gate: Arc<(Mutex<bool>, Condvar)>,
+        entered: Arc<Barrier>,
+    }
+
+    impl bmcp_server::MemoryReadPort for SlowBlockingPort {
+        fn search_candidates(
+            &self,
+            request: bmcp_server::SearchCandidatesRequest,
+        ) -> Result<bmcp_server::SearchCandidatesResponse, bmcp_server::MemoryReadPortError>
+        {
+            self.entered.wait();
+            let (lock, cvar) = &*self.gate;
+            let mut release = lock.lock().unwrap();
+            while !*release {
+                release = cvar.wait(release).unwrap();
+            }
+            self.inner.read_port().search_candidates(request)
+        }
+
+        fn read_verified(
+            &self,
+            request: bmcp_server::ReadVerifiedRequest,
+        ) -> Result<bmcp_server::ReadVerifiedResponse, bmcp_server::MemoryReadPortError> {
+            self.inner.read_port().read_verified(request)
+        }
+    }
+
+    let comp_arc = Arc::new(composition);
+    let gate = Arc::new((Mutex::new(false), Condvar::new()));
+    let entered = Arc::new(Barrier::new(2));
+    let slow_port = Arc::new(SlowBlockingPort {
+        inner: Arc::clone(&comp_arc),
+        gate: Arc::clone(&gate),
+        entered: Arc::clone(&entered),
+    });
+    // max_concurrency = 2 -> p0_reserved_slots = 1, non_p0_cap = 1, max_per_principal = 1.
+    let live_admission = Arc::new(RuntimeAdmissionController::new(AdmissionConfig {
+        max_concurrency: 2,
+        max_per_principal: 1,
+        codel_target_sojourn_ms: 15,
+        codel_interval_ms: 35,
+        overload_retry_after_ms: 40,
+    }));
+
+    let worker_port = Arc::clone(&slow_port);
+    let worker_adm = Arc::clone(&live_admission);
+    let worker = std::thread::spawn(move || {
+        let auth = MultiTenantAuth {
+            now_ms: now_epoch_ms(),
+        };
+        let policy = TransportAuthPolicy::default();
+        response_json(handle_request_body_with_admission(
+            search_req,
+            5_000,
+            b"tok-tenant-a",
+            &auth,
+            &policy,
+            Some(worker_port.as_ref()),
+            &worker_adm,
+        ))
+    });
+
+    // Wait until tenant-a's P1 call holds the sole non-P0 slot.
+    entered.wait();
+
+    // While tenant-a holds its 1 principal slot, a P0 call from tenant-a hits QuotaExceeded.
+    let quota_resp = response_json(handle_request_body_with_admission(
+        p0_req,
+        5_000,
+        b"tok-tenant-a",
+        &auth,
+        &policy,
+        Some(slow_port.as_ref()),
+        &live_admission,
+    ));
+    assert_eq!(quota_resp["result"]["isError"], true);
+    assert_eq!(
+        quota_resp["result"]["content"][0]["text"].as_str().unwrap(),
+        r#"{"error":"QuotaExceeded"}"#
+    );
+
+    // Meanwhile, tenant-b's P1 call is rejected as Overloaded (non-P0 cap = 1 is full)...
+    let non_p0_full = response_json(handle_request_body_with_admission(
+        search_req,
+        5_000,
+        b"tok-tenant-b",
+        &auth,
+        &policy,
+        Some(slow_port.as_ref()),
+        &live_admission,
+    ));
+    assert_eq!(non_p0_full["result"]["isError"], true);
+    let non_p0_payload: Value = serde_json::from_str(
+        non_p0_full["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(non_p0_payload["error"], "Overloaded");
+
+    // ...but tenant-b's P0 read_verified IS admitted into the P0 reserved slot!
+    // (Returns opaque NotFound because mem-adm belongs to tenant-a, proving it passed admission.)
+    let p0_reserved = response_json(handle_request_body_with_admission(
+        p0_req,
+        5_000,
+        b"tok-tenant-b",
+        &auth,
+        &policy,
+        Some(slow_port.as_ref()),
+        &live_admission,
+    ));
+    assert_eq!(p0_reserved["result"]["isError"], true);
+    assert_eq!(
+        p0_reserved["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap(),
+        r#"{"error":"NotFound"}"#
+    );
+
+    // Sleep past codel_target_sojourn_ms before releasing the slow P1 worker so
+    // automatic dispatch sojourn recording observes > target.
+    std::thread::sleep(Duration::from_millis(25));
+    {
+        let (lock, cvar) = &*gate;
+        *lock.lock().unwrap() = true;
+        cvar.notify_all();
+    }
+    let worker_resp = worker.join().unwrap();
+    assert_eq!(worker_resp["result"]["isError"], false);
+
+    // Now run a second slow dispatch after codel_interval_ms to prove automatic
+    // CoDel drop activation purely from real dispatch sojourn timing.
+    struct FixedDelayPort {
+        inner: Arc<ProductionMemoryReadComposition>,
+        delay: Duration,
+    }
+    impl bmcp_server::MemoryReadPort for FixedDelayPort {
+        fn search_candidates(
+            &self,
+            request: bmcp_server::SearchCandidatesRequest,
+        ) -> Result<bmcp_server::SearchCandidatesResponse, bmcp_server::MemoryReadPortError>
+        {
+            std::thread::sleep(self.delay);
+            self.inner.read_port().search_candidates(request)
+        }
+        fn read_verified(
+            &self,
+            request: bmcp_server::ReadVerifiedRequest,
+        ) -> Result<bmcp_server::ReadVerifiedResponse, bmcp_server::MemoryReadPortError> {
+            self.inner.read_port().read_verified(request)
+        }
+    }
+
+    let delay_port = FixedDelayPort {
+        inner: Arc::clone(&comp_arc),
+        delay: Duration::from_millis(25),
+    };
+    std::thread::sleep(Duration::from_millis(45));
+    let _ = response_json(handle_request_body_with_admission(
+        search_req,
+        5_000,
+        b"tok-tenant-a",
+        &auth,
+        &policy,
+        Some(&delay_port),
+        &live_admission,
+    ));
+    assert!(
+        live_admission.is_codel_dropping(),
+        "real slow dispatch sojourn must automatically enter CoDel dropping state"
+    );
 }
