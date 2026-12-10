@@ -178,7 +178,13 @@ fn compute_length_prefixed_digest(
 ) -> String {
     let mut hasher = Sha256::new();
     hasher.update(b"BMCP-HIR-01-V1\0");
-    for part in [tenant_id, owner_id, namespace, operation_type, idempotency_key] {
+    for part in [
+        tenant_id,
+        owner_id,
+        namespace,
+        operation_type,
+        idempotency_key,
+    ] {
         let bytes = part.as_bytes();
         hasher.update((bytes.len() as u32).to_be_bytes());
         hasher.update(bytes);
@@ -411,10 +417,11 @@ impl HIdempotencyReceipt {
             "issuer_authority_id": self.issuer_authority_id,
             "issuer_key_id": self.issuer_key_id,
         });
-        jcs::to_canonical_vec(&unsigned)
-            .map_err(|e| IdempotencyError::SignatureVerificationFailed(
+        jcs::to_canonical_vec(&unsigned).map_err(|e| {
+            IdempotencyError::SignatureVerificationFailed(
                 AuthVerificationError::CanonicalizationFailed(e.to_string()),
-            ))
+            )
+        })
     }
 
     /// Verify Ed25519 signature + authority/key revocation status.

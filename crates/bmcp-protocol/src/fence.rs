@@ -38,6 +38,7 @@ pub enum FenceError {
     AuthorityRevoked(String),
     KeyRevoked(String),
     StateVersionMismatch { expected: u64, observed: u64 },
+    InstalledGenerationMismatch { expected: u64, observed: u64 },
 }
 
 impl fmt::Display for FenceError {
@@ -58,7 +59,10 @@ impl fmt::Display for FenceError {
             }
             Self::NamespaceTooLong => write!(f, "fence namespace exceeds 256 bytes"),
             Self::InvalidCanonicalCounter(field) => {
-                write!(f, "{field}: must match ^(0|[1-9][0-9]*)$ without leading zeros")
+                write!(
+                    f,
+                    "{field}: must match ^(0|[1-9][0-9]*)$ without leading zeros"
+                )
             }
             Self::CounterExceedsI64Max(field) => {
                 write!(f, "{field}: exceeds i64::MAX (2^63 - 1)")
@@ -71,6 +75,10 @@ impl fmt::Display for FenceError {
             Self::StateVersionMismatch { expected, observed } => write!(
                 f,
                 "fence_state_version mismatch: expected={expected}, observed={observed}"
+            ),
+            Self::InstalledGenerationMismatch { expected, observed } => write!(
+                f,
+                "installed_generation mismatch: expected={expected}, observed={observed}"
             ),
         }
     }
@@ -98,24 +106,25 @@ pub fn parse_canonical_fence_u64(raw: &str, field: &'static str) -> Result<u64, 
     Ok(parsed)
 }
 
+fn contains_percent_encoded_slash(s: &str) -> bool {
+    s.as_bytes()
+        .windows(3)
+        .any(|window| window[0] == b'%' && window[1] == b'2' && matches!(window[2], b'F' | b'f'))
+}
+
 /// 6-step NFKC namespace normalization for D/H fence namespaces:
 /// 1. Reject raw `%2F` / `%2f` percent-encoded slashes and raw `U+FF0F` (fullwidth solidus).
 /// 2. Reject ASCII control characters, BiDi overrides/isolates, and Unicode Tag characters.
 /// 3. Apply NFKC compatibility folding for fullwidth ASCII forms (`U+FF01..=U+FF5E` -> `U+0021..=U+007E`,
 ///    excluding `U+FF0F` already rejected in step 1, plus `U+3000` -> space).
+///    Re-run the `%2F` / `%2f` check after folding so fullwidth `%2F` cannot bypass Step 1.
 /// 4. Trim leading/trailing ASCII whitespace and reject empty or `> 256` byte results.
 /// 5. Split on `/`, rejecting empty segments, `.`, or `..` traversal segments.
 /// 6. Rejoin canonical segments with single `/`.
 pub fn normalize_fence_namespace(raw: &str) -> Result<String, FenceError> {
     // Step 1: Reject percent-encoded slash and fullwidth solidus before folding.
-    let bytes = raw.as_bytes();
-    for window in bytes.windows(3) {
-        if window[0] == b'%'
-            && window[1] == b'2'
-            && matches!(window[2], b'F' | b'f')
-        {
-            return Err(FenceError::ForbiddenPercentEncodedSlash);
-        }
+    if contains_percent_encoded_slash(raw) {
+        return Err(FenceError::ForbiddenPercentEncodedSlash);
     }
     if raw.contains('\u{FF0F}') {
         return Err(FenceError::ForbiddenFullwidthSolidus);
@@ -138,6 +147,9 @@ pub fn normalize_fence_namespace(raw: &str) -> Result<String, FenceError> {
         } else {
             folded.push(ch);
         }
+    }
+    if contains_percent_encoded_slash(&folded) {
+        return Err(FenceError::ForbiddenPercentEncodedSlash);
     }
 
     // Step 4: Trim and enforce length bounds.
@@ -197,7 +209,7 @@ impl FenceCurrentnessGate {
     /// Evaluate fence currentness returning a distinct [`FenceStatus`]:
     /// - `Invalid` (with `Err`) on malformed namespace, leading-zero counters,
     ///   `> i64::MAX`, missing bindings, revoked authority/key, or mismatched
-    ///   `fence_state_version`.
+    ///   `fence_state_version` or `installed_generation > snapshot.installed_generation`.
     /// - `Ok(FenceStatus::Stale)` when `installed < captured` or when the
     ///   authoritative snapshot has advanced beyond `installed`.
     /// - `Ok(FenceStatus::Current)` when `installed >= captured` and matches
@@ -243,10 +255,21 @@ impl FenceCurrentnessGate {
             });
         }
 
-        if installed < captured || installed < snapshot.installed_generation {
+        if installed > snapshot.installed_generation {
+            return Err(FenceError::InstalledGenerationMismatch {
+                expected: snapshot.installed_generation,
+                observed: installed,
+            });
+        }
+
+        if installed < captured
+            || snapshot.installed_generation < captured
+            || installed < snapshot.installed_generation
+        {
             return Ok(FenceStatus::Stale);
         }
 
+        debug_assert_eq!(installed, snapshot.installed_generation);
         Ok(FenceStatus::Current)
     }
 }

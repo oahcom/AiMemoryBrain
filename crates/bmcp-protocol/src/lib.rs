@@ -524,8 +524,7 @@ pub mod strict_json {
 
                 // SAFETY-FREE lazy path tracking: only format path on DuplicateKey error.
                 let child = {
-                    let mut child_path: Vec<PathSegment<'_>> =
-                        Vec::with_capacity(path.len() + 1);
+                    let mut child_path: Vec<PathSegment<'_>> = Vec::with_capacity(path.len() + 1);
                     for seg in path.iter() {
                         child_path.push(match *seg {
                             PathSegment::Key(k) => PathSegment::Key(k),

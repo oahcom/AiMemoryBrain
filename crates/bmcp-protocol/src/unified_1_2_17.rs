@@ -32,8 +32,8 @@ pub struct OwnerSpecificHighWatersD {
 
 impl OwnerSpecificHighWatersD {
     pub fn parse_strict(raw: &[u8]) -> Result<Self, Unified1217Error> {
-        let value = crate::strict_json::parse_strict(raw)
-            .map_err(|_| Unified1217Error::RootNotObject)?;
+        let value =
+            crate::strict_json::parse_strict(raw).map_err(|_| Unified1217Error::RootNotObject)?;
         Self::try_from_value(&value)
     }
 

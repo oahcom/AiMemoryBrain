@@ -302,7 +302,8 @@ fn work_item_id_missing_accepted() {
     let raw = remove_field("work_item_id");
     let memory = expect_ok("work_item_id_missing_accepted", &raw);
     assert_eq!(
-        memory.work_item_id(), None,
+        memory.work_item_id(),
+        None,
         "case=work_item_id_missing_accepted"
     );
 }

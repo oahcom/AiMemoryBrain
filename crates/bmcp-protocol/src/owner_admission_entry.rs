@@ -275,7 +275,9 @@ fn one_of<'a>(
 
 /// Compute canonical RFC 8785 JCS SHA-256 `entry_digest` over root fields
 /// excluding `entry_digest` and `envelope`.
-pub fn compute_entry_digest(root: &serde_json::Map<String, Value>) -> Result<String, OwnerAdmissionEntryError> {
+pub fn compute_entry_digest(
+    root: &serde_json::Map<String, Value>,
+) -> Result<String, OwnerAdmissionEntryError> {
     let mut body = serde_json::Map::new();
     for (k, v) in root {
         if k != "entry_digest" && k != "envelope" {
@@ -521,21 +523,30 @@ fn validate_structure_and_extract(
     }
     let issuer_ref = reference(required(envelope, "issuer_ref")?, "issuer_ref")?.to_owned();
     let subject_ref = reference(required(envelope, "subject_ref")?, "subject_ref")?.to_owned();
-    let owner_authority_ref =
-        reference(required(envelope, "owner_authority_ref")?, "owner_authority_ref")?.to_owned();
+    let owner_authority_ref = reference(
+        required(envelope, "owner_authority_ref")?,
+        "owner_authority_ref",
+    )?
+    .to_owned();
     let audience_ref = reference(required(envelope, "audience_ref")?, "audience_ref")?.to_owned();
     let key_ref = reference(required(envelope, "key_ref")?, "key_ref")?.to_owned();
-    let algorithm_profile_ref =
-        reference(required(envelope, "algorithm_profile_ref")?, "algorithm_profile_ref")?
-            .to_owned();
+    let algorithm_profile_ref = reference(
+        required(envelope, "algorithm_profile_ref")?,
+        "algorithm_profile_ref",
+    )?
+    .to_owned();
     let canonicalization_profile_ref = reference(
         required(envelope, "canonicalization_profile_ref")?,
         "canonicalization_profile_ref",
     )?
     .to_owned();
-    let digest_profile_ref =
-        reference(required(envelope, "digest_profile_ref")?, "digest_profile_ref")?.to_owned();
-    let signature_ref = reference(required(envelope, "signature_ref")?, "signature_ref")?.to_owned();
+    let digest_profile_ref = reference(
+        required(envelope, "digest_profile_ref")?,
+        "digest_profile_ref",
+    )?
+    .to_owned();
+    let signature_ref =
+        reference(required(envelope, "signature_ref")?, "signature_ref")?.to_owned();
 
     let purpose = string(required(envelope, "purpose")?, "purpose")?;
     if purpose.len() > MAX_PURPOSE_LEN {
@@ -546,7 +557,8 @@ fn validate_structure_and_extract(
         });
     }
     let key_version = counter(required(envelope, "key_version")?, "key_version")?;
-    let payload_digest = digest(required(envelope, "payload_digest")?, "payload_digest")?.to_owned();
+    let payload_digest =
+        digest(required(envelope, "payload_digest")?, "payload_digest")?.to_owned();
 
     let entry = OwnerAdmissionEntry {
         schema_id: "bmcp.recovery-cutoff".to_owned(),

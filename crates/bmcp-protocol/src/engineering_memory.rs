@@ -122,7 +122,10 @@ pub enum EngineeringMemoryError {
     InvalidJson(String),
     InvalidField(&'static str),
     InvalidEmbedding,
-    EmbeddingTooLong { len: usize, max: usize },
+    EmbeddingTooLong {
+        len: usize,
+        max: usize,
+    },
     InvalidAccessCount,
     DuplicateKey(String),
     UnknownField(String),
@@ -224,7 +227,12 @@ impl EngineeringMemory {
     ///
     /// `work_item_id` 缺失时按 MA 兼容约定解释为 `None`。
     pub fn parse_strict(raw: &[u8]) -> Result<Self, EngineeringMemoryError> {
-        let value = strict_json::parse_strict(raw).map_err(map_strict_json_error)?;
+        let limits = strict_json::ParseLimits {
+            max_array: MAX_EMBEDDING_LEN + 1,
+            ..strict_json::ParseLimits::default()
+        };
+        let value =
+            strict_json::parse_strict_with_limits(raw, limits).map_err(map_strict_json_error)?;
         let obj = match value.as_object() {
             Some(obj) => obj,
             None => {
@@ -262,7 +270,9 @@ impl EngineeringMemory {
 
         let req_str = |field: &'static str| -> Result<String, EngineeringMemoryError> {
             obj.get(field)
-                .ok_or_else(|| EngineeringMemoryError::InvalidJson(format!("missing field `{field}`")))?
+                .ok_or_else(|| {
+                    EngineeringMemoryError::InvalidJson(format!("missing field `{field}`"))
+                })?
                 .as_str()
                 .map(ToOwned::to_owned)
                 .ok_or_else(|| {
@@ -318,7 +328,9 @@ impl EngineeringMemory {
 
         let metadata = obj
             .get("metadata")
-            .ok_or_else(|| EngineeringMemoryError::InvalidJson("missing field `metadata`".to_owned()))?
+            .ok_or_else(|| {
+                EngineeringMemoryError::InvalidJson("missing field `metadata`".to_owned())
+            })?
             .clone();
 
         let created_at = req_str("created_at")?;
@@ -326,10 +338,14 @@ impl EngineeringMemory {
             EngineeringMemoryError::InvalidJson("missing field `access_count`".to_owned())
         })?;
         let access_count_i64 = access_count_val.as_i64().ok_or_else(|| {
-            EngineeringMemoryError::InvalidJson("invalid type for `access_count`: expected i32".to_owned())
+            EngineeringMemoryError::InvalidJson(
+                "invalid type for `access_count`: expected i32".to_owned(),
+            )
         })?;
         let access_count = i32::try_from(access_count_i64).map_err(|_| {
-            EngineeringMemoryError::InvalidJson("field `access_count`: expected i32 range".to_owned())
+            EngineeringMemoryError::InvalidJson(
+                "field `access_count`: expected i32 range".to_owned(),
+            )
         })?;
         let last_accessed = req_str("last_accessed")?;
 

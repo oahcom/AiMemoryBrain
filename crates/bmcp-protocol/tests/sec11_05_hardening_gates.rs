@@ -336,9 +336,10 @@ fn t_sec11_05_04_owner_admission_entry_rejects_duplicate_keys_forged_digest_and_
     );
 
     // Duplicate key smuggling rejected.
-    let dup = serde_json::to_string(&valid)
-        .unwrap()
-        .replace("\"sequence\":\"0\"", "\"sequence\":\"0\",\"sequence\":\"1\"");
+    let dup = serde_json::to_string(&valid).unwrap().replace(
+        "\"sequence\":\"0\"",
+        "\"sequence\":\"0\",\"sequence\":\"1\"",
+    );
     assert!(matches!(
         parse_owner_admission(dup.as_bytes()),
         Err(OwnerAdmissionEntryError::InvalidJson(
@@ -379,11 +380,12 @@ fn t_sec11_05_04_owner_admission_entry_rejects_duplicate_keys_forged_digest_and_
 // EngineeringMemory I-12 isolation, and FenceCurrentnessGate NFKC + STALE
 // ---------------------------------------------------------------------------
 
-fn collect_rlib_and_dep_dirs() -> (PathBuf, Vec<PathBuf>) {
+fn collect_rlib_and_dep_dirs() -> (PathBuf, PathBuf, Vec<PathBuf>) {
     let exe = std::env::current_exe().expect("current_exe");
     let exe_dir = exe.parent().expect("exe parent dir").to_path_buf();
     let mut dep_dirs = vec![exe_dir.clone()];
     let mut candidates: Vec<PathBuf> = Vec::new();
+    let mut serde_candidates: Vec<PathBuf> = Vec::new();
 
     let mut scan_dir = |dir: &std::path::Path| {
         if let Ok(entries) = std::fs::read_dir(dir) {
@@ -391,11 +393,15 @@ fn collect_rlib_and_dep_dirs() -> (PathBuf, Vec<PathBuf>) {
             for entry in entries.filter_map(Result::ok) {
                 let path = entry.path();
                 if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
-                    if name.ends_with(".rlib") || name.ends_with(".so") || name.ends_with(".dylib") {
+                    if name.ends_with(".rlib") || name.ends_with(".so") || name.ends_with(".dylib")
+                    {
                         has_lib = true;
                     }
                     if name.starts_with("libbmcp_protocol-") && name.ends_with(".rlib") {
-                        candidates.push(path);
+                        candidates.push(path.clone());
+                    }
+                    if name.starts_with("libserde-") && name.ends_with(".rlib") {
+                        serde_candidates.push(path);
                     }
                 }
             }
@@ -406,14 +412,17 @@ fn collect_rlib_and_dep_dirs() -> (PathBuf, Vec<PathBuf>) {
     };
 
     scan_dir(&exe_dir);
-    let profile_dir = exe_dir.ancestors().find_map(|anc| {
-        let name = anc.file_name().and_then(|n| n.to_str())?;
-        if name == "build" || name == "deps" {
-            anc.parent().map(std::path::Path::to_path_buf)
-        } else {
-            None
-        }
-    }).or_else(|| exe_dir.parent().map(std::path::Path::to_path_buf));
+    let profile_dir = exe_dir
+        .ancestors()
+        .find_map(|anc| {
+            let name = anc.file_name().and_then(|n| n.to_str())?;
+            if name == "build" || name == "deps" {
+                anc.parent().map(std::path::Path::to_path_buf)
+            } else {
+                None
+            }
+        })
+        .or_else(|| exe_dir.parent().map(std::path::Path::to_path_buf));
 
     if let Some(profile_dir) = profile_dir {
         scan_dir(&profile_dir.join("deps"));
@@ -434,19 +443,24 @@ fn collect_rlib_and_dep_dirs() -> (PathBuf, Vec<PathBuf>) {
             .and_then(|m| m.modified())
             .unwrap_or(std::time::SystemTime::UNIX_EPOCH)
     });
+    serde_candidates.sort_by_key(|p| {
+        std::fs::metadata(p)
+            .and_then(|m| m.modified())
+            .unwrap_or(std::time::SystemTime::UNIX_EPOCH)
+    });
     let rlib = candidates
         .pop()
         .expect("libbmcp_protocol rlib must exist in target deps or build dir");
-    (rlib, dep_dirs)
+    let serde_rlib = serde_candidates
+        .pop()
+        .expect("libserde rlib must exist in target deps or build dir");
+    (rlib, serde_rlib, dep_dirs)
 }
 
-fn assert_rustc_rejects(snippet: &str) {
-    let (rlib, dep_dirs) = collect_rlib_and_dep_dirs();
+fn run_rustc_probe(snippet: &str) -> std::process::Output {
+    let (rlib, serde_rlib, dep_dirs) = collect_rlib_and_dep_dirs();
 
-    let tmp_dir = std::env::temp_dir().join(format!(
-        "bmcp_sec11_probe_{}",
-        std::process::id()
-    ));
+    let tmp_dir = std::env::temp_dir().join(format!("bmcp_sec11_probe_{}", std::process::id()));
     let _ = std::fs::create_dir_all(&tmp_dir);
     let src_path = tmp_dir.join("probe.rs");
     let out_path = tmp_dir.join("libprobe.rlib");
@@ -456,7 +470,9 @@ fn assert_rustc_rejects(snippet: &str) {
     cmd.arg("--edition=2021")
         .arg("--crate-type=lib")
         .arg("--extern")
-        .arg(format!("bmcp_protocol={}", rlib.display()));
+        .arg(format!("bmcp_protocol={}", rlib.display()))
+        .arg("--extern")
+        .arg(format!("serde={}", serde_rlib.display()));
     for dir in &dep_dirs {
         cmd.arg("-L").arg(format!("dependency={}", dir.display()));
     }
@@ -469,19 +485,50 @@ fn assert_rustc_rejects(snippet: &str) {
 
     let _ = std::fs::remove_file(&src_path);
     let _ = std::fs::remove_file(&out_path);
+    output
+}
 
+fn assert_rustc_compiles(snippet: &str) {
+    let output = run_rustc_probe(snippet);
+    assert!(
+        output.status.success(),
+        "expected rustc positive control snippet to compile, but it failed:\n{snippet}\nstderr:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+fn assert_rustc_rejects(snippet: &str, expected_markers: &[&str]) {
+    let output = run_rustc_probe(snippet);
+    let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
         !output.status.success(),
         "expected rustc to REJECT sealed-type bypass snippet, but it compiled:\n{snippet}"
+    );
+    assert!(
+        !stderr.contains("E0433"),
+        "rustc failed with missing crate/module E0433 instead of {expected_markers:?}:\n{stderr}"
+    );
+    assert!(
+        expected_markers
+            .iter()
+            .any(|marker| stderr.contains(marker)),
+        "expected rustc stderr to contain one of {expected_markers:?}, got:\n{stderr}"
     );
 }
 
 #[test]
 fn t_sec11_05_05_and_06_sealed_types_cannot_be_deserialized_or_struct_forged() {
+    // Positive control: `serde` extern works and `EngineeringMemory` still implements `Serialize`.
+    assert_rustc_compiles(
+        "fn f<T: serde::Serialize>() {}\n\
+         pub fn check() { f::<bmcp_protocol::engineering_memory::EngineeringMemory>(); }\n",
+    );
+
     // EngineeringMemory: no Deserialize, no pub fields.
     assert_rustc_rejects(
         "fn f<T: serde::de::DeserializeOwned>() {}\n\
          pub fn check() { f::<bmcp_protocol::engineering_memory::EngineeringMemory>(); }\n",
+        &["E0277"],
     );
     assert_rustc_rejects(
         "pub fn forge() -> bmcp_protocol::engineering_memory::EngineeringMemory {\n\
@@ -491,9 +538,15 @@ fn t_sec11_05_05_and_06_sealed_types_cannot_be_deserialized_or_struct_forged() {
                  created_at: String::new(), access_count: 0, last_accessed: String::new(),\n\
              }\n\
          }\n",
+        &["E0451", "due to private fields"],
     );
 
     // OwnerSpecificHighWatersD: no Deserialize, no pub fields.
+    assert_rustc_rejects(
+        "fn f<T: serde::de::DeserializeOwned>() {}\n\
+         pub fn check() { f::<bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD>(); }\n",
+        &["E0277"],
+    );
     assert_rustc_rejects(
         "pub fn forge() -> bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD {\n\
              bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD {\n\
@@ -507,6 +560,27 @@ fn t_sec11_05_05_and_06_sealed_types_cannot_be_deserialized_or_struct_forged() {
                  dependency_closure_root: String::new(),\n\
              }\n\
          }\n",
+        &["E0451", "due to private fields"],
+    );
+
+    // OwnerAdmissionEntry: no Deserialize, no pub fields.
+    assert_rustc_rejects(
+        "fn f<T: serde::de::DeserializeOwned>() {}\n\
+         pub fn check() { f::<bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry>(); }\n",
+        &["E0277"],
+    );
+    assert_rustc_rejects(
+        "pub fn forge() -> bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry {\n\
+             bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry {\n\
+                 schema_id: String::new(), schema_version: String::new(), message_type: String::new(),\n\
+                 message_id: String::new(), owner_kind: String::new(), admission_ref: String::new(),\n\
+                 sequence: 0, entry_digest: String::new(), coc_registration_state: String::new(),\n\
+                 participant_intent_ref: None, participant_position: None, participant_entry_digest: None,\n\
+                 not_registered_reason: None, effect_boundary: String::new(), terminal_state: String::new(),\n\
+                 envelope: todo!(), canonical_payload_bytes: Vec::new(),\n\
+             }\n\
+         }\n",
+        &["E0451", "due to private fields"],
     );
 
     // Unified1217ValidatedMessage & StructurallyUnvalidatedMessage: no pub fields.
@@ -514,11 +588,13 @@ fn t_sec11_05_05_and_06_sealed_types_cannot_be_deserialized_or_struct_forged() {
         "pub fn forge(b: &'static bmcp_protocol::unified_1_2_17::specs::BranchSpec) {\n\
              let _ = bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage { branch: b, value: todo!() };\n\
          }\n",
+        &["E0451", "due to private fields"],
     );
     assert_rustc_rejects(
         "pub fn forge() {\n\
              let _ = bmcp_protocol::StructurallyUnvalidatedMessage { message_type: \"X\", value: todo!() };\n\
          }\n",
+        &["E0451", "due to private fields"],
     );
 }
 
@@ -575,6 +651,23 @@ fn t_sec11_05_05_engineering_memory_rejects_bidi_tag_depth_and_timestamp_order()
         parse_engineering_memory(deep.as_bytes()),
         Err(EngineeringMemoryError::DepthExceeded)
     );
+
+    // Embedding boundary: 8192 dims accepted, 8193 dims rejected with exact EmbeddingTooLong.
+    let mut max_ok = base.clone();
+    max_ok["embedding"] = json!(vec![0.25_f32; 8_192]);
+    let parsed_ok = parse_engineering_memory(&serde_json::to_vec(&max_ok).unwrap())
+        .expect("8192-dim embedding must succeed");
+    assert_eq!(parsed_ok.embedding().map(|e| e.len()), Some(8_192));
+
+    let mut too_long = base;
+    too_long["embedding"] = json!(vec![0.25_f32; 8_193]);
+    assert_eq!(
+        parse_engineering_memory(&serde_json::to_vec(&too_long).unwrap()),
+        Err(EngineeringMemoryError::EmbeddingTooLong {
+            len: 8_193,
+            max: 8_192,
+        })
+    );
 }
 
 #[test]
@@ -587,6 +680,11 @@ fn t_sec11_05_06_fence_nfkc_normalization_and_stale_vs_invalid_semantics() {
     // Reject %2F and U+FF0F.
     assert_eq!(
         normalize_fence_namespace("tenant%2Fescape"),
+        Err(FenceError::ForbiddenPercentEncodedSlash)
+    );
+    // Reject fullwidth %2F after NFKC folding.
+    assert_eq!(
+        normalize_fence_namespace("tenant\u{FF05}\u{FF12}\u{FF26}escape"),
         Err(FenceError::ForbiddenPercentEncodedSlash)
     );
     assert_eq!(
@@ -634,6 +732,27 @@ fn t_sec11_05_06_fence_nfkc_normalization_and_stale_vs_invalid_semantics() {
         &verifier,
     );
     assert_eq!(stale, Ok(FenceStatus::Stale));
+
+    // Forged future installed_generation > snapshot.installed_generation must fail-closed (never Current).
+    let forged_future = FenceCurrentnessGate::evaluate(
+        &FenceCurrentnessInput {
+            namespace: "tenant/Alpha",
+            captured_generation: "11",
+            installed_generation: "11",
+            fence_state_version: "3",
+            issuer_authority_id: "auth-D",
+            issuer_key_id: "key-D-1",
+        },
+        &snap,
+        &verifier,
+    );
+    assert_eq!(
+        forged_future,
+        Err(FenceError::InstalledGenerationMismatch {
+            expected: 10,
+            observed: 11,
+        })
+    );
 
     // Leading zero -> Invalid error.
     let leading_zero = FenceCurrentnessGate::evaluate(
@@ -745,18 +864,14 @@ fn t_sec11_05_08_rfc8785_jcs_vectors_match_byte_for_byte() {
     // 1. -0.0 -> "0"
     let neg_zero: Value = serde_json::from_str("{\"z\":-0.0,\"a\":1e20,\"b\":1e21}").unwrap();
     let canon_num = jcs::to_canonical_string(&neg_zero).unwrap();
-    assert_eq!(
-        canon_num,
-        r#"{"a":100000000000000000000,"b":1e+21,"z":0}"#
-    );
+    assert_eq!(canon_num, r#"{"a":100000000000000000000,"b":1e+21,"z":0}"#);
 
     // 2. RFC 8785 §3.2.3 UTF-16 code-unit sort order:
     // U+1F600 (UTF-16: D83D DE00) MUST sort BEFORE U+E000 (UTF-16: E000),
     // whereas naive UTF-8 byte / scalar-value sort would put U+E000 first!
-    let utf16_obj: Value = serde_json::from_str(
-        r#"{"\uE000":"private","😀":"emoji","\r":"cr","1":"one","€":"euro"}"#,
-    )
-    .unwrap();
+    let utf16_obj: Value =
+        serde_json::from_str(r#"{"\uE000":"private","😀":"emoji","\r":"cr","1":"one","€":"euro"}"#)
+            .unwrap();
     let canon_utf16 = jcs::to_canonical_string(&utf16_obj).unwrap();
     assert_eq!(
         canon_utf16,
