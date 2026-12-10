@@ -208,11 +208,56 @@ impl PlatformFence {
         }
     }
 
-    pub fn guard_db_open(
-        &self,
-        _database_path: impl AsRef<Path>,
-    ) -> Result<(), PlatformFenceError> {
-        self.ensure_operational()
+    pub fn guard_db_open(&self, database_path: impl AsRef<Path>) -> Result<(), PlatformFenceError> {
+        self.ensure_operational()?;
+
+        let path = database_path.as_ref();
+        if path.as_os_str().is_empty() {
+            return Err(PlatformFenceError::RecoveryFenced(
+                "database path must not be empty".to_owned(),
+            ));
+        }
+
+        // Reject symlinks on the target database file and its SQLite sidecars
+        // (WAL/SHM/journal) as well as any existing parent directory symlink to
+        // prevent mount-point or symlink escape out of the fenced volume.
+        let mut candidates = vec![path.to_path_buf()];
+        for suffix in ["-wal", "-shm", "-journal"] {
+            let mut os = path.as_os_str().to_os_string();
+            os.push(suffix);
+            candidates.push(PathBuf::from(os));
+        }
+        for candidate in candidates {
+            match std::fs::symlink_metadata(&candidate) {
+                Ok(meta) if meta.file_type().is_symlink() => {
+                    return Err(PlatformFenceError::RecoveryFenced(format!(
+                        "symlink database path rejected: {}",
+                        candidate.display()
+                    )));
+                }
+                Ok(_) => {}
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+                Err(err) => {
+                    return Err(PlatformFenceError::RecoveryFenced(format!(
+                        "failed to inspect database path {}: {err}",
+                        candidate.display()
+                    )));
+                }
+            }
+        }
+
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            if let Ok(meta) = std::fs::symlink_metadata(parent) {
+                if meta.file_type().is_symlink() {
+                    return Err(PlatformFenceError::RecoveryFenced(format!(
+                        "symlink parent directory rejected: {}",
+                        parent.display()
+                    )));
+                }
+            }
+        }
+
+        Ok(())
     }
 
     pub fn guard_persistence(&self) -> Result<(), PlatformFenceError> {

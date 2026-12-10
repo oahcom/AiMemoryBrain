@@ -200,6 +200,7 @@ impl SqliteContextVersionStore {
         connection.busy_timeout(Duration::from_millis(5_000))?;
         connection.execute_batch(
             "PRAGMA journal_mode = WAL;
+             PRAGMA synchronous = FULL;
              PRAGMA foreign_keys = ON;
              PRAGMA busy_timeout = 5000;",
         )?;
@@ -324,20 +325,12 @@ impl SqliteContextVersionStore {
                 {
                     return Err(ContextVersionStoreError::SequenceConflict);
                 }
-                if version.permission_epoch < parent.permission_epoch {
-                    return Err(ContextVersionStoreError::SequenceConflict);
-                }
-                if canonical_cursor < to_sqlite_integer(parent.canonical_commit_cursor)?
-                    || forget_cursor < to_sqlite_integer(parent.forget_fence_cursor)?
-                {
-                    return Err(ContextVersionStoreError::SequenceConflict);
-                }
             }
         }
 
         let version_json = serde_json::to_string(version)
             .map_err(|error| ContextVersionStoreError::Sqlite(error.to_string()))?;
-        tx.connection().execute(
+        if let Err(err) = tx.connection().execute(
             "INSERT INTO context_versions
            (context_version_id, context_id, sequence, parent_version_id, version_json)
          VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -348,7 +341,14 @@ impl SqliteContextVersionStore {
                 version.parent_version_id.as_ref().map(OpaqueId::as_str),
                 version_json
             ],
-        )?;
+        ) {
+            if let rusqlite::Error::SqliteFailure(sqlite_err, _) = &err {
+                if sqlite_err.code == rusqlite::ErrorCode::ConstraintViolation {
+                    return Err(ContextVersionStoreError::SequenceConflict);
+                }
+            }
+            return Err(err.into());
+        }
 
         tx.commit()?;
         Ok(())

@@ -21,7 +21,23 @@ pub enum MemoryStoreError {
     InvalidDomain(memory_domain::DomainError),
     Storage(StorageError),
     MemoryIdentityMismatch,
+    InvalidInitialLifecycle,
 }
+
+impl std::fmt::Display for MemoryStoreError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidDomain(err) => write!(f, "invalid domain: {err:?}"),
+            Self::Storage(err) => write!(f, "storage error: {err:?}"),
+            Self::MemoryIdentityMismatch => f.write_str("memory identity does not match revision"),
+            Self::InvalidInitialLifecycle => {
+                f.write_str("cannot create a memory directly in Forgotten lifecycle state")
+            }
+        }
+    }
+}
+
+impl std::error::Error for MemoryStoreError {}
 
 impl From<StorageError> for MemoryStoreError {
     fn from(value: StorageError) -> Self {
@@ -52,6 +68,7 @@ impl<S: MemoryStorage> MemoryStore<S> {
         self.storage
     }
 
+    #[cfg(any(test, feature = "test-fixtures"))]
     pub fn storage_mut(&mut self) -> &mut S {
         &mut self.storage
     }
@@ -62,6 +79,9 @@ impl<S: MemoryStorage> MemoryStore<S> {
         scope: &[ScopeRef],
     ) -> Result<(), MemoryStoreError> {
         memory.validate().map_err(MemoryStoreError::InvalidDomain)?;
+        if memory.lifecycle_state == memory_domain::MemoryLifecycle::Forgotten {
+            return Err(MemoryStoreError::InvalidInitialLifecycle);
+        }
         validate_scope(scope)?;
         self.storage.create_memory(memory, scope)?;
         Ok(())
@@ -151,6 +171,13 @@ impl<S: MemoryStorage> MemoryStore<S> {
         scope: &[ScopeRef],
     ) -> Result<PreparedCommitReceipt, MemoryStoreError> {
         validate_scope(scope)?;
+        request
+            .new_version
+            .validate()
+            .map_err(MemoryStoreError::InvalidDomain)?;
+        if request.memory_id != request.new_version.memory_id {
+            return Err(MemoryStoreError::MemoryIdentityMismatch);
+        }
         Ok(self.storage.prepare_version(request, scope)?)
     }
 
@@ -164,6 +191,13 @@ impl<S: MemoryStorage> MemoryStore<S> {
         scope: &[ScopeRef],
     ) -> Result<CommitReceipt, MemoryStoreError> {
         validate_scope(scope)?;
+        request
+            .new_version
+            .validate()
+            .map_err(MemoryStoreError::InvalidDomain)?;
+        if request.memory_id != request.new_version.memory_id {
+            return Err(MemoryStoreError::MemoryIdentityMismatch);
+        }
         Ok(self
             .storage
             .commit_version_with_trust(request, trust, scope)?)
@@ -177,6 +211,13 @@ impl<S: MemoryStorage> MemoryStore<S> {
         scope: &[ScopeRef],
     ) -> Result<PreparedCommitReceipt, MemoryStoreError> {
         validate_scope(scope)?;
+        request
+            .new_version
+            .validate()
+            .map_err(MemoryStoreError::InvalidDomain)?;
+        if request.memory_id != request.new_version.memory_id {
+            return Err(MemoryStoreError::MemoryIdentityMismatch);
+        }
         Ok(self
             .storage
             .prepare_version_with_trust(request, trust, scope)?)

@@ -42,7 +42,13 @@ impl super::SqliteMemoryStorage {
         }
 
         for witness in witnesses {
+            if witness.participants.is_empty() {
+                return Err(StorageError::InvalidSchema);
+            }
             for witnessed_participant in &witness.participants {
+                if witnessed_participant.gid != authority.gid {
+                    return Err(StorageError::InvalidReference);
+                }
                 let authoritative_participant = authority
                     .participants
                     .iter()

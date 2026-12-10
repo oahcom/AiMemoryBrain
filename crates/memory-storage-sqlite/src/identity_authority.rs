@@ -302,6 +302,10 @@ impl super::SqliteMemoryStorage {
             return Err(AuthorityLookupError::Stale);
         }
 
+        if evidence.scopes().is_empty() {
+            return Err(AuthorityLookupError::Invalid);
+        }
+
         if evidence.scopes().iter().any(|requested| {
             !snapshot
                 .scopes
@@ -489,6 +493,10 @@ impl super::SqliteMemoryStorage {
 
         let snapshot = Self::read_authorization_snapshot_on(connection, principal_id, tenant_id)
             .map_err(|_| StorageError::PermissionDenied)?;
+
+        if required_scopes.iter().any(|scope| scope.trim().is_empty()) {
+            return Err(StorageError::InvalidSchema);
+        }
 
         let granted = snapshot
             .scopes
@@ -851,5 +859,75 @@ mod tests {
             }]
         );
         assert!(!snapshot.scopes.is_empty());
+    }
+}
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScopeRequirement {
+    /// Caller must hold every scope in `required_scopes`.
+    AllOf,
+    /// Caller must hold at least one acceptable privilege scope in `required_scopes`.
+    AnyOf,
+}
+
+impl super::SqliteMemoryStorage {
+    /// Strict forget authorization inside an active write transaction enforcing
+    /// `expected_permission_epoch` and explicit `AllOf`/`AnyOf` scope matching.
+    pub fn authorize_forget_strict_in_tx(
+        connection: &rusqlite::Connection,
+        principal_id: &str,
+        tenant_id: &str,
+        nonce: &str,
+        expected_permission_epoch: u64,
+        required_scopes: &[String],
+        requirement: ScopeRequirement,
+    ) -> Result<(), StorageError> {
+        if nonce.trim().is_empty()
+            || expected_permission_epoch == 0
+            || required_scopes.is_empty()
+            || required_scopes.iter().any(|scope| scope.trim().is_empty())
+        {
+            return Err(StorageError::InvalidSchema);
+        }
+
+        let snapshot = Self::read_authorization_snapshot_on(connection, principal_id, tenant_id)
+            .map_err(|_| StorageError::PermissionDenied)?;
+        if snapshot.epoch != expected_permission_epoch {
+            return Err(StorageError::PermissionDenied);
+        }
+
+        let granted = match requirement {
+            ScopeRequirement::AllOf => required_scopes
+                .iter()
+                .all(|scope| snapshot.scopes.iter().any(|grant| grant.scope_id == *scope)),
+            ScopeRequirement::AnyOf => required_scopes
+                .iter()
+                .any(|scope| snapshot.scopes.iter().any(|grant| grant.scope_id == *scope)),
+        };
+        if !granted {
+            return Err(StorageError::PermissionDenied);
+        }
+
+        let consumed: bool = connection
+            .query_row(
+                "SELECT EXISTS(
+                    SELECT 1 FROM memory_forget_nonces
+                    WHERE principal_id = ?1 AND tenant_id = ?2 AND nonce = ?3
+                 )",
+                params![principal_id, tenant_id, nonce],
+                |row| row.get(0),
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        if consumed {
+            return Err(StorageError::IdempotencyConflict);
+        }
+
+        connection
+            .execute(
+                "INSERT INTO memory_forget_nonces (principal_id, tenant_id, nonce, consumed_at)
+                 VALUES (?1, ?2, ?3, strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
+                params![principal_id, tenant_id, nonce],
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        Ok(())
     }
 }

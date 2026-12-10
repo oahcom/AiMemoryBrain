@@ -63,6 +63,16 @@ fn terminal_decision_is_single_authority() {
     let db = path("terminal");
     let mut store = initialized_store(&db);
 
+    // Terminal decision without any prepared participant must be rejected fail-closed.
+    assert_eq!(
+        store.record_terminal_decision("gid-1", TerminalDecision::Commit, "authority-1", 1),
+        Err(StorageError::InvalidSchema)
+    );
+
+    store
+        .record_participant_prepare(&participant("gid-1", "storage-a", "tuple-a"))
+        .unwrap();
+
     let first = store
         .record_terminal_decision("gid-1", TerminalDecision::Commit, "authority-1", 1)
         .unwrap();

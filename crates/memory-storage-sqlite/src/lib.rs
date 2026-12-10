@@ -38,7 +38,11 @@ use std::time::Duration;
 
 use crate::authority::{AdvanceFenceRequest, DAuthorityPort, SqliteDAuthority};
 
-/// Switch to WAL while tolerating transient contention during concurrent opens.
+/// Current SQLite storage schema version enforced via `PRAGMA user_version`.
+pub const CURRENT_SCHEMA_VERSION: i32 = 2;
+
+/// Switch to WAL while tolerating transient contention during concurrent opens,
+/// and verify the readback journal mode equals `"wal"`.
 fn enable_wal(connection: &Connection) -> rusqlite::Result<()> {
     use rusqlite::{Error, ErrorCode};
 
@@ -46,8 +50,16 @@ fn enable_wal(connection: &Connection) -> rusqlite::Result<()> {
     let mut delay = Duration::from_millis(10);
 
     loop {
-        match connection.execute_batch("PRAGMA journal_mode = WAL;") {
-            Ok(()) => return Ok(()),
+        match connection.query_row("PRAGMA journal_mode = WAL;", [], |row| {
+            row.get::<_, String>(0)
+        }) {
+            Ok(mode) if mode.eq_ignore_ascii_case("wal") => return Ok(()),
+            Ok(mode) => {
+                return Err(Error::SqliteFailure(
+                    rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_IOERR),
+                    Some(format!("expected WAL journal_mode, got '{mode}'")),
+                ));
+            }
             Err(Error::SqliteFailure(error, _))
                 if matches!(
                     error.code,
@@ -60,6 +72,38 @@ fn enable_wal(connection: &Connection) -> rusqlite::Result<()> {
             Err(error) => return Err(error),
         }
     }
+}
+
+/// Rejects symlinks on the target database path, its SQLite sidecars, or its
+/// direct parent directory before opening a SQLite connection.
+fn reject_symlink_db_path(path: &std::path::Path) -> Result<(), StorageError> {
+    if path.as_os_str().is_empty() {
+        return Err(StorageError::InvalidReference);
+    }
+    let mut candidates = vec![path.to_path_buf()];
+    for suffix in ["-wal", "-shm", "-journal"] {
+        let mut os = path.as_os_str().to_os_string();
+        os.push(suffix);
+        candidates.push(std::path::PathBuf::from(os));
+    }
+    for candidate in candidates {
+        match std::fs::symlink_metadata(&candidate) {
+            Ok(meta) if meta.file_type().is_symlink() => {
+                return Err(StorageError::InvalidReference);
+            }
+            Ok(_) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => return Err(StorageError::TransactionUnavailable),
+        }
+    }
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        if let Ok(meta) = std::fs::symlink_metadata(parent) {
+            if meta.file_type().is_symlink() {
+                return Err(StorageError::InvalidReference);
+            }
+        }
+    }
+    Ok(())
 }
 
 fn verify_secure_delete(connection: &Connection) -> Result<(), StorageError> {
@@ -83,6 +127,7 @@ pub struct SqliteMemoryStorage {
 impl SqliteMemoryStorage {
     pub fn open(path: impl AsRef<std::path::Path>) -> Result<Self, StorageError> {
         let path = path.as_ref().to_path_buf();
+        reject_symlink_db_path(&path)?;
         let connection =
             Connection::open(&path).map_err(|_| StorageError::TransactionUnavailable)?;
         connection
@@ -94,7 +139,10 @@ impl SqliteMemoryStorage {
                 "PRAGMA synchronous = FULL;
              PRAGMA foreign_keys = ON;
              PRAGMA busy_timeout = 5000;
-             PRAGMA secure_delete = ON;",
+             PRAGMA secure_delete = ON;
+             PRAGMA wal_autocheckpoint = 1000;
+             PRAGMA journal_size_limit = 67108864;
+             PRAGMA temp_store = MEMORY;",
             )
             .map_err(|_| StorageError::TransactionUnavailable)?;
         verify_secure_delete(&connection)?;
@@ -104,6 +152,32 @@ impl SqliteMemoryStorage {
         };
         store.initialize()?;
         Ok(store)
+    }
+
+    /// Production fenced open: enforces `PlatformFence::guard_db_open` before
+    /// opening SQLite so non-durable filesystems (e.g. `tmpfs`), broken lock
+    /// semantics, or symlink escapes fail closed before touching the file.
+    pub fn open_fenced(
+        path: impl AsRef<std::path::Path>,
+        fence: &platform_fence::PlatformFence,
+    ) -> Result<Self, StorageError> {
+        let path = path.as_ref();
+        fence
+            .guard_db_open(path)
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        Self::open(path)
+    }
+
+    /// Production strict-local open: probes the parent directory via
+    /// `PlatformFence::for_directory` and enforces `guard_db_open` before open.
+    pub fn open_strict_local(path: impl AsRef<std::path::Path>) -> Result<Self, StorageError> {
+        let path = path.as_ref();
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| std::path::Path::new("."));
+        let fence = platform_fence::PlatformFence::for_directory(parent);
+        Self::open_fenced(path, &fence)
     }
 
     pub fn in_memory() -> Result<Self, StorageError> {
@@ -117,7 +191,8 @@ impl SqliteMemoryStorage {
                 "PRAGMA synchronous = FULL;
              PRAGMA foreign_keys = ON;
              PRAGMA busy_timeout = 5000;
-             PRAGMA secure_delete = ON;",
+             PRAGMA secure_delete = ON;
+             PRAGMA temp_store = MEMORY;",
             )
             .map_err(|_| StorageError::TransactionUnavailable)?;
         verify_secure_delete(&connection)?;
@@ -130,13 +205,32 @@ impl SqliteMemoryStorage {
     }
 
     fn initialize(&self) -> Result<(), StorageError> {
+        let existing_version: i32 = self
+            .connection
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        if existing_version > CURRENT_SCHEMA_VERSION {
+            return Err(StorageError::InvalidSchema);
+        }
+
         Self::init_fts5_schema(&self.connection)?;
         Self::init_forget_cleanup_schema(&self.connection)?;
         Self::init_identity_authority_schema(&self.connection)
             .map_err(|_| StorageError::TransactionUnavailable)?;
+        Self::init_gid_ledger_schema(&self.connection)?;
+        Self::init_projection_schema(&self.connection)?;
+        Self::init_replica_visibility_schema(&self.connection)?;
+        Self::init_restore_anchor_schema(&self.connection)?;
         self.connection
             .execute_batch(
                 "PRAGMA foreign_keys = ON;
+                 CREATE TABLE IF NOT EXISTS schema_migrations (
+                   version INTEGER PRIMARY KEY,
+                   applied_at TEXT NOT NULL
+                 );
+                 INSERT OR IGNORE INTO schema_migrations(version, applied_at)
+                 VALUES (2, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+                 PRAGMA user_version = 2;
                  CREATE TABLE IF NOT EXISTS memories (
                    memory_id TEXT PRIMARY KEY,
                    scope_json TEXT NOT NULL,
@@ -550,16 +644,26 @@ impl SqliteMemoryStorage {
         updated_memory.current_version_id = Some(request.new_version.memory_version_id.clone());
         let memory_json = Self::encode(&updated_memory)?;
 
-        tx.connection()
+        let updated_rows = tx
+            .connection()
             .execute(
-                "UPDATE memories SET current_version_id = ?1, memory_json = ?2 WHERE memory_id = ?3",
+                "UPDATE memories
+                 SET current_version_id = ?1, memory_json = ?2
+                 WHERE memory_id = ?3 AND current_version_id IS ?4",
                 params![
                     request.new_version.memory_version_id.as_str(),
                     memory_json,
-                    request.memory_id.as_str()
+                    request.memory_id.as_str(),
+                    request
+                        .expected_current_version
+                        .as_ref()
+                        .map(OpaqueId::as_str),
                 ],
             )
             .map_err(|_| StorageError::TransactionUnavailable)?;
+        if updated_rows != 1 {
+            return Err(StorageError::StaleVersion);
+        }
 
         tx.connection()
             .execute(
@@ -836,12 +940,13 @@ impl MemoryStorage for SqliteMemoryStorage {
             return Err(StorageError::InvalidReference);
         }
         Self::scope_allowed(&Self::encode(&memory.scope_refs)?, scope)?;
-        if Self::is_fenced(&self.connection, "Memory", memory.memory_id.as_str())? {
-            return Err(StorageError::Forgotten);
-        }
         let scope_json = Self::encode(&memory.scope_refs)?;
         let memory_json = Self::encode(&memory)?;
-        self.connection
+        let tx = self.begin_write()?;
+        if Self::is_fenced(tx.connection(), "Memory", memory.memory_id.as_str())? {
+            return Err(StorageError::Forgotten);
+        }
+        tx.connection()
             .execute(
                 "INSERT INTO memories(memory_id, scope_json, current_version_id, memory_json)
                  VALUES (?1, ?2, ?3, ?4)",
@@ -853,7 +958,7 @@ impl MemoryStorage for SqliteMemoryStorage {
                 ],
             )
             .map_err(|_| StorageError::InvalidReference)?;
-        Ok(())
+        tx.commit()
     }
 
     fn read_memory(
@@ -1419,7 +1524,10 @@ impl MemoryStorage for SqliteMemoryStorage {
                 next_cursor: after,
             });
         }
-        let start = after.map(|c| c.0 as i64).unwrap_or(0);
+        let start = match after {
+            Some(c) => i64::try_from(c.0).map_err(|_| StorageError::InvalidSchema)?,
+            None => 0,
+        };
         let mut stmt = self
             .connection
             .prepare(
@@ -4654,7 +4762,9 @@ mod replica_visibility;
 pub use replica_visibility::{AppliedPosition, ReplicaServingDecision};
 
 mod projection_gate;
-pub use projection_gate::{ProjectionGateDecision, ProjectionGateReason, ProjectionState};
+pub use projection_gate::{
+    ProjectionExternalDecision, ProjectionGateDecision, ProjectionGateReason, ProjectionState,
+};
 
 mod anchor_crypto;
 mod restore_gate;
@@ -4669,4 +4779,4 @@ mod gid_terminal_authority;
 pub use gid_terminal_authority::GidAuthorityResolution;
 
 mod crash_recovery_profile;
-pub use crash_recovery_profile::{RecoveryProfile, RecoveryReport};
+pub use crash_recovery_profile::{PreparedRecoveryOutcome, RecoveryProfile, RecoveryReport};

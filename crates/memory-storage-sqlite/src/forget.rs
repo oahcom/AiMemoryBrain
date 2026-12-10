@@ -304,7 +304,7 @@ impl SqliteMemoryStorage {
 
         // No `canonical_forget_fences` insert: the D fence written by
         // `advance_fence_for_target` is the only authority record.
-        Self::invalidate_vector_index(tx.connection(), memory_id.as_str())?;
+        Self::invalidate_vector_index(tx.connection(), memory_id.as_str(), None)?;
 
         // Same transaction: logical index erasure + payload tombstone. Physical
         // reclaim (checkpoint/VACUUM) stays in T2.
@@ -367,17 +367,44 @@ impl SqliteMemoryStorage {
         // truncate the WAL. secure_delete is on for every step so no freed cell
         // keeps its old bytes.
         //
-        // FTS5 exposes no table-level `secure-delete` switch in this SQLite
-        // build (`INSERT ... VALUES('secure-delete=1')` fails with a SQL logic
-        // error). The shadow tables are ordinary tables, so `PRAGMA
-        // secure_delete` applies SQLite secure deletion to them. The
-        // `erase_and_reindex` path performs per-document FTS5 `'delete'`,
-        // commits the deletion transaction, checkpoints the WAL, and runs
-        // `VACUUM`; it does not execute FTS5 `'rebuild'`.
-        //
-        // Overwritten content must be zeroed, not merely unlinked.
+        // Idempotent short-circuit: if this fence generation is already `done`,
+        // avoid repeating a full VACUUM / checkpoint pass.
+        let already_done: bool = self
+            .connection
+            .query_row(
+                "SELECT EXISTS(
+                     SELECT 1 FROM forget_cleanup_tasks
+                     WHERE memory_id = ?1 AND fence_sequence = ?2 AND state = 'done'
+                 )",
+                params![memory_id.as_str(), fence_sequence],
+                |row| row.get(0),
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        if already_done {
+            let canary_hits = self.canary_hits(canary)?;
+            if canary_hits == 0 {
+                return Ok(ForgetT2Outcome {
+                    fence_sequence,
+                    erased_documents: 0,
+                    wal_log_frames: 0,
+                    checkpointed_frames: 0,
+                    canary_hits: 0,
+                    cleanup_state: "done",
+                });
+            }
+        }
+
+        // Enforce both connection-level PRAGMA secure_delete and FTS5
+        // two-column `('secure-delete', 1)` so overwritten cells and FTS5
+        // shadow segments are zeroed rather than unlinked.
         self.connection
             .execute_batch("PRAGMA secure_delete = ON;")
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        self.connection
+            .execute(
+                "INSERT INTO memories_fts(memories_fts, rank) VALUES('secure-delete', 1)",
+                [],
+            )
             .map_err(|_| StorageError::TransactionUnavailable)?;
 
         // One maintenance sequence, in this order: payload purge, then
@@ -525,14 +552,39 @@ impl SqliteMemoryStorage {
             return Ok(0);
         };
 
+        use std::io::Read;
+        const CHUNK_SIZE: usize = 64 * 1024;
+        let overlap = canary.len().saturating_sub(1);
+
         let mut hits = 0usize;
         for candidate in [
             path.to_path_buf(),
             sidecar(path, "-wal"),
             sidecar(path, "-shm"),
         ] {
-            match std::fs::read(&candidate) {
-                Ok(bytes) => hits += count_occurrences(&bytes, canary),
+            match std::fs::File::open(&candidate) {
+                Ok(mut file) => {
+                    // Bounded streaming scan with `canary.len() - 1` overlap
+                    // avoids loading multi-hundred-MiB databases into heap.
+                    let mut buf = vec![0u8; CHUNK_SIZE + overlap];
+                    let mut carried = 0usize;
+                    loop {
+                        let read = file
+                            .read(&mut buf[carried..carried + CHUNK_SIZE])
+                            .map_err(|_| StorageError::TransactionUnavailable)?;
+                        if read == 0 {
+                            break;
+                        }
+                        let total = carried + read;
+                        hits += count_occurrences(&buf[..total], canary);
+                        if overlap > 0 && total > overlap {
+                            buf.copy_within(total - overlap..total, 0);
+                            carried = overlap;
+                        } else {
+                            carried = total.min(overlap);
+                        }
+                    }
+                }
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
                 Err(_) => return Err(StorageError::TransactionUnavailable),
             }
@@ -650,11 +702,13 @@ impl SqliteMemoryStorage {
         }
     }
 
-    /// Drops vector rows for `memory_id` when the vector index shares this
+    /// Drops vector rows for `memory_id` (or only `version_id` when specified,
+    /// preserving sibling versions' vectors) when the vector index shares this
     /// database. No-op on databases that never created `vector_documents`.
     fn invalidate_vector_index(
         connection: &Connection,
         memory_id: &str,
+        version_id: Option<&str>,
     ) -> Result<(), StorageError> {
         let present: bool = connection
             .query_row(
@@ -671,12 +725,43 @@ impl SqliteMemoryStorage {
             return Ok(());
         }
 
-        connection
-            .execute(
-                "DELETE FROM vector_documents WHERE memory_id = ?1",
-                params![memory_id],
-            )
-            .map_err(|_| StorageError::TransactionUnavailable)?;
+        match version_id {
+            Some(ver) => {
+                let has_version_col: bool = connection
+                    .query_row(
+                        "SELECT EXISTS(
+                             SELECT 1 FROM pragma_table_info('vector_documents')
+                             WHERE name = 'version_id'
+                         )",
+                        [],
+                        |row| row.get(0),
+                    )
+                    .map_err(|_| StorageError::TransactionUnavailable)?;
+                if has_version_col {
+                    connection
+                        .execute(
+                            "DELETE FROM vector_documents WHERE memory_id = ?1 AND version_id = ?2",
+                            params![memory_id, ver],
+                        )
+                        .map_err(|_| StorageError::TransactionUnavailable)?;
+                } else {
+                    connection
+                        .execute(
+                            "DELETE FROM vector_documents WHERE memory_id = ?1",
+                            params![memory_id],
+                        )
+                        .map_err(|_| StorageError::TransactionUnavailable)?;
+                }
+            }
+            None => {
+                connection
+                    .execute(
+                        "DELETE FROM vector_documents WHERE memory_id = ?1",
+                        params![memory_id],
+                    )
+                    .map_err(|_| StorageError::TransactionUnavailable)?;
+            }
+        }
 
         Ok(())
     }
@@ -815,7 +900,7 @@ impl SqliteMemoryStorage {
                 .map_err(|_| StorageError::TransactionUnavailable)?;
         }
 
-        Self::invalidate_vector_index(connection, memory_id.as_str())?;
+        Self::invalidate_vector_index(connection, memory_id.as_str(), version)?;
 
         Ok(())
     }
@@ -825,6 +910,92 @@ impl SqliteMemoryStorage {
         let tx = self.begin_write()?;
         Self::tombstone_payload_in_tx(tx.connection(), memory_id, None)?;
         tx.commit()
+    }
+
+    /// Version-level T2 physical erasure: verifies the version fence exists,
+    /// enforces FTS5 secure-delete + PRAGMA secure_delete, tombstones only the
+    /// target version (preserving sibling versions and their vectors), reclaims
+    /// WAL/freelist pages, and verifies zero canary byte hits.
+    pub fn forget_version_t2(
+        &mut self,
+        memory_id: &OpaqueId,
+        version_id: &OpaqueId,
+        canary: &[u8],
+    ) -> Result<ForgetT2Outcome, StorageError> {
+        if canary.is_empty() {
+            return Err(StorageError::InvalidSchema);
+        }
+        let fence_sequence: i64 = self
+            .connection
+            .query_row(
+                "SELECT d_fence_generation
+                 FROM authoritative_canonical_fences
+                 WHERE target_kind = 'Version' AND target_id = ?1",
+                params![version_id.as_str()],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|_| StorageError::TransactionUnavailable)?
+            .ok_or(StorageError::InvalidReference)?;
+
+        self.connection
+            .execute_batch("PRAGMA secure_delete = ON;")
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        self.connection
+            .execute(
+                "INSERT INTO memories_fts(memories_fts, rank) VALUES('secure-delete', 1)",
+                [],
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+
+        {
+            let tx = self.begin_write()?;
+            crate::fts5::erase_documents_in_tx(tx.connection(), memory_id, Some(version_id))?;
+            Self::tombstone_payload_in_tx(tx.connection(), memory_id, Some(version_id))?;
+            tx.commit()?;
+        }
+
+        let (busy1, _, _) = self
+            .connection
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, i64>(2)?,
+                ))
+            })
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        if busy1 != 0 {
+            return Err(StorageError::WalCheckpointBusy { busy: busy1 });
+        }
+
+        self.connection
+            .execute_batch("VACUUM;")
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+
+        let (busy2, wal_log_frames, checkpointed_frames) = self
+            .connection
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, i64>(2)?,
+                ))
+            })
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        if busy2 != 0 {
+            return Err(StorageError::WalCheckpointBusy { busy: busy2 });
+        }
+
+        let canary_hits = self.canary_hits(canary)?;
+        Ok(ForgetT2Outcome {
+            fence_sequence,
+            erased_documents: 1,
+            wal_log_frames,
+            checkpointed_frames,
+            canary_hits,
+            cleanup_state: if canary_hits == 0 { "done" } else { "pending" },
+        })
     }
 }
 

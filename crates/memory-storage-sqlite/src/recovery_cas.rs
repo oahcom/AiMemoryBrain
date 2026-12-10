@@ -142,6 +142,7 @@ pub trait CasHwmCarrier {
 pub struct FileCasHwmCarrier {
     path: PathBuf,
     guard: Mutex<()>,
+    require_existing: bool,
 }
 
 impl FileCasHwmCarrier {
@@ -149,6 +150,18 @@ impl FileCasHwmCarrier {
         Self {
             path: path.as_ref().to_path_buf(),
             guard: Mutex::new(()),
+            require_existing: false,
+        }
+    }
+
+    /// Opens an already-initialized CAS carrier in fail-closed mode: if the
+    /// backing file is missing or deleted, `load` / `compare_and_swap` returns
+    /// an error rather than silently resetting `g_hwm` to `0`.
+    pub fn open_existing(path: impl AsRef<Path>) -> Self {
+        Self {
+            path: path.as_ref().to_path_buf(),
+            guard: Mutex::new(()),
+            require_existing: true,
         }
     }
 
@@ -156,6 +169,11 @@ impl FileCasHwmCarrier {
         match fs::read(&self.path) {
             Ok(bytes) => serde_json::from_slice(&bytes)
                 .map_err(|e| CasRecoveryError::Io(format!("corrupt CAS file: {e}"))),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound && self.require_existing => {
+                Err(CasRecoveryError::Io(
+                    "initialized CAS HWM file missing (fail-closed anti-rollback)".to_owned(),
+                ))
+            }
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(CasHwmRecord::default()),
             Err(err) => Err(CasRecoveryError::Io(format!("read CAS failed: {err}"))),
         }
@@ -170,7 +188,11 @@ impl FileCasHwmCarrier {
         fs::create_dir_all(parent)
             .map_err(|e| CasRecoveryError::Io(format!("create CAS parent dir failed: {e}")))?;
 
-        let tmp_path = self.path.with_extension("cas.tmp");
+        static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let mut tmp_os = self.path.as_os_str().to_os_string();
+        tmp_os.push(format!(".{}.{}.cas.tmp", std::process::id(), seq));
+        let tmp_path = PathBuf::from(tmp_os);
         let encoded = serde_json::to_vec_pretty(record)
             .map_err(|e| CasRecoveryError::Io(format!("serialize CAS failed: {e}")))?;
 
@@ -190,8 +212,12 @@ impl FileCasHwmCarrier {
         fs::rename(&tmp_path, &self.path)
             .map_err(|e| CasRecoveryError::Io(format!("rename CAS failed: {e}")))?;
 
-        if let Ok(dir) = File::open(parent) {
-            let _ = dir.sync_all();
+        #[cfg(unix)]
+        {
+            let dir = File::open(parent)
+                .map_err(|e| CasRecoveryError::Io(format!("open CAS parent dir failed: {e}")))?;
+            dir.sync_all()
+                .map_err(|e| CasRecoveryError::Io(format!("fsync CAS parent dir failed: {e}")))?;
         }
         Ok(())
     }

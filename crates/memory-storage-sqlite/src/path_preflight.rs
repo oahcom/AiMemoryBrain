@@ -93,12 +93,48 @@ impl std::error::Error for SqliteDatabasePathError {}
 pub fn preflight_database_path(path: impl AsRef<Path>) -> Result<(), SqliteDatabasePathError> {
     let path = path.as_ref();
 
+    // Reject symlinks on the target path and SQLite sidecars before any open
+    // or file creation to prevent symlink/TOCTOU redirection.
+    for candidate in [
+        path.to_path_buf(),
+        sidecar(path, "-wal"),
+        sidecar(path, "-shm"),
+        sidecar(path, "-journal"),
+    ] {
+        match fs::symlink_metadata(&candidate) {
+            Ok(meta) if meta.file_type().is_symlink() => {
+                return Err(SqliteDatabasePathError::Other {
+                    path: candidate,
+                    message: "symlink database or sidecar path is not permitted".to_owned(),
+                });
+            }
+            Ok(_) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => {
+                return Err(SqliteDatabasePathError::Other {
+                    path: candidate,
+                    message: err.to_string(),
+                });
+            }
+        }
+    }
+
     check_parent_writable(path)?;
 
-    let existed_before = path.exists();
+    // Atomically claim creation only when absent so concurrent callers never
+    // delete a database created by another thread or process.
+    let created_by_preflight = match fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+    {
+        Ok(_) => true,
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => false,
+        Err(_) => false,
+    };
 
     if let Err(error) = inspect_database(path) {
-        if !existed_before {
+        if created_by_preflight {
             let _ = fs::remove_file(path);
             let _ = fs::remove_file(sidecar(path, "-wal"));
             let _ = fs::remove_file(sidecar(path, "-shm"));
