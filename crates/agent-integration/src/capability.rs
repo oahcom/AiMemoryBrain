@@ -22,6 +22,28 @@ use std::fmt;
 /// Current serialized capability-set format version.
 pub const VERSION: u16 = 1;
 
+/// Maximum number of directly declared capabilities accepted when decoding.
+pub const MAX_CAPABILITIES: usize = 256;
+
+/// Maximum number of explicit downgrade mappings accepted when decoding.
+pub const MAX_DOWNGRADES: usize = 256;
+
+/// Maximum UTF-8 byte length of a single capability name when decoding.
+pub const MAX_CAPABILITY_NAME_LEN: usize = 128;
+
+/// Capability prefixes that enforce security boundaries and MUST NOT be
+/// silently or explicitly downgraded during negotiation.
+pub const NON_DOWNGRADEABLE_PREFIXES: [&str; 4] =
+    ["security.", "attestation.", "isolation.", "forget_fence."];
+
+/// Returns `true` if `capability` is a security-critical capability whose
+/// downgrade is forbidden.
+pub fn is_non_downgradeable_capability(capability: &str) -> bool {
+    NON_DOWNGRADEABLE_PREFIXES
+        .iter()
+        .any(|prefix| capability.starts_with(prefix))
+}
+
 /// A named capability.
 ///
 /// Capability names are owned strings so capability sets can be decoded
@@ -281,10 +303,15 @@ impl CapabilitySet {
         }
 
         let capability_count = decoder.read_u32()? as usize;
+        if capability_count > MAX_CAPABILITIES {
+            return Err(CapabilitySetError::InvalidEncoding);
+        }
         let mut capabilities = BTreeSet::new();
 
         for _ in 0..capability_count {
-            let capability = Capability::new(decoder.read_string()?);
+            let name = decoder.read_string()?;
+            Self::validate_name(&name)?;
+            let capability = Capability::new(name);
 
             if !capabilities.insert(capability) {
                 return Err(CapabilitySetError::InvalidEncoding);
@@ -292,11 +319,18 @@ impl CapabilitySet {
         }
 
         let downgrade_count = decoder.read_u32()? as usize;
+        if downgrade_count > MAX_DOWNGRADES {
+            return Err(CapabilitySetError::InvalidEncoding);
+        }
         let mut downgrades = BTreeMap::new();
 
         for _ in 0..downgrade_count {
-            let from = Capability::new(decoder.read_string()?);
-            let to = Capability::new(decoder.read_string()?);
+            let from_name = decoder.read_string()?;
+            let to_name = decoder.read_string()?;
+            Self::validate_name(&from_name)?;
+            Self::validate_name(&to_name)?;
+            let from = Capability::new(from_name);
+            let to = Capability::new(to_name);
 
             if downgrades.insert(from, to).is_some() {
                 return Err(CapabilitySetError::InvalidEncoding);
@@ -320,6 +354,16 @@ impl CapabilitySet {
         output.extend_from_slice(&length.to_be_bytes());
         output.extend_from_slice(value.as_bytes());
 
+        Ok(())
+    }
+
+    fn validate_name(name: &str) -> Result<(), CapabilitySetError> {
+        if name.trim().is_empty()
+            || name.len() > MAX_CAPABILITY_NAME_LEN
+            || name.chars().any(|c| c.is_control())
+        {
+            return Err(CapabilitySetError::InvalidEncoding);
+        }
         Ok(())
     }
 }
@@ -369,6 +413,9 @@ impl<'a> Decoder<'a> {
 
     fn read_string(&mut self) -> Result<String, CapabilitySetError> {
         let length = self.read_u32()? as usize;
+        if length > MAX_CAPABILITY_NAME_LEN {
+            return Err(CapabilitySetError::InvalidEncoding);
+        }
         let bytes = self.read_exact(length)?;
 
         String::from_utf8(bytes.to_vec()).map_err(|_| CapabilitySetError::InvalidEncoding)
@@ -506,6 +553,19 @@ impl CapabilityRegistry {
             }
 
             if let Some(fallback) = capabilities.downgrade_for(capability.as_str()) {
+                if is_non_downgradeable_capability(capability.as_str()) {
+                    return Err(NegotiationError::ForbiddenSecurityDowngrade {
+                        provider: provider.to_owned(),
+                        capability,
+                        target: fallback.clone(),
+                    });
+                }
+                if has_downgrade_cycle(capabilities, &capability) {
+                    return Err(NegotiationError::CyclicDowngrade {
+                        provider: provider.to_owned(),
+                        capability,
+                    });
+                }
                 if capabilities.contains(fallback.as_str()) {
                     negotiated.push(NegotiatedCapability {
                         requested: capability,
@@ -547,6 +607,24 @@ pub enum NegotiationError {
         /// The unsupported requested capability.
         capability: Capability,
     },
+
+    /// A security-critical capability cannot be satisfied via downgrade.
+    ForbiddenSecurityDowngrade {
+        /// The provider identifier.
+        provider: String,
+        /// The protected requested capability.
+        capability: Capability,
+        /// The disallowed downgrade target.
+        target: Capability,
+    },
+
+    /// A downgrade mapping forms a self-loop or cycle and fails closed.
+    CyclicDowngrade {
+        /// The provider identifier.
+        provider: String,
+        /// The requested capability whose downgrade graph contains a cycle.
+        capability: Capability,
+    },
 }
 
 impl fmt::Display for NegotiationError {
@@ -564,8 +642,39 @@ impl fmt::Display for NegotiationError {
                     "provider {provider} does not support capability {capability}"
                 )
             }
+            Self::ForbiddenSecurityDowngrade {
+                provider,
+                capability,
+                target,
+            } => {
+                write!(
+                    f,
+                    "provider {provider} may not downgrade security capability {capability} to {target}"
+                )
+            }
+            Self::CyclicDowngrade {
+                provider,
+                capability,
+            } => {
+                write!(
+                    f,
+                    "provider {provider} has cyclic downgrade mapping for capability {capability}"
+                )
+            }
         }
     }
+}
+
+fn has_downgrade_cycle(capabilities: &CapabilitySet, start: &Capability) -> bool {
+    let mut visited = BTreeSet::new();
+    let mut current = start;
+    while let Some(next) = capabilities.downgrade_for(current.as_str()) {
+        if !visited.insert(current) || next == start || visited.contains(next) {
+            return true;
+        }
+        current = next;
+    }
+    false
 }
 
 impl std::error::Error for NegotiationError {}

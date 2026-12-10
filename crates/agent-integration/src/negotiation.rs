@@ -7,6 +7,7 @@
 //! or production Adapter registration.
 
 use super::{authorize, AdapterError, AdapterOperation, CapabilityTier};
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 /// Maximum permitted message-ID length, measured in ASCII bytes.
@@ -211,6 +212,46 @@ impl NegotiationRequest {
 
     pub fn schema_version(&self) -> NegotiationSchemaVersion {
         self.schema_version
+    }
+
+    /// Deterministic SHA-256 fingerprint of the semantic declaration fields
+    /// (excluding correlation `message_id`), used to detect conflicting replays
+    /// under the same `IdempotencyNamespace`.
+    pub fn declaration_fingerprint(&self) -> [u8; 32] {
+        let mut hasher = Sha256::new();
+        hasher.update(b"agent-integration/negotiation-declaration/v1");
+        let append = |h: &mut Sha256, bytes: &[u8]| {
+            h.update((bytes.len() as u64).to_be_bytes());
+            h.update(bytes);
+        };
+        append(&mut hasher, self.adapter_id.as_bytes());
+        let tier_tag: u8 = match self.claimed_tier {
+            CapabilityTier::Tier1 => 1,
+            CapabilityTier::Tier2 => 2,
+            CapabilityTier::Tier3 => 3,
+        };
+        append(&mut hasher, &[tier_tag]);
+        append(&mut hasher, &self.schema_version.to_be_bytes());
+        let mut op_tags: Vec<u8> = self
+            .supported_operations
+            .iter()
+            .map(|op| match op {
+                AdapterOperation::SubmitScopedTelemetry => 1,
+                AdapterOperation::RequestActiveRecall => 2,
+                AdapterOperation::InsertMiddlewareMemorySlot => 3,
+                AdapterOperation::AttestMiddlewareApplication => 4,
+                AdapterOperation::ObserveFullInferenceBoundary => 5,
+                AdapterOperation::ApplyFullBoundaryMemory => 6,
+                AdapterOperation::AttestFullBoundaryApplication => 7,
+                AdapterOperation::ReconcileSnapshotAndDelta => 8,
+            })
+            .collect();
+        op_tags.sort_unstable();
+        append(&mut hasher, &op_tags);
+        let digest = hasher.finalize();
+        let mut out = [0u8; 32];
+        out.copy_from_slice(&digest);
+        out
     }
 
     fn validate(&self) -> Result<(), AdapterError> {
@@ -424,10 +465,9 @@ impl NegotiationSession {
 
     /// Complete Proposed -> Accepted or Proposed -> Rejected.
     ///
-    /// When evidence is absent, the handshake is Rejected and the declared
-    /// tier is explicitly capped at Tier3 for bookkeeping. No operation is
-    /// authorized in that state because there is no accepted conformance
-    /// evidence.
+    /// When evidence is absent, the handshake fails closed to `Rejected` with
+    /// `effective_tier = None` and `degradation = None`. A rejected handshake
+    /// is never assigned `Tier3` and authorizes no operations.
     ///
     /// When evidence supports a weaker tier than claimed, the handshake is
     /// Accepted at the weaker tier and records the reduction explicitly.
@@ -445,12 +485,8 @@ impl NegotiationSession {
                     RejectionCode::MissingConformanceEvidence,
                     "no conformance evidence was supplied",
                 );
-                self.degradation = Some(Degradation {
-                    from_tier: self.request.claimed_tier,
-                    to_tier: CapabilityTier::Tier3,
-                    reason: reason.clone(),
-                });
-                self.effective_tier = Some(CapabilityTier::Tier3);
+                self.degradation = None;
+                self.effective_tier = None;
                 self.state = HandshakeState::Rejected { reason };
             }
             Some(evidence) => {
@@ -488,17 +524,15 @@ impl NegotiationSession {
     }
 
     /// Explicitly reject a Proposed handshake with a structured reason.
+    ///
+    /// Fails closed: `effective_tier` and `degradation` remain `None`.
     pub fn reject(&mut self, reason: RejectionReason) -> Result<NegotiationResponse, AdapterError> {
         if self.state != HandshakeState::Proposed {
             return Err(AdapterError::HandshakeAlreadyCompleted);
         }
 
-        self.degradation = Some(Degradation {
-            from_tier: self.request.claimed_tier,
-            to_tier: CapabilityTier::Tier3,
-            reason: reason.clone(),
-        });
-        self.effective_tier = Some(CapabilityTier::Tier3);
+        self.degradation = None;
+        self.effective_tier = None;
         self.state = HandshakeState::Rejected { reason };
 
         Ok(self.response())
@@ -597,6 +631,13 @@ impl NegotiationRegistry {
         }
 
         if let Some(first_message_id) = self.idempotency_index.get(&request.idempotency) {
+            if let Some(existing) = self.sessions.get(first_message_id) {
+                if existing.request.declaration_fingerprint() != request.declaration_fingerprint() {
+                    return Err(AdapterError::ReplayDeclarationMismatch {
+                        message_id: first_message_id.as_str().to_owned(),
+                    });
+                }
+            }
             return Ok(SubmitOutcome {
                 message_id: first_message_id.clone(),
                 replayed: true,

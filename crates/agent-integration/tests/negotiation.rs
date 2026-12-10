@@ -149,11 +149,9 @@ fn rejection_contains_structured_reason_and_cannot_be_silently_accepted() {
         }
     );
     assert_eq!(response.negotiated_tier, None);
-
-    let degradation = response.degradation.expect("degradation must be explicit");
-    assert_eq!(degradation.from_tier, CapabilityTier::Tier1);
-    assert_eq!(degradation.to_tier, CapabilityTier::Tier3);
-    assert_eq!(degradation.reason, reason);
+    assert_eq!(session.effective_tier(), None);
+    assert_eq!(response.degradation, None);
+    assert_eq!(session.degradation(), None);
 
     let rejected_ack = session.acknowledgement();
     assert_eq!(rejected_ack.status, AcknowledgementStatus::Rejected);
@@ -173,7 +171,7 @@ fn rejection_contains_structured_reason_and_cannot_be_silently_accepted() {
 }
 
 #[test]
-fn missing_conformance_evidence_rejects_and_records_tier_three_ceiling() {
+fn missing_conformance_evidence_rejects_fail_closed_without_tier_three() {
     let mut registry = NegotiationRegistry::new(SCHEMA_VERSION);
     let message_id = registry
         .propose(request(
@@ -197,8 +195,9 @@ fn missing_conformance_evidence_rejects_and_records_tier_three_ceiling() {
         other => panic!("expected Rejected, got {other:?}"),
     }
 
-    let degradation = response.degradation.expect("degradation must be explicit");
-    assert_eq!(degradation.to_tier, CapabilityTier::Tier3);
+    assert_eq!(session.effective_tier(), None);
+    assert_eq!(response.degradation, None);
+    assert_eq!(session.degradation(), None);
     assert_eq!(response.negotiated_tier, None);
 
     for operation in all_operations() {
@@ -922,4 +921,41 @@ fn acknowledgement_with_wrong_message_id_is_rejected() {
             reason: "acknowledgement message ID does not match the request"
         })
     );
+}
+
+#[test]
+fn same_namespace_different_declaration_is_rejected_as_replay_mismatch() {
+    let mut registry = NegotiationRegistry::new(SCHEMA_VERSION);
+
+    let first = registry
+        .submit(request_with_namespace(
+            "message-orig",
+            namespace("logical-op-fingerprint"),
+            CapabilityTier::Tier1,
+            all_operations(),
+        ))
+        .expect("first submission accepted");
+
+    let original_session = registry
+        .session(&first.message_id)
+        .expect("original session exists")
+        .clone();
+
+    let tampered = request_with_namespace(
+        "message-tampered",
+        namespace("logical-op-fingerprint"),
+        CapabilityTier::Tier2,
+        tier_two_operations(),
+    );
+
+    assert_eq!(
+        registry.submit(tampered),
+        Err(AdapterError::ReplayDeclarationMismatch {
+            message_id: "message-orig".to_owned(),
+        })
+    );
+    assert!(registry
+        .session(&MessageId::new("message-tampered").expect("valid ID"))
+        .is_none());
+    assert_eq!(registry.session(&first.message_id), Some(&original_session));
 }

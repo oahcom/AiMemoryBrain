@@ -341,3 +341,69 @@ fn malformed_serialization_is_rejected() {
         Err(CapabilitySetError::InvalidEncoding)
     );
 }
+
+#[test]
+fn security_capability_downgrade_is_rejected_fail_closed() {
+    let capabilities = CapabilitySet::new()
+        .with("security.none")
+        .with_downgrade("security.isolation.strict", "security.none");
+
+    let mut registry = CapabilityRegistry::new();
+    registry
+        .register("provider-sec", capabilities)
+        .expect("registration should succeed");
+
+    let result = registry.negotiate(
+        "provider-sec",
+        vec![Capability::from("security.isolation.strict")],
+    );
+
+    assert_eq!(
+        result,
+        Err(NegotiationError::ForbiddenSecurityDowngrade {
+            provider: "provider-sec".to_owned(),
+            capability: Capability::from("security.isolation.strict"),
+            target: Capability::from("security.none"),
+        })
+    );
+}
+
+#[test]
+fn cyclic_downgrade_mappings_fail_closed() {
+    let capabilities = CapabilitySet::new()
+        .with_downgrade("memory.a", "memory.b")
+        .with_downgrade("memory.b", "memory.a");
+
+    let mut registry = CapabilityRegistry::new();
+    registry
+        .register("provider-cycle", capabilities)
+        .expect("registration should succeed");
+
+    assert_eq!(
+        registry.negotiate("provider-cycle", vec![Capability::from("memory.a")]),
+        Err(NegotiationError::CyclicDowngrade {
+            provider: "provider-cycle".to_owned(),
+            capability: Capability::from("memory.a"),
+        })
+    );
+}
+
+#[test]
+fn oversized_binary_counts_and_lengths_are_rejected_without_oom() {
+    let mut huge_count = Vec::new();
+    huge_count.extend_from_slice(&VERSION.to_be_bytes());
+    huge_count.extend_from_slice(&u32::MAX.to_be_bytes());
+    assert_eq!(
+        CapabilitySet::from_bytes(&huge_count),
+        Err(CapabilitySetError::InvalidEncoding)
+    );
+
+    let mut huge_str_len = Vec::new();
+    huge_str_len.extend_from_slice(&VERSION.to_be_bytes());
+    huge_str_len.extend_from_slice(&1u32.to_be_bytes());
+    huge_str_len.extend_from_slice(&u32::MAX.to_be_bytes());
+    assert_eq!(
+        CapabilitySet::from_bytes(&huge_str_len),
+        Err(CapabilitySetError::InvalidEncoding)
+    );
+}

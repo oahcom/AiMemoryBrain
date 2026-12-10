@@ -7,11 +7,15 @@
 
 pub mod capability;
 use memory_context::{validate_snapshot, ContextError, ContextSnapshot};
+use memory_domain::TaintSet;
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
+use std::fmt::Write as _;
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 pub mod applied_attestation;
 pub mod currentness;
@@ -19,8 +23,10 @@ pub mod negotiation;
 pub use applied_attestation::{
     managed_region_digest, verify_managed_region_digest, AttestationAuthority, AttestationError,
     AttestationVerifier, BoundAppliedAttestation, BoundDeliveryRecord, BoundDeliveryState,
-    DeliveryIdentity,
+    DeliveryIdentity, MANAGED_REGION_DIGEST_ALG,
 };
+
+static ATOMIC_PERSIST_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// Capability tier demonstrated by an adapter.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
@@ -175,6 +181,16 @@ pub enum AdapterError {
         observed_generation: u64,
         current_generation: u64,
     },
+    /// A tainted managed memory region attempted to authorize a sensitive tool
+    /// call without an independent explicit user grant (`I-12`).
+    TaintedToolAuthorizationDenied {
+        tool_name: String,
+    },
+    /// An idempotent replay under an existing `IdempotencyNamespace` carried a
+    /// different semantic declaration fingerprint than the original request.
+    ReplayDeclarationMismatch {
+        message_id: String,
+    },
 }
 
 /// Check whether an adapter tier is sufficient for an operation.
@@ -248,7 +264,7 @@ pub struct FrozenRequest {
 }
 
 /// Single-use request assembler. Its mutable state is private.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct RequestAssembler {
     boundary_id: BoundaryId,
     request_id: InferenceRequestId,
@@ -316,11 +332,78 @@ pub struct ManagedRegion {
     pub rendered_bytes: usize,
     pub entry_count: usize,
     pub digest: RegionDigest,
+    pub aggregate_taint: TaintSet,
+}
+
+/// Independent explicit user authorization for invoking a sensitive tool even
+/// when Brain-managed memory carries untrusted taint (`I-12`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UserGrant {
+    grant_id: String,
+    tool_name: String,
+}
+
+impl UserGrant {
+    pub fn new(
+        grant_id: impl Into<String>,
+        tool_name: impl Into<String>,
+    ) -> Result<Self, AdapterError> {
+        let grant_id = grant_id.into();
+        let tool_name = tool_name.into();
+        if grant_id.trim().is_empty() {
+            return Err(AdapterError::EmptyIdentity { field: "grant_id" });
+        }
+        if tool_name.trim().is_empty() {
+            return Err(AdapterError::EmptyIdentity { field: "tool_name" });
+        }
+        Ok(Self {
+            grant_id,
+            tool_name,
+        })
+    }
+
+    pub fn grant_id(&self) -> &str {
+        &self.grant_id
+    }
+
+    pub fn tool_name(&self) -> &str {
+        &self.tool_name
+    }
+}
+
+/// Enforces `I-12` tool-authorization isolation against tainted memory regions.
+pub struct ToolAuthorizationGate;
+
+impl ToolAuthorizationGate {
+    /// Authorize a tool call in the presence of a materialized `ManagedRegion`.
+    ///
+    /// Sensitive tool calls are rejected fail-closed whenever the region
+    /// carries untrusted or derived-untrusted taint unless an independent
+    /// `UserGrant` matching `tool_name` is explicitly supplied.
+    pub fn authorize_tool_call(
+        region: &ManagedRegion,
+        tool_name: &str,
+        sensitive: bool,
+        user_grant: Option<&UserGrant>,
+    ) -> Result<(), AdapterError> {
+        if tool_name.trim().is_empty() {
+            return Err(AdapterError::EmptyIdentity { field: "tool_name" });
+        }
+        if !sensitive || !region.aggregate_taint.is_tainted() {
+            return Ok(());
+        }
+        match user_grant {
+            Some(grant) if grant.tool_name == tool_name => Ok(()),
+            _ => Err(AdapterError::TaintedToolAuthorizationDenied {
+                tool_name: tool_name.to_owned(),
+            }),
+        }
+    }
 }
 
 fn validate_region_digest(digest: &RegionDigest) -> Result<(), AdapterError> {
     let value = digest.as_str();
-    if value.len() != 16
+    if value.len() != 64
         || !value
             .bytes()
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
@@ -332,12 +415,17 @@ fn validate_region_digest(digest: &RegionDigest) -> Result<(), AdapterError> {
 
 /// Materialize a complete managed region from a snapshot.
 ///
-/// The region digest is an internal FNV-1a fingerprint. It is independent of
-/// memory-context's content_hash algorithm and is not a cross-authority proof.
+/// Validates the canonical snapshot, enforces `I-12` protected-region
+/// isolation across every entry, propagates `aggregate_taint`, and binds the
+/// region digest to `agent-integration/managed-region/v1+sha-256`.
 pub fn materialize_managed_region(
     snapshot: &ContextSnapshot,
     budget: &Budget,
 ) -> Result<ManagedRegion, AdapterError> {
+    validate_snapshot(snapshot).map_err(|error: ContextError| AdapterError::InvalidSnapshot {
+        reason: format!("{error:?}"),
+    })?;
+
     let rendered_bytes = snapshot.rendered_bytes;
     let entry_count = snapshot.entries.len();
 
@@ -354,6 +442,12 @@ pub fn materialize_managed_region(
         });
     }
 
+    let mut aggregate_taint = TaintSet::clean();
+    for entry in &snapshot.entries {
+        assert_region_isolation(ContextRegion::BrainManagedMemory, &entry.rendered_content)?;
+        aggregate_taint = aggregate_taint.merge(entry.taint);
+    }
+
     // ContextIdentity exposes its stable context identifier as an OpaqueId.
     let context_id = ContextId::new(snapshot.identity.context_id.as_str())?;
     let digest = calculate_region_digest(snapshot, context_id.as_str());
@@ -364,60 +458,86 @@ pub fn materialize_managed_region(
         rendered_bytes,
         entry_count,
         digest: RegionDigest::new(digest)?,
+        aggregate_taint,
     })
 }
 
+fn append_len_prefixed(hasher: &mut Sha256, bytes: &[u8]) {
+    hasher.update((bytes.len() as u64).to_be_bytes());
+    hasher.update(bytes);
+}
+
 fn calculate_region_digest(snapshot: &ContextSnapshot, context_id: &str) -> String {
-    let mut canonical = format!(
-        "{}\u{1f}{}\u{1f}{}\u{1f}{}",
-        context_id,
-        snapshot.context_version,
-        snapshot.rendered_bytes,
-        snapshot.entries.len()
-    );
+    let mut hasher = Sha256::new();
+    hasher.update(MANAGED_REGION_DIGEST_ALG.as_bytes());
+    append_len_prefixed(&mut hasher, context_id.as_bytes());
+    append_len_prefixed(&mut hasher, &snapshot.context_version.to_be_bytes());
+    append_len_prefixed(&mut hasher, &(snapshot.rendered_bytes as u64).to_be_bytes());
+    append_len_prefixed(&mut hasher, &(snapshot.entries.len() as u64).to_be_bytes());
 
-    canonical.push('\u{1e}');
-    for (index, entry) in snapshot.entries.iter().enumerate() {
-        if index > 0 {
-            canonical.push('\u{1e}');
-        }
-        canonical.push_str(entry.entry_id.as_str());
-        canonical.push('\u{1f}');
-        canonical.push_str(entry.memory_id.as_str());
-        canonical.push('\u{1f}');
-        canonical.push_str(entry.memory_version_id.as_str());
-        canonical.push('\u{1f}');
-        canonical.push_str(&entry.content_hash);
-        canonical.push('\u{1f}');
-        canonical.push_str(&entry.rendered_bytes.to_string());
+    for entry in &snapshot.entries {
+        append_len_prefixed(&mut hasher, entry.entry_id.as_str().as_bytes());
+        append_len_prefixed(&mut hasher, entry.memory_id.as_str().as_bytes());
+        append_len_prefixed(&mut hasher, entry.memory_version_id.as_str().as_bytes());
+        append_len_prefixed(&mut hasher, entry.content_hash.as_bytes());
+        append_len_prefixed(&mut hasher, entry.rendered_content.as_bytes());
+        append_len_prefixed(&mut hasher, &(entry.rendered_bytes as u64).to_be_bytes());
+        let taint_flags = [
+            u8::from(entry.taint.untrusted_source),
+            u8::from(entry.taint.derived_from_untrusted),
+        ];
+        append_len_prefixed(&mut hasher, &taint_flags);
     }
 
-    let mut hash = 0xcbf29ce484222325u64;
-    for byte in canonical.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
+    let digest = hasher.finalize();
+    let mut hex_out = String::with_capacity(64);
+    for byte in digest {
+        write!(&mut hex_out, "{byte:02x}").expect("writing to String cannot fail");
     }
-    format!("{:016x}", hash)
+    hex_out
+}
+
+fn normalize_for_isolation_check(content: &str) -> String {
+    content
+        .chars()
+        .filter(|&c| {
+            !matches!(
+                c,
+                '\u{00AD}'
+                    | '\u{200B}'..='\u{200F}'
+                    | '\u{202A}'..='\u{202E}'
+                    | '\u{2060}'..='\u{2069}'
+                    | '\u{FEFF}'
+            )
+        })
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
 }
 
 /// Assert that content intended for the managed-memory region contains no
-/// markers belonging to protected request regions.
+/// markers belonging to protected request regions (resisting case variation and
+/// zero-width/bidi character obfuscation).
 pub fn assert_region_isolation(region: ContextRegion, content: &str) -> Result<(), AdapterError> {
     if region != ContextRegion::BrainManagedMemory {
         return Err(AdapterError::ProtectedRegionMutation(region));
     }
 
-    const PROTECTED_MARKERS: [&str; 6] = [
+    const PROTECTED_MARKERS: [&str; 10] = [
         "<|system|>",
         "<|developer|>",
         "<|safety|>",
         "<|tools|>",
         "<|user|>",
         "<|working_state|>",
+        "<|im_start|>",
+        "<|im_end|>",
+        "[inst]",
+        "<<sys>>",
     ];
 
+    let normalized = normalize_for_isolation_check(content);
     for marker in PROTECTED_MARKERS {
-        if content.contains(marker) {
+        if normalized.contains(marker) {
             return Err(AdapterError::ProtectedRegionLeak { marker });
         }
     }
@@ -472,6 +592,9 @@ impl DeliveryPayload {
                 reason: format!("{error:?}"),
             }
         })?;
+        for entry in &snapshot.entries {
+            assert_region_isolation(ContextRegion::BrainManagedMemory, &entry.rendered_content)?;
+        }
         let content = snapshot
             .serialize()
             .map_err(|error| AdapterError::InvalidSnapshot {
@@ -754,8 +877,8 @@ impl ContextDeliveryAdapter for InMemoryContextDeliveryAdapter {
 /// with `"applied":null` when nothing is applied. A connected session with no
 /// applied snapshot has no file at all.
 ///
-/// Writes are not atomic: a crash mid-write loses that session's record. Add
-/// write-temp-then-rename if torn records ever matter.
+/// Writes use atomic sibling temp-file write + `sync_all()` + `rename()` so a
+/// crash mid-write never leaves a half-written session record.
 pub struct FileContextDeliveryAdapter {
     root: PathBuf,
     sessions: BTreeMap<String, SessionState>,
@@ -795,7 +918,31 @@ impl FileContextDeliveryAdapter {
                 _ => Ok(()),
             };
         }
-        fs::write(&path, encode_state(state)).map_err(persistence_error)
+        let seq = ATOMIC_PERSIST_SEQ.fetch_add(1, Ordering::Relaxed);
+        let tmp_path = self.root.join(format!(
+            ".{session_id}.json.tmp.{}.{seq}",
+            std::process::id()
+        ));
+        let encoded = encode_state(state);
+        let write_result = (|| -> std::io::Result<()> {
+            let mut file = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&tmp_path)?;
+            file.write_all(encoded.as_bytes())?;
+            file.sync_all()?;
+            drop(file);
+            fs::rename(&tmp_path, &path)?;
+            if let Ok(dir) = fs::File::open(&self.root) {
+                let _ = dir.sync_all();
+            }
+            Ok(())
+        })();
+        if let Err(error) = write_result {
+            let _ = fs::remove_file(&tmp_path);
+            return Err(persistence_error(error));
+        }
+        Ok(())
     }
 }
 
@@ -1042,23 +1189,27 @@ mod tests {
         OpaqueId::new(value).expect("fixture id is nonempty")
     }
 
-    fn snapshot_with_entries(contents: &[(&str, &str, &str, &str, usize)]) -> ContextSnapshot {
+    fn sha256_content_hash(content: &str) -> String {
+        format!("sha256:{:x}", Sha256::digest(content.as_bytes()))
+    }
+
+    fn snapshot_with_entries(contents: &[(&str, &str, &str, &str)]) -> ContextSnapshot {
         let entries = contents
             .iter()
             .map(
-                |(entry_id, memory_id, version_id, content_hash, rendered_bytes)| ContextEntry {
+                |(entry_id, memory_id, version_id, rendered_content)| ContextEntry {
                     entry_id: opaque(entry_id),
                     memory_id: opaque(memory_id),
                     memory_version_id: opaque(version_id),
                     tier: memory_context::ContextTier::P1,
                     priority: 1,
                     activation_reason: "test".into(),
-                    rendered_content: "x".into(),
+                    rendered_content: (*rendered_content).into(),
                     source_refs: vec![opaque("source")],
                     evidence_refs: vec![],
                     epistemic_qualifiers: vec![],
-                    content_hash: (*content_hash).into(),
-                    rendered_bytes: *rendered_bytes,
+                    content_hash: sha256_content_hash(rendered_content),
+                    rendered_bytes: rendered_content.len(),
                     taint: memory_domain::TaintSet::clean(),
                 },
             )
@@ -1090,7 +1241,7 @@ mod tests {
     }
 
     fn one_entry_snapshot() -> ContextSnapshot {
-        snapshot_with_entries(&[("entry-1", "memory-1", "version-1", "hash-a", 1)])
+        snapshot_with_entries(&[("entry-1", "memory-1", "version-1", "x")])
     }
 
     fn budget() -> Budget {
@@ -1345,7 +1496,12 @@ mod tests {
         let region =
             materialize_managed_region(&one_entry_snapshot(), &budget()).expect("fixture fits");
         assembler.stage(&region).expect("first stage succeeds");
-        let frozen = assembler.clone().freeze().expect("clone freezes");
+        let mut second = RequestAssembler::new(
+            BoundaryId::new("boundary").expect("valid id"),
+            InferenceRequestId::new("request").expect("valid id"),
+        );
+        second.stage(&region).expect("second stage succeeds");
+        let frozen = second.freeze().expect("second freezes");
         assembler.state = AssemblyState::Frozen(frozen);
         assert_eq!(
             assembler.stage(&region),
@@ -1452,12 +1608,13 @@ mod tests {
         assert_eq!(region.context_version, snapshot.context_version);
         assert_eq!(region.rendered_bytes, snapshot.rendered_bytes);
         assert_eq!(region.entry_count, snapshot.entries.len());
-        assert_eq!(region.digest.as_str().len(), 16);
+        assert_eq!(region.digest.as_str().len(), 64);
         assert!(region
             .digest
             .as_str()
             .bytes()
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)));
+        assert_eq!(region.aggregate_taint, TaintSet::clean());
     }
 
     #[test]
@@ -1554,8 +1711,7 @@ mod tests {
     #[test]
     fn changing_entry_content_hash_changes_digest() {
         let first_snapshot = one_entry_snapshot();
-        let mut second_snapshot = first_snapshot.clone();
-        second_snapshot.entries[0].content_hash = "hash-b".into();
+        let second_snapshot = snapshot_with_entries(&[("entry-1", "memory-1", "version-1", "y")]);
 
         let first = materialize_managed_region(&first_snapshot, &budget()).expect("first");
         let second = materialize_managed_region(&second_snapshot, &budget()).expect("second");
@@ -1565,8 +1721,7 @@ mod tests {
     #[test]
     fn metadata_equal_but_content_hash_different_changes_digest() {
         let first_snapshot = one_entry_snapshot();
-        let mut second_snapshot = first_snapshot.clone();
-        second_snapshot.entries[0].content_hash = "different-content-hash".into();
+        let second_snapshot = snapshot_with_entries(&[("entry-1", "memory-1", "version-1", "z")]);
 
         assert_eq!(
             first_snapshot.context_version,
@@ -1581,6 +1736,10 @@ mod tests {
             first_snapshot.entries[0].entry_id,
             second_snapshot.entries[0].entry_id
         );
+        assert_ne!(
+            first_snapshot.entries[0].content_hash,
+            second_snapshot.entries[0].content_hash
+        );
 
         let first = materialize_managed_region(&first_snapshot, &budget()).expect("first");
         let second = materialize_managed_region(&second_snapshot, &budget()).expect("second");
@@ -1592,12 +1751,12 @@ mod tests {
         // Entry order is deliberately significant: the digest commits to the
         // exact snapshot sequence, not merely to an unordered set of entries.
         let first_snapshot = snapshot_with_entries(&[
-            ("entry-a", "memory-a", "version-a", "hash-a", 1),
-            ("entry-b", "memory-b", "version-b", "hash-b", 1),
+            ("entry-a", "memory-a", "version-a", "a"),
+            ("entry-b", "memory-b", "version-b", "b"),
         ]);
         let second_snapshot = snapshot_with_entries(&[
-            ("entry-b", "memory-b", "version-b", "hash-b", 1),
-            ("entry-a", "memory-a", "version-a", "hash-a", 1),
+            ("entry-b", "memory-b", "version-b", "b"),
+            ("entry-a", "memory-a", "version-a", "a"),
         ]);
         let first = materialize_managed_region(&first_snapshot, &budget()).expect("first");
         let second = materialize_managed_region(&second_snapshot, &budget()).expect("second");
@@ -1662,6 +1821,122 @@ mod tests {
         assert_eq!(
             assembler.stage(&region),
             Err(AdapterError::InvalidRegionDigest)
+        );
+        // Legacy 16-hex-char FNV-1a digest must also be rejected fail-closed.
+        region.digest = RegionDigest::new("0123456789abcdef").expect("nonempty identity");
+        assert_eq!(
+            assembler.stage(&region),
+            Err(AdapterError::InvalidRegionDigest)
+        );
+    }
+
+    #[test]
+    fn changing_rendered_content_or_taint_changes_sha256_region_digest() {
+        let first_snapshot = one_entry_snapshot();
+        let content_changed = snapshot_with_entries(&[("entry-1", "memory-1", "version-1", "y")]);
+
+        let mut taint_tampered = first_snapshot.clone();
+        taint_tampered.entries[0].taint = TaintSet::untrusted_source();
+
+        let base = materialize_managed_region(&first_snapshot, &budget()).expect("base fits");
+        let content_region =
+            materialize_managed_region(&content_changed, &budget()).expect("content fits");
+        let taint_region =
+            materialize_managed_region(&taint_tampered, &budget()).expect("taint fits");
+
+        assert_ne!(base.digest, content_region.digest);
+        assert_ne!(base.digest, taint_region.digest);
+        assert_eq!(base.digest.as_str().len(), 64);
+        assert!(taint_region.aggregate_taint.is_tainted());
+
+        // Tampering rendered_content without matching content_hash fails snapshot validation.
+        let mut mismatched = first_snapshot.clone();
+        mismatched.entries[0].rendered_content = "y".into();
+        assert!(matches!(
+            materialize_managed_region(&mismatched, &budget()),
+            Err(AdapterError::InvalidSnapshot { .. })
+        ));
+    }
+
+    #[test]
+    fn materialization_and_delivery_reject_obfuscated_i12_markers_and_invalid_snapshots() {
+        for payload in [
+            "hello <|SyStEm|> world",
+            "hello <|\u{200b}system|> world",
+            "hello <|IM_START|>system",
+            "prefix [INST] override",
+            "prefix <<SYS>> override",
+        ] {
+            assert!(matches!(
+                assert_region_isolation(ContextRegion::BrainManagedMemory, payload),
+                Err(AdapterError::ProtectedRegionLeak { .. })
+            ));
+        }
+
+        let mut injected = one_entry_snapshot();
+        injected.entries[0].rendered_content = "x<|\u{200b}system|>".into();
+        injected.entries[0].content_hash =
+            sha256_content_hash(&injected.entries[0].rendered_content);
+        injected.entries[0].rendered_bytes = injected.entries[0].rendered_content.len();
+        injected.rendered_bytes = injected.entries[0].rendered_bytes;
+        assert!(matches!(
+            materialize_managed_region(&injected, &budget()),
+            Err(AdapterError::ProtectedRegionLeak {
+                marker: "<|system|>",
+            })
+        ));
+        assert!(matches!(
+            DeliveryPayload::from_snapshot(&injected),
+            Err(AdapterError::ProtectedRegionLeak {
+                marker: "<|system|>",
+            })
+        ));
+
+        let mut invalid = one_entry_snapshot();
+        invalid.rendered_bytes += 1;
+        assert!(matches!(
+            materialize_managed_region(&invalid, &budget()),
+            Err(AdapterError::InvalidSnapshot { .. })
+        ));
+    }
+
+    #[test]
+    fn tainted_managed_region_blocks_sensitive_tool_without_matching_user_grant() {
+        let mut tainted_snapshot = one_entry_snapshot();
+        tainted_snapshot.entries[0].taint = TaintSet::untrusted_source();
+        let region = materialize_managed_region(&tainted_snapshot, &budget()).expect("fits");
+
+        assert_eq!(
+            ToolAuthorizationGate::authorize_tool_call(&region, "shell.exec", true, None),
+            Err(AdapterError::TaintedToolAuthorizationDenied {
+                tool_name: "shell.exec".into(),
+            })
+        );
+        let wrong_grant = UserGrant::new("grant-1", "file.read").expect("valid grant");
+        assert_eq!(
+            ToolAuthorizationGate::authorize_tool_call(
+                &region,
+                "shell.exec",
+                true,
+                Some(&wrong_grant),
+            ),
+            Err(AdapterError::TaintedToolAuthorizationDenied {
+                tool_name: "shell.exec".into(),
+            })
+        );
+        let matching_grant = UserGrant::new("grant-2", "shell.exec").expect("valid grant");
+        assert_eq!(
+            ToolAuthorizationGate::authorize_tool_call(
+                &region,
+                "shell.exec",
+                true,
+                Some(&matching_grant),
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            ToolAuthorizationGate::authorize_tool_call(&region, "read_only", false, None),
+            Ok(())
         );
     }
 
