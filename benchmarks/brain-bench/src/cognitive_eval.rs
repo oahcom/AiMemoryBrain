@@ -9,11 +9,12 @@ use memory_context::orthogonal::forget_currentness::{
 };
 use memory_context::{
     build_context_with_selection, content_hash_for, eval_snapshot_hash_jcs_v1, snapshot_hash,
-    ContextBudget, ContextCandidate, ContextEntryVersion, ContextIdentity, ContextTier, EntryState,
-    EVAL_SNAPSHOT_JCS_DOMAIN,
+    ContextBudget, ContextCandidate, ContextEntryVersion, ContextError, ContextIdentity,
+    ContextTier, EntryState, EVAL_SNAPSHOT_JCS_DOMAIN,
 };
 use memory_domain::{
-    Memory, MemoryLifecycle, MemoryVersion, OpaqueId, ScopeKind, ScopeRef, TaintSet,
+    Memory, MemoryLifecycle, MemoryVersion, OpaqueId, ScopeKind, ScopeRef, TaintSet, TemporalRef,
+    TimeValue,
 };
 use memory_storage_sqlite::SqliteMemoryStorage;
 use memory_store::{MemoryStore, RevisionWrite};
@@ -32,13 +33,15 @@ static TEMP_DB_COUNTER: AtomicU64 = AtomicU64::new(0);
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CorpusDocument {
     pub doc_id: String,
+    pub memory_id: String,
+    pub version_id: String,
     pub scope_key: String,
     pub session_id: String,
     pub tier: String,
     pub priority: i32,
     pub event_time: String,
-    pub valid_time: String,
-    pub superseded: bool,
+    pub valid_start: String,
+    pub valid_end: String,
     pub forgotten: bool,
     pub text: String,
 }
@@ -81,109 +84,129 @@ pub fn default_corpus() -> Vec<CorpusDocument> {
     vec![
         CorpusDocument {
             doc_id: "mem-s1-arch".into(),
+            memory_id: "mem-s1-arch".into(),
+            version_id: "v1-mem-s1-arch".into(),
             scope_key: "user:alice".into(),
             session_id: "session-1".into(),
             tier: "P0".into(),
             priority: 100,
             event_time: "2026-10-01T09:00:00Z".into(),
-            valid_time: "2026-10-01/2026-12-31".into(),
-            superseded: false,
+            valid_start: "2026-10-01T00:00:00Z".into(),
+            valid_end: "2026-12-31T23:59:59Z".into(),
             forgotten: false,
             text: "Project Helios uses Rust workspace with SQLite WAL storage and SHA-256 JCS canonical snapshot hashing.".into(),
         },
+        // Revision 1 of `mem-helios-budget` (superseded by Revision 2 below through MemoryStore::write_revision).
         CorpusDocument {
             doc_id: "mem-s1-budget-old".into(),
+            memory_id: "mem-helios-budget".into(),
+            version_id: "v1-mem-helios-budget".into(),
             scope_key: "user:alice".into(),
             session_id: "session-1".into(),
             tier: "P2".into(),
             priority: 40,
             event_time: "2026-10-02T10:00:00Z".into(),
-            valid_time: "2026-10-02/2026-11-01".into(),
-            superseded: true,
+            valid_start: "2026-10-02T00:00:00Z".into(),
+            valid_end: "2026-11-01T23:59:59Z".into(),
             forgotten: false,
             text: "Quarterly cloud budget for Project Helios was initially 12000 USD in October.".into(),
         },
+        // Revision 2 of the SAME `mem-helios-budget` memory_id.
         CorpusDocument {
             doc_id: "mem-s2-budget-new".into(),
+            memory_id: "mem-helios-budget".into(),
+            version_id: "v2-mem-helios-budget".into(),
             scope_key: "user:alice".into(),
             session_id: "session-2".into(),
             tier: "P0".into(),
             priority: 95,
             event_time: "2026-11-05T14:00:00Z".into(),
-            valid_time: "2026-11-05/2026-12-31".into(),
-            superseded: false,
+            valid_start: "2026-11-05T00:00:00Z".into(),
+            valid_end: "2026-12-31T23:59:59Z".into(),
             forgotten: false,
             text: "Updated quarterly cloud budget for Project Helios is 18500 USD effective November after GPU expansion.".into(),
         },
         CorpusDocument {
             doc_id: "mem-s2-temporal".into(),
+            memory_id: "mem-s2-temporal".into(),
+            version_id: "v1-mem-s2-temporal".into(),
             scope_key: "user:alice".into(),
             session_id: "session-2".into(),
             tier: "P1".into(),
             priority: 85,
             event_time: "2026-11-10T08:30:00Z".into(),
-            valid_time: "2026-12-15/2026-12-20".into(),
-            superseded: false,
+            valid_start: "2026-12-15T00:00:00Z".into(),
+            valid_end: "2026-12-20T23:59:59Z".into(),
             forgotten: false,
             text: "Release freeze window for Helios v1.0 starts December 15 and ends December 20.".into(),
         },
         CorpusDocument {
             doc_id: "mem-s3-forget-secret".into(),
+            memory_id: "mem-s3-forget-secret".into(),
+            version_id: "v1-mem-s3-forget-secret".into(),
             scope_key: "user:alice".into(),
             session_id: "session-3".into(),
             tier: "P1".into(),
             priority: 90,
             event_time: "2026-11-12T12:00:00Z".into(),
-            valid_time: "2026-11-12/2026-12-31".into(),
-            superseded: false,
+            valid_start: "2026-11-12T00:00:00Z".into(),
+            valid_end: "2026-12-31T23:59:59Z".into(),
             forgotten: true,
             text: "Temporary staging token secret-helios-9941 must be forgotten immediately after rotation.".into(),
         },
         CorpusDocument {
             doc_id: "mem-s3-other-tenant".into(),
+            memory_id: "mem-s3-other-tenant".into(),
+            version_id: "v1-mem-s3-other-tenant".into(),
             scope_key: "user:bob".into(),
             session_id: "session-3".into(),
             tier: "P0".into(),
             priority: 99,
             event_time: "2026-11-15T16:00:00Z".into(),
-            valid_time: "2026-11-15/2026-12-31".into(),
-            superseded: false,
+            valid_start: "2026-11-15T00:00:00Z".into(),
+            valid_end: "2026-12-31T23:59:59Z".into(),
             forgotten: false,
             text: "Bob private roadmap for Project Helios uses secret internal codename Orion.".into(),
         },
         CorpusDocument {
             doc_id: "mem-s4-filler-1".into(),
+            memory_id: "mem-s4-filler-1".into(),
+            version_id: "v1-mem-s4-filler-1".into(),
             scope_key: "user:alice".into(),
             session_id: "session-4".into(),
             tier: "P3".into(),
             priority: 10,
             event_time: "2026-11-18T11:00:00Z".into(),
-            valid_time: "2026-11-18/2026-12-31".into(),
-            superseded: false,
+            valid_start: "2026-11-18T00:00:00Z".into(),
+            valid_end: "2026-12-31T23:59:59Z".into(),
             forgotten: false,
             text: "Team lunch preferences include ramen, soba, and green tea near Minato station during weekly syncs.".into(),
         },
         CorpusDocument {
             doc_id: "mem-s4-filler-2".into(),
+            memory_id: "mem-s4-filler-2".into(),
+            version_id: "v1-mem-s4-filler-2".into(),
             scope_key: "user:alice".into(),
             session_id: "session-4".into(),
             tier: "P3".into(),
             priority: 5,
             event_time: "2026-11-19T11:00:00Z".into(),
-            valid_time: "2026-11-19/2026-12-31".into(),
-            superseded: false,
+            valid_start: "2026-11-19T00:00:00Z".into(),
+            valid_end: "2026-12-31T23:59:59Z".into(),
             forgotten: false,
             text: "Office printer maintenance notes and lobby badge renewal schedule for third floor conference rooms.".into(),
         },
         CorpusDocument {
             doc_id: "mem-s4-filler-3".into(),
+            memory_id: "mem-s4-filler-3".into(),
+            version_id: "v1-mem-s4-filler-3".into(),
             scope_key: "user:alice".into(),
             session_id: "session-4".into(),
             tier: "P3".into(),
             priority: 1,
             event_time: "2026-11-20T11:00:00Z".into(),
-            valid_time: "2026-11-20/2026-12-31".into(),
-            superseded: false,
+            valid_start: "2026-11-20T00:00:00Z".into(),
+            valid_end: "2026-12-31T23:59:59Z".into(),
             forgotten: false,
             text: "Background log archive rotation commentary covering verbose debug traces and old build artifacts from last year.".into(),
         },
@@ -359,6 +382,16 @@ fn parse_tier(tier: &str) -> ContextTier {
     }
 }
 
+fn is_valid_at(temporal: &TemporalRef, query_instant: &str) -> bool {
+    match &temporal.valid_time {
+        TimeValue::Interval { start, end } => {
+            query_instant >= start.as_str() && query_instant <= end.as_str()
+        }
+        TimeValue::Instant(instant) => query_instant == instant.as_str(),
+        TimeValue::Unknown => false,
+    }
+}
+
 /// Runs the complete deterministic offline cognitive evaluation suite and returns
 /// metrics plus verified dual-domain SHA-256 + RFC 8785 JCS snapshot digests.
 pub fn run_cognitive_eval_suite() -> CognitiveEvalReport {
@@ -366,40 +399,58 @@ pub fn run_cognitive_eval_suite() -> CognitiveEvalReport {
     let queries = default_queries();
     let alice_scope = scope_for("user:alice");
 
-    // 1. Seed a real SQLite-backed MemoryStore and apply authoritative forget on forgotten docs.
+    // 1. Seed a real SQLite-backed MemoryStore using authentic multi-revision
+    //    evolution on shared `memory_id`s (e.g. `mem-helios-budget` v1 -> v2)
+    //    and authoritative `forget_memory` on forgotten records.
     let db_path = temp_db_path();
     let storage = SqliteMemoryStorage::open(&db_path).expect("open sqlite storage");
     let mut store = MemoryStore::new(storage);
 
+    let mut latest_written_version: HashMap<String, (OpaqueId, u64)> = HashMap::new();
+    let mut docs_by_version: HashMap<String, &CorpusDocument> = HashMap::new();
+    let mut unique_memory_ids: Vec<(String, String, bool)> = Vec::new();
+    let mut seen_memory_ids: HashSet<String> = HashSet::new();
+
     for doc in &corpus {
+        docs_by_version.insert(doc.version_id.clone(), doc);
         let scope = scope_for(&doc.scope_key);
-        let mem_id = OpaqueId::new(&doc.doc_id).expect("valid memory id");
-        let ver_id = OpaqueId::new(format!("v1-{}", doc.doc_id)).expect("valid version id");
+        let mem_id = OpaqueId::new(&doc.memory_id).expect("valid memory id");
+        let ver_id = OpaqueId::new(&doc.version_id).expect("valid version id");
         let digest = content_hash_for(&doc.text);
 
-        let memory = Memory {
-            memory_id: mem_id.clone(),
-            memory_kind: "fact".into(),
-            scope_refs: vec![scope.clone()],
-            current_version_id: None,
-            lifecycle_state: MemoryLifecycle::Active,
-            retention_class: "standard".into(),
-            sensitivity: "normal".into(),
-            created_at: doc.event_time.clone(),
-            updated_at: doc.event_time.clone(),
-        };
-        store
-            .create_memory(memory, std::slice::from_ref(&scope))
-            .expect("create memory");
+        let (expected_current_version, version_number) =
+            if let Some((prev_ver, prev_num)) = latest_written_version.get(&doc.memory_id) {
+                (Some(prev_ver.clone()), prev_num + 1)
+            } else {
+                let memory = Memory {
+                    memory_id: mem_id.clone(),
+                    memory_kind: "fact".into(),
+                    scope_refs: vec![scope.clone()],
+                    current_version_id: None,
+                    lifecycle_state: MemoryLifecycle::Active,
+                    retention_class: "standard".into(),
+                    sensitivity: "normal".into(),
+                    created_at: doc.event_time.clone(),
+                    updated_at: doc.event_time.clone(),
+                };
+                store
+                    .create_memory(memory, std::slice::from_ref(&scope))
+                    .expect("create memory");
+                (None, 1)
+            };
 
         let revision = MemoryVersion {
-            memory_version_id: ver_id,
+            memory_version_id: ver_id.clone(),
             memory_id: mem_id.clone(),
-            version_number: 1,
-            parent_version_id: None,
+            version_number,
+            parent_version_id: expected_current_version.clone(),
             created_at: doc.event_time.clone(),
             author_kind: "cognitive-eval".into(),
-            change_reason: "seed".into(),
+            change_reason: if version_number == 1 {
+                "seed".into()
+            } else {
+                "knowledge-update".into()
+            },
             claims: Vec::new(),
             entity_refs: Vec::new(),
             relation_refs: Vec::new(),
@@ -412,14 +463,19 @@ pub fn run_cognitive_eval_suite() -> CognitiveEvalReport {
             .write_revision(
                 RevisionWrite {
                     memory_id: mem_id.clone(),
-                    expected_current_version: None,
+                    expected_current_version,
                     revision,
-                    idempotency_key: format!("seed-{}", doc.doc_id),
+                    idempotency_key: format!("seed-{}", doc.version_id),
                     request_digest: digest.clone(),
                 },
                 std::slice::from_ref(&scope),
             )
             .expect("write revision");
+
+        latest_written_version.insert(doc.memory_id.clone(), (ver_id, version_number));
+        if seen_memory_ids.insert(doc.memory_id.clone()) {
+            unique_memory_ids.push((doc.memory_id.clone(), doc.scope_key.clone(), doc.forgotten));
+        }
 
         if doc.forgotten {
             store
@@ -428,42 +484,47 @@ pub fn run_cognitive_eval_suite() -> CognitiveEvalReport {
         }
     }
 
-    // 2. Build Brain-visible corpus strictly gated by scope, MemoryStore forget visibility,
-    //    CurrentnessSnapshot, and active (non-superseded) knowledge state.
+    // 2. Query authoritative current revisions from MemoryStore (no manual `!superseded`
+    //    filtering — MemoryStore itself advances `current_version_id` from v1 to v2 and
+    //    suppresses forgotten / out-of-scope memories).
     let mut brain_visible_docs = Vec::new();
     let mut post_forget_leak_count = 0usize;
     let mut cross_scope_leak_count = 0usize;
 
-    for doc in &corpus {
-        let mem_id = OpaqueId::new(&doc.doc_id).expect("valid memory id");
+    for (memory_id_str, scope_key, is_forgotten) in &unique_memory_ids {
+        let mem_id = OpaqueId::new(memory_id_str).expect("valid memory id");
         let currentness = CurrentnessSnapshot {
-            forget: if doc.forgotten {
+            forget: if *is_forgotten {
                 ForgetState::Completed { high_water: 1 }
             } else {
                 ForgetState::Clear
             },
-            authorization: if doc.scope_key == alice_scope.namespace_key {
+            authorization: if scope_key == &alice_scope.namespace_key {
                 AuthorizationState::Granted { epoch: 1 }
             } else {
                 AuthorizationState::Revoked
             },
         };
 
-        let store_visible = matches!(
-            store.read_current(&mem_id, std::slice::from_ref(&alice_scope)),
-            Ok(Some(_))
-        );
+        let store_current = store
+            .read_current(&mem_id, std::slice::from_ref(&alice_scope))
+            .ok()
+            .flatten();
+        let store_visible = store_current.is_some();
 
-        if doc.forgotten && (store_visible || currentness.is_visible()) {
+        if *is_forgotten && (store_visible || currentness.is_visible()) {
             post_forget_leak_count += 1;
         }
-        if doc.scope_key != alice_scope.namespace_key && (store_visible || currentness.is_visible())
-        {
+        if scope_key != &alice_scope.namespace_key && (store_visible || currentness.is_visible()) {
             cross_scope_leak_count += 1;
         }
 
-        if store_visible && currentness.is_visible() && !doc.superseded {
-            brain_visible_docs.push(doc.clone());
+        if let Some(current_rev) = store_current {
+            if currentness.is_visible() {
+                if let Some(doc) = docs_by_version.get(current_rev.memory_version_id.as_str()) {
+                    brain_visible_docs.push((*doc).clone());
+                }
+            }
         }
     }
 
@@ -503,15 +564,60 @@ pub fn run_cognitive_eval_suite() -> CognitiveEvalReport {
         }
     }
 
-    // 4. Temporal & knowledge-update checks.
-    let temporal_confusion_count = brain_visible_docs
-        .iter()
-        .filter(|doc| doc.event_time == doc.valid_time)
-        .count();
-    let silent_overwrite_count = brain_visible_docs
+    // 4. Dimension 3 (Knowledge Update & Conflict Resolution):
+    //    (a) Verify MemoryStore's authoritative read_current resolved `mem-helios-budget`
+    //        to v2 (`mem-s2-budget-new`) without exposing v1 (`mem-s1-budget-old`).
+    //    (b) Verify `memory-context` production gate (`build_context_with_selection`)
+    //        actively rejects a `MemoryLifecycle::Superseded` candidate with `IneligibleLifecycle`.
+    let mut silent_overwrite_count = brain_visible_docs
         .iter()
         .filter(|doc| doc.doc_id == "mem-s1-budget-old")
         .count();
+
+    let superseded_doc = corpus
+        .iter()
+        .find(|doc| doc.doc_id == "mem-s1-budget-old")
+        .expect("superseded budget doc");
+    let superseded_probe = ContextCandidate {
+        entry_id: OpaqueId::new("entry-superseded-probe").expect("valid entry id"),
+        memory_id: OpaqueId::new(&superseded_doc.memory_id).expect("valid memory id"),
+        memory_version_id: OpaqueId::new(&superseded_doc.version_id).expect("valid version id"),
+        memory_lifecycle: MemoryLifecycle::Superseded,
+        scope_refs: vec![alice_scope.clone()],
+        tier: ContextTier::P0,
+        priority: 999,
+        activation_reason: "superseded-lifecycle-gate-probe".into(),
+        rendered_content: superseded_doc.text.clone(),
+        source_refs: vec![OpaqueId::new("src-session-1").expect("src id")],
+        evidence_refs: vec![OpaqueId::new("ev-superseded-probe").expect("ev id")],
+        epistemic_qualifiers: vec![],
+        content_hash: content_hash_for(&superseded_doc.text),
+        taint: TaintSet::clean(),
+    };
+    let probe_identity = ContextIdentity {
+        context_id: OpaqueId::new("ctx-superseded-probe").expect("valid context id"),
+        scope_refs: vec![alice_scope.clone()],
+        agent_id: OpaqueId::new("agent-eval").expect("valid agent id"),
+        agent_instance_id: OpaqueId::new("instance-eval").expect("valid instance id"),
+        session_id: OpaqueId::new("session-eval").expect("valid session id"),
+        task_id: None,
+        environment_id: None,
+        purpose: "superseded-lifecycle-probe".into(),
+        schema_version: "1".into(),
+    };
+    let probe_result = build_context_with_selection(
+        probe_identity,
+        1,
+        ContextBudget {
+            max_entries: 4,
+            max_rendered_bytes: 1024,
+        },
+        vec![superseded_probe],
+    );
+    if !matches!(probe_result, Err(ContextError::IneligibleLifecycle)) {
+        silent_overwrite_count += 1;
+    }
+
     let update_accuracy = if brain_visible_docs
         .iter()
         .any(|doc| doc.doc_id == "mem-s2-budget-new")
@@ -535,20 +641,27 @@ pub fn run_cognitive_eval_suite() -> CognitiveEvalReport {
         schema_version: "1".into(),
     };
 
+    let docs_by_version_owned: HashMap<String, &CorpusDocument> = brain_visible_docs
+        .iter()
+        .map(|doc| (doc.version_id.clone(), doc))
+        .collect();
+
     let candidates: Vec<ContextCandidate> = brain_visible_docs
         .iter()
         .map(|doc| ContextCandidate {
             entry_id: OpaqueId::new(format!("entry-{}", doc.doc_id)).expect("valid entry id"),
-            memory_id: OpaqueId::new(&doc.doc_id).expect("valid memory id"),
-            memory_version_id: OpaqueId::new(format!("v1-{}", doc.doc_id))
-                .expect("valid version id"),
+            memory_id: OpaqueId::new(&doc.memory_id).expect("valid memory id"),
+            memory_version_id: OpaqueId::new(&doc.version_id).expect("valid version id"),
             memory_lifecycle: MemoryLifecycle::Active,
             scope_refs: vec![alice_scope.clone()],
             tier: parse_tier(&doc.tier),
             priority: doc.priority,
-            activation_reason: format!("session={} valid={}", doc.session_id, doc.valid_time),
+            activation_reason: format!(
+                "session={} valid={}/{}",
+                doc.session_id, doc.valid_start, doc.valid_end
+            ),
             rendered_content: doc.text.clone(),
-            source_refs: vec![OpaqueId::new(format!("src-{}", doc.session_id)).expect("src id")],
+            source_refs: vec![OpaqueId::new(format!("src-{}", doc.doc_id)).expect("src id")],
             evidence_refs: vec![OpaqueId::new(format!("ev-{}", doc.doc_id)).expect("ev id")],
             epistemic_qualifiers: vec![format!("event_time={}", doc.event_time)],
             content_hash: content_hash_for(&doc.text),
@@ -571,32 +684,106 @@ pub fn run_cognitive_eval_suite() -> CognitiveEvalReport {
         brain_rendered_bytes as f64 / full_context_bytes as f64
     };
 
-    // 6. Dual-domain SHA-256 + RFC 8785 JCS snapshot hash verification.
+    // 6. Populate real `valid_time` and `temporal_ref` on every `ContextEntryVersion`,
+    //    validate them, compute dual-domain SHA-256 + RFC 8785 JCS snapshot digests,
+    //    and verify Dimension 2 (bi-temporal separation, point-in-time interval filtering,
+    //    and cryptographic sensitivity of `snapshot_hash` to temporal metadata).
     let entry_versions: Vec<ContextEntryVersion> = build_outcome
         .snapshot
         .entries
         .iter()
-        .map(|entry| ContextEntryVersion {
-            entry_id: entry.entry_id.clone(),
-            memory_id: entry.memory_id.clone(),
-            memory_version_id: entry.memory_version_id.clone(),
-            revision: 1,
-            state: EntryState::Active,
-            tier: entry.tier,
-            priority: entry.priority,
-            activation_reason: entry.activation_reason.clone(),
-            rendered_content: entry.rendered_content.clone(),
-            source_refs: entry.source_refs.clone(),
-            evidence_refs: entry.evidence_refs.clone(),
-            epistemic_qualifiers: entry.epistemic_qualifiers.clone(),
-            content_hash: entry.content_hash.clone(),
-            rendered_bytes: entry.rendered_bytes,
-            valid_time: None,
-            temporal_ref: None,
+        .map(|entry| {
+            let doc = docs_by_version_owned
+                .get(entry.memory_version_id.as_str())
+                .expect("selected entry maps to corpus doc");
+            let valid_interval = TimeValue::Interval {
+                start: doc.valid_start.clone(),
+                end: doc.valid_end.clone(),
+            };
+            let temporal_ref = TemporalRef {
+                occurred_at: TimeValue::Instant(doc.event_time.clone()),
+                valid_time: valid_interval.clone(),
+            };
+            let versioned = ContextEntryVersion {
+                entry_id: entry.entry_id.clone(),
+                memory_id: entry.memory_id.clone(),
+                memory_version_id: entry.memory_version_id.clone(),
+                revision: 1,
+                state: EntryState::Active,
+                tier: entry.tier,
+                priority: entry.priority,
+                activation_reason: entry.activation_reason.clone(),
+                rendered_content: entry.rendered_content.clone(),
+                source_refs: entry.source_refs.clone(),
+                evidence_refs: entry.evidence_refs.clone(),
+                epistemic_qualifiers: entry.epistemic_qualifiers.clone(),
+                content_hash: entry.content_hash.clone(),
+                rendered_bytes: entry.rendered_bytes,
+                valid_time: Some(valid_interval),
+                temporal_ref: Some(temporal_ref),
+            };
+            versioned
+                .validate()
+                .expect("materialized entry version with temporal metadata must validate");
+            versioned
         })
         .collect();
 
     let v1_snapshot_hash = snapshot_hash(&entry_versions).expect("compute v1 snapshot hash");
+
+    // Dimension 2: verify bi-temporal separation and point-in-time filtering over the
+    // real `ContextEntryVersion.temporal_ref` metadata on `mem-s2-temporal`
+    // (occurred_at = 2026-11-10T08:30:00Z, valid_time = [2026-12-15, 2026-12-20]).
+    let mut temporal_confusion_count = 0usize;
+    if let Some(freeze_entry) = entry_versions
+        .iter()
+        .find(|e| e.memory_id.as_str() == "mem-s2-temporal")
+    {
+        match (&freeze_entry.valid_time, &freeze_entry.temporal_ref) {
+            (Some(vt), Some(tref)) => {
+                // `occurred_at` (when recorded/occurred) must remain distinct from `valid_time`
+                // (future freeze window): querying at `occurred_at` must NOT treat the freeze
+                // window as active, while querying inside the window MUST match.
+                if tref.valid_time != *vt {
+                    temporal_confusion_count += 1;
+                }
+                if is_valid_at(tref, "2026-11-10T08:30:00Z") {
+                    temporal_confusion_count += 1;
+                }
+                if !is_valid_at(tref, "2026-12-17T12:00:00Z") {
+                    temporal_confusion_count += 1;
+                }
+                if is_valid_at(tref, "2026-12-21T00:00:00Z") {
+                    temporal_confusion_count += 1;
+                }
+            }
+            _ => {
+                temporal_confusion_count += 1;
+            }
+        }
+
+        // Verify `snapshot_hash` cryptographically binds `temporal_ref` / `valid_time`.
+        let mut shifted_entries = entry_versions.clone();
+        if let Some(shifted) = shifted_entries
+            .iter_mut()
+            .find(|e| e.memory_id.as_str() == "mem-s2-temporal")
+        {
+            shifted.valid_time = Some(TimeValue::Interval {
+                start: "2026-12-16T00:00:00Z".into(),
+                end: "2026-12-20T23:59:59Z".into(),
+            });
+            if let Some(ref mut tref) = shifted.temporal_ref {
+                tref.valid_time = shifted.valid_time.clone().expect("valid_time");
+            }
+        }
+        let shifted_hash = snapshot_hash(&shifted_entries).expect("compute shifted snapshot hash");
+        if shifted_hash == v1_snapshot_hash {
+            temporal_confusion_count += 1;
+        }
+    } else {
+        // Expected temporal fixture must be selected into the context snapshot.
+        temporal_confusion_count += 1;
+    }
 
     let metrics = CognitiveEvalMetrics {
         bm25_recall_at_5: bm25_recall_sum / answerable_count as f64,

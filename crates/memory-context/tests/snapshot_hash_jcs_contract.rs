@@ -6,7 +6,9 @@ use memory_context::{
     ContextOperation, ContextTier, ContextVersionId, EntryState, IdempotencyLog, VersionMetadata,
 };
 use memory_domain::{ActorRef, OpaqueId};
+use serde::Serialize;
 use serde_json::json;
+use std::collections::BTreeMap;
 
 fn sample_entry(id: &str, content: &str) -> ContextEntryVersion {
     ContextEntryVersion {
@@ -105,7 +107,9 @@ fn snapshot_hash_uses_sha256_jcs_with_zero_legacy_fallback() {
     assert_eq!(digest_a, snapshot_hash_v1(&entries).unwrap());
     assert!(digest_a.starts_with("sha256:"));
     assert_eq!(digest_a.len(), 71);
-    assert!(digest_a[7..].bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+    assert!(digest_a[7..]
+        .bytes()
+        .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
 }
 
 #[test]
@@ -121,14 +125,19 @@ fn dual_domain_hashes_are_strictly_separated_for_identical_payloads() {
     for digest in [&v1_snapshot, &v1_changeset, &eval_jcs] {
         assert!(digest.starts_with("sha256:"));
         assert_eq!(digest.len(), 71);
-        assert!(digest[7..].bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+        assert!(digest[7..]
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
     }
     assert_ne!(v1_snapshot, v1_changeset);
     assert_ne!(v1_snapshot, eval_jcs);
     assert_ne!(v1_changeset, eval_jcs);
 
     // JCS bytes themselves are deterministic across repeated calls.
-    assert_eq!(to_jcs_bytes(&sorted).unwrap(), to_jcs_bytes(&sorted).unwrap());
+    assert_eq!(
+        to_jcs_bytes(&sorted).unwrap(),
+        to_jcs_bytes(&sorted).unwrap()
+    );
 }
 
 #[test]
@@ -236,4 +245,88 @@ fn commit_idempotent_replay_succeeds_after_head_advances() {
         metadata,
     );
     assert_eq!(conflict, Err(ContextError::IdempotencyConflict));
+}
+
+#[derive(Serialize)]
+struct NestedFloatPayload {
+    label: String,
+    score_f64: f64,
+    score_f32: f32,
+    series: Vec<f64>,
+    metrics: BTreeMap<String, f64>,
+}
+
+#[test]
+fn jcs_rejects_non_finite_floats_fail_closed_across_scalars_structs_arrays_and_maps() {
+    // Scalar f64 / f32 non-finite values must fail closed instead of coercing to JSON null.
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert!(matches!(
+            to_jcs_bytes(&bad),
+            Err(ContextError::Serialization(_))
+        ));
+        assert!(matches!(
+            eval_snapshot_hash_jcs_v1(&bad),
+            Err(ContextError::Serialization(_))
+        ));
+    }
+    for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        assert!(matches!(
+            to_jcs_bytes(&bad),
+            Err(ContextError::Serialization(_))
+        ));
+    }
+
+    // Nested struct f64 field: NaN, +Inf, -Inf.
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let payload = NestedFloatPayload {
+            label: "struct-f64".into(),
+            score_f64: bad,
+            score_f32: 1.0,
+            series: vec![1.0, 2.0],
+            metrics: BTreeMap::from([("ok".into(), 0.5)]),
+        };
+        assert!(matches!(
+            to_jcs_bytes(&payload),
+            Err(ContextError::Serialization(_))
+        ));
+    }
+
+    // Nested struct f32 field: NaN.
+    let bad_f32_struct = NestedFloatPayload {
+        label: "struct-f32".into(),
+        score_f64: 1.0,
+        score_f32: f32::NAN,
+        series: vec![1.0],
+        metrics: BTreeMap::new(),
+    };
+    assert!(matches!(
+        to_jcs_bytes(&bad_f32_struct),
+        Err(ContextError::Serialization(_))
+    ));
+
+    // Nested array element: +Infinity.
+    let bad_array = NestedFloatPayload {
+        label: "array-inf".into(),
+        score_f64: 1.0,
+        score_f32: 1.0,
+        series: vec![0.25, f64::INFINITY],
+        metrics: BTreeMap::new(),
+    };
+    assert!(matches!(
+        to_jcs_bytes(&bad_array),
+        Err(ContextError::Serialization(_))
+    ));
+
+    // Nested map value: -Infinity.
+    let bad_map = NestedFloatPayload {
+        label: "map-neg-inf".into(),
+        score_f64: 1.0,
+        score_f32: 1.0,
+        series: vec![0.25],
+        metrics: BTreeMap::from([("neg_inf".into(), f64::NEG_INFINITY)]),
+    };
+    assert!(matches!(
+        to_jcs_bytes(&bad_map),
+        Err(ContextError::Serialization(_))
+    ));
 }
