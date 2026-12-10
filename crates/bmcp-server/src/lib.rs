@@ -458,8 +458,7 @@ fn handle_connection(
             } else {
                 (b"", body.as_slice())
             };
-        let request_started = std::time::Instant::now();
-        let outcome = handle_request_body_with_production_wiring(
+        handle_request_body_with_production_wiring(
             json_body,
             request_deadline_ms,
             credential,
@@ -467,13 +466,7 @@ fn handle_connection(
             wiring.auth_policy.as_ref(),
             Some(wiring.memory_port.as_ref()),
             Some(wiring.admission.as_ref()),
-        );
-        let finished = std::time::Instant::now();
-        wiring.admission.record_sojourn(
-            finished.saturating_duration_since(request_started),
-            finished,
-        );
-        outcome
+        )
     } else {
         handle_request_body_with_policy(&body, request_deadline_ms, enforce_tools_list_hash)
     };

@@ -878,7 +878,7 @@ fn production_composition_enforces_admission_p0_reserve_quota_and_codel_recovery
         AdmissionConfig {
             max_concurrency: 4,
             max_per_principal: 1,
-            codel_target_sojourn_ms: 15,
+            codel_target_sojourn_ms: 500,
             codel_interval_ms: 40,
             overload_retry_after_ms: 60,
         },
@@ -895,10 +895,10 @@ fn production_composition_enforces_admission_p0_reserve_quota_and_codel_recovery
     let t0 = Instant::now();
     composition
         .admission()
-        .record_sojourn(Duration::from_millis(25), t0);
+        .record_sojourn(Duration::from_millis(600), t0);
     composition
         .admission()
-        .record_sojourn(Duration::from_millis(25), t0 + Duration::from_millis(50));
+        .record_sojourn(Duration::from_millis(600), t0 + Duration::from_millis(50));
     assert!(composition.admission().is_codel_dropping());
 
     let search_req = br#"{"jsonrpc":"2.0","id":101,"method":"tools/call","params":{"name":"memory.search_candidates","arguments":{"query":"admission","limit":5}}}"#;
@@ -1111,4 +1111,166 @@ fn production_composition_enforces_admission_p0_reserve_quota_and_codel_recovery
         live_admission.is_codel_dropping(),
         "real slow dispatch sojourn must automatically enter CoDel dropping state"
     );
+}
+
+#[test]
+fn tcp_codel_dropping_not_cleared_by_shed_rejected_malformed_or_invalid_arg_requests() {
+    let db = TempDb::new("tcp-codel-sticky");
+    {
+        let mut store = SqliteMemoryStorage::open(&db.path).unwrap();
+        seed_memory(
+            &mut store,
+            "tenant-a",
+            "mem-codel-tcp",
+            "ver-codel-tcp",
+            "codel sticky tcp content",
+            Some("prov-codel-tcp"),
+            Some(ContentTrustState::new(
+                ContentTrust::Trusted,
+                TaintSet::clean(),
+            )),
+        );
+    }
+
+    let composition = Arc::new(ProductionMemoryReadComposition::open(&db.path).unwrap());
+    let auth = Arc::new(MultiTenantAuth {
+        now_ms: now_epoch_ms(),
+    });
+    let policy = Arc::new(TransportAuthPolicy {
+        expected_audience: Some("bmcp-server".to_owned()),
+        min_permission_epoch: Some(5),
+        require_expiry: true,
+        require_nonce: false,
+        replay_guard: None,
+    });
+    let admission = Arc::new(RuntimeAdmissionController::new(AdmissionConfig {
+        max_concurrency: 4,
+        max_per_principal: 2,
+        codel_target_sojourn_ms: 500,
+        codel_interval_ms: 100,
+        overload_retry_after_ms: 75,
+    }));
+
+    // Enter CoDel dropping state (sojourn > 500ms for >= 100ms).
+    let t0 = Instant::now();
+    admission.record_sojourn(Duration::from_millis(600), t0);
+    admission.record_sojourn(Duration::from_millis(600), t0 + Duration::from_millis(120));
+    assert!(admission.is_codel_dropping());
+
+    struct CompositionPortAdapter(Arc<ProductionMemoryReadComposition>);
+    impl bmcp_server::MemoryReadPort for CompositionPortAdapter {
+        fn search_candidates(
+            &self,
+            request: bmcp_server::SearchCandidatesRequest,
+        ) -> Result<bmcp_server::SearchCandidatesResponse, bmcp_server::MemoryReadPortError>
+        {
+            self.0.read_port().search_candidates(request)
+        }
+        fn read_verified(
+            &self,
+            request: bmcp_server::ReadVerifiedRequest,
+        ) -> Result<bmcp_server::ReadVerifiedResponse, bmcp_server::MemoryReadPortError> {
+            self.0.read_port().read_verified(request)
+        }
+    }
+
+    let server = RunningServer::start_with_production_composition(
+        ServerConfig::new("127.0.0.1:0"),
+        auth,
+        Arc::new(CompositionPortAdapter(composition)),
+        policy,
+        Arc::clone(&admission),
+    )
+    .expect("start production TCP server");
+    let addr = server.local_addr();
+
+    let send_line = |payload: &[u8]| -> Option<Value> {
+        let mut stream = TcpStream::connect(addr).unwrap();
+        stream.write_all(payload).unwrap();
+        stream.write_all(b"\n").unwrap();
+        let mut line = String::new();
+        let n = BufReader::new(stream).read_line(&mut line).unwrap();
+        if n == 0 {
+            None
+        } else {
+            Some(serde_json::from_str(&line).expect("valid JSON response"))
+        }
+    };
+
+    let search_req = b"AUTH tok-tenant-a\t{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"memory.search_candidates\",\"arguments\":{\"query\":\"codel\",\"limit\":5}}}";
+
+    // (a) A shed non-P0 request over TCP must NOT clear CoDel dropping state.
+    let shed_resp = send_line(search_req).expect("shed response");
+    assert_eq!(shed_resp["result"]["isError"], true);
+    let shed_payload: Value =
+        serde_json::from_str(shed_resp["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(shed_payload["error"], "Overloaded");
+    assert_eq!(shed_payload["retry_after_ms"], 75);
+    assert!(
+        admission.is_codel_dropping(),
+        "shed non-P0 request over TCP must not clear CoDel dropping state"
+    );
+
+    // (b) Unauthenticated, malformed, and non-tool TCP requests must NOT clear CoDel dropping state.
+    let unauth_resp = send_line(
+        br#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"memory.read_verified","arguments":{"candidate_id":"mem-codel-tcp|ver-codel-tcp"}}}"#,
+    )
+    .expect("unauth response");
+    assert_eq!(unauth_resp["error"]["code"], -32602);
+    assert!(
+        admission.is_codel_dropping(),
+        "unauthenticated TCP request must not clear CoDel dropping state"
+    );
+
+    let malformed_resp = send_line(b"{not-valid-json");
+    assert!(malformed_resp.is_none());
+    assert!(
+        admission.is_codel_dropping(),
+        "malformed TCP request must not clear CoDel dropping state"
+    );
+
+    let list_resp =
+        send_line(b"AUTH tok-tenant-a\t{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\"}")
+            .expect("tools/list response");
+    assert!(list_resp["result"]["tools"].is_array());
+    assert!(
+        admission.is_codel_dropping(),
+        "non-tool TCP request must not clear CoDel dropping state"
+    );
+
+    // (c) An invalid-argument P0 request over TCP must NOT clear CoDel dropping state.
+    let invalid_p0_resp = send_line(
+        b"AUTH tok-tenant-a\t{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"memory.read_verified\",\"arguments\":{}}}",
+    )
+    .expect("invalid-argument P0 response");
+    assert_eq!(invalid_p0_resp["error"]["code"], -32602);
+    assert!(
+        admission.is_codel_dropping(),
+        "invalid-argument P0 probe must not clear CoDel dropping state"
+    );
+
+    // Subsequent non-P0 request over TCP MUST STILL be shed.
+    let still_shed = send_line(search_req).expect("still-shed response");
+    assert_eq!(still_shed["result"]["isError"], true);
+    let still_shed_payload: Value =
+        serde_json::from_str(still_shed["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(still_shed_payload["error"], "Overloaded");
+    assert!(admission.is_codel_dropping());
+
+    // Finally, an admitted valid P0 call completing below target clears CoDel dropping state,
+    // allowing subsequent non-P0 requests to succeed.
+    let valid_p0_resp = send_line(
+        b"AUTH tok-tenant-a\t{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"memory.read_verified\",\"arguments\":{\"candidate_id\":\"mem-codel-tcp|ver-codel-tcp\"}}}",
+    )
+    .expect("valid P0 response");
+    assert_eq!(valid_p0_resp["result"]["isError"], false);
+    assert!(
+        !admission.is_codel_dropping(),
+        "valid admitted P0 call completing below target should clear CoDel dropping state"
+    );
+
+    let recovered_resp = send_line(search_req).expect("recovered non-P0 response");
+    assert_eq!(recovered_resp["result"]["isError"], false);
+
+    server.shutdown().expect("shutdown server");
 }

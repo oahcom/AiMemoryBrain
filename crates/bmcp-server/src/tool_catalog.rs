@@ -627,18 +627,17 @@ pub(crate) fn dispatch_with_options(
         None
     };
 
-    let dispatch_started = Instant::now();
     let arguments = arguments.unwrap_or(b"{}");
+    validate_arguments(descriptor, arguments)?;
 
-    let result = validate_arguments(descriptor, arguments).and_then(|()| {
-        dispatch_descriptor_with_memory_port(
-            descriptor,
-            caller,
-            Some(arguments),
-            memory_port,
-            anti_enumeration,
-        )
-    });
+    let dispatch_started = Instant::now();
+    let result = dispatch_descriptor_with_memory_port(
+        descriptor,
+        caller,
+        Some(arguments),
+        memory_port,
+        anti_enumeration,
+    );
 
     if let Some(controller) = admission {
         let finished = Instant::now();

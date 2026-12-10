@@ -200,28 +200,22 @@ impl TemporaryBrainDirectory {
             std::process::id()
         ));
 
-        // `create_dir`, not `create_dir_all`: the name is unique by
-        // construction, so an existing directory means the name was taken and
-        // must not be adopted.
-        fs::create_dir(&directory).map_err(|error| {
+        // `DirBuilder::create` (non-recursive), not `create_dir_all`: the name
+        // is unique by construction, so an existing directory means the name was
+        // taken and must not be adopted. On Unix, apply mode 0700 atomically at
+        // creation time so there is no permissive window before `chmod`.
+        let mut builder = fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        builder.create(&directory).map_err(|error| {
             format!(
                 "cannot create temporary Brain directory {}: {error}",
                 directory.display()
             )
         })?;
-
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).map_err(
-                |error| {
-                    format!(
-                        "cannot restrict temporary Brain directory {} permissions: {error}",
-                        directory.display()
-                    )
-                },
-            )?;
-        }
 
         Ok(Self(directory))
     }
