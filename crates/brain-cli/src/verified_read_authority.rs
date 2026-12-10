@@ -18,6 +18,25 @@ use memory_storage::StorageError;
 use memory_storage_sqlite::identity_authority::{AuthorityLookupError, IdentityStatus};
 use memory_storage_sqlite::SqliteMemoryStorage;
 use std::collections::BTreeSet;
+use std::path::Path;
+
+/// Authoritative SQLite watermarks read together from a single WAL snapshot.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ConsistentAuthorityWatermarks {
+    pub max_d_fence_generation: u64,
+    pub max_i_permission_epoch: u64,
+    pub canonical_commit_cursor: u64,
+    pub max_target_commit_cursor: u64,
+}
+
+/// Four-port principal authority resolved atomically from a single WAL snapshot.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ConsistentPrincipalAuthority {
+    pub principal: ResolvedPrincipal,
+    pub authorization: RuntimeAuthorizationSnapshot,
+    pub forget_fence: ForgetFenceCursor,
+    pub canonical_commit: CanonicalCommitCursor,
+}
 
 /// Read-only adapters sharing one initialized SQLite storage handle.
 ///
@@ -32,8 +51,75 @@ impl SqliteAuthorityAdapters {
         Self { storage }
     }
 
+    #[allow(dead_code)]
+    pub fn open_read_only(path: impl AsRef<Path>) -> Result<Self, StorageError> {
+        Ok(Self {
+            storage: SqliteMemoryStorage::open_read_only(path)?,
+        })
+    }
+
     fn storage(&self) -> &SqliteMemoryStorage {
         &self.storage
+    }
+
+    /// Reads all canonical authority watermarks and commit cursors from a single
+    /// `BEGIN DEFERRED` SQLite WAL read snapshot so concurrent writers cannot
+    /// produce a torn view across tables.
+    pub fn read_consistent_watermarks(
+        &self,
+    ) -> Result<ConsistentAuthorityWatermarks, AuthorityPortError> {
+        self.storage
+            .with_read_snapshot(|storage| {
+                let watermarks = storage
+                    .canonical_authority_watermarks()
+                    .map_err(map_storage_error)?;
+                let canonical_commit_cursor = storage
+                    .canonical_commit_cursor()
+                    .map_err(map_storage_error)?;
+                let max_target_commit_cursor = storage
+                    .max_canonical_commit_cursor()
+                    .map_err(map_storage_error)?;
+
+                if watermarks.max_d_fence_generation > i64::MAX as u64
+                    || watermarks.max_i_permission_epoch > i64::MAX as u64
+                    || canonical_commit_cursor > i64::MAX as u64
+                    || max_target_commit_cursor > i64::MAX as u64
+                {
+                    return Err(AuthorityPortError::Invalid);
+                }
+
+                Ok(ConsistentAuthorityWatermarks {
+                    max_d_fence_generation: watermarks.max_d_fence_generation,
+                    max_i_permission_epoch: watermarks.max_i_permission_epoch,
+                    canonical_commit_cursor,
+                    max_target_commit_cursor,
+                })
+            })
+            .map_err(map_storage_error)?
+    }
+
+    /// Resolves all four SQLite-backed authority ports (identity, authorization,
+    /// global forget fence, and canonical commit cursor) inside a single WAL
+    /// read snapshot, eliminating multi-table torn reads.
+    #[allow(dead_code)]
+    pub fn read_authority_bundle_in_snapshot(
+        &self,
+        presented: &ResolvedPrincipal,
+    ) -> Result<ConsistentPrincipalAuthority, AuthorityPortError> {
+        self.storage
+            .with_read_snapshot(|_| {
+                let principal = self.resolve(presented)?;
+                let authorization = self.authorization_for(&principal)?;
+                let forget_fence = self.current_fence(&principal)?;
+                let canonical_commit = self.current_commit(&principal)?;
+                Ok(ConsistentPrincipalAuthority {
+                    principal,
+                    authorization,
+                    forget_fence,
+                    canonical_commit,
+                })
+            })
+            .map_err(map_storage_error)?
     }
 }
 
@@ -180,6 +266,10 @@ impl CanonicalCommitAuthority for SqliteAuthorityAdapters {
             return Err(AuthorityPortError::Unknown);
         }
 
+        if cursor > i64::MAX as u64 {
+            return Err(AuthorityPortError::Invalid);
+        }
+
         Ok(CanonicalCommitCursor::new(cursor))
     }
 }
@@ -192,6 +282,7 @@ impl CanonicalCommitAuthority for SqliteAuthorityAdapters {
 ///
 /// The returned factory is not production-ready until the supplied
 /// VerifiedIndexAuthority has a verified dual-partition source.
+#[allow(dead_code)]
 pub fn verified_read_authority_factory<'a>(
     sqlite: &'a SqliteAuthorityAdapters,
     verified_index: &'a dyn VerifiedIndexAuthority,

@@ -1,6 +1,22 @@
-use std::io::{self, Write};
+use std::io::{self, IoSlice, Write};
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
+
+/// Default maximum response frame size (1 MiB) including trailing newline.
+pub(super) const DEFAULT_MAX_FRAME_BYTES: usize = 1024 * 1024;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct ResponseWritePolicy {
+    pub max_frame_bytes: usize,
+}
+
+impl Default for ResponseWritePolicy {
+    fn default() -> Self {
+        Self {
+            max_frame_bytes: DEFAULT_MAX_FRAME_BYTES,
+        }
+    }
+}
 
 pub(super) trait DeadlineWriter: Write {
     fn set_write_timeout(&self, timeout: Option<Duration>) -> io::Result<()>;
@@ -22,9 +38,9 @@ fn remaining_until(deadline: Instant, now: Instant) -> io::Result<Duration> {
     }
 }
 
-fn write_all_until<W, F>(
+fn write_frame_vectored_until<W, F>(
     writer: &mut W,
-    bytes: &[u8],
+    body: &[u8],
     deadline: Instant,
     now: &mut F,
 ) -> io::Result<()>
@@ -32,22 +48,28 @@ where
     W: DeadlineWriter,
     F: FnMut() -> Instant,
 {
-    let mut written = 0;
+    let total_len = body.len().saturating_add(1);
+    let mut written = 0usize;
 
-    while written < bytes.len() {
-        // Recompute the remaining budget immediately before every
-        // underlying write attempt. A partial write consumes this budget.
+    while written < total_len {
         let remaining = remaining_until(deadline, now())?;
         writer.set_write_timeout(Some(remaining))?;
 
-        match writer.write(&bytes[written..]) {
+        let result = if written < body.len() {
+            let slices = [IoSlice::new(&body[written..]), IoSlice::new(b"\n")];
+            writer.write_vectored(&slices)
+        } else {
+            writer.write(b"\n")
+        };
+
+        match result {
             Ok(0) => {
                 return Err(io::Error::new(
                     io::ErrorKind::WriteZero,
                     "failed to write the complete response",
                 ));
             }
-            Ok(count) => written += count,
+            Ok(count) => written = written.saturating_add(count),
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
             Err(error) => return Err(error),
         }
@@ -66,8 +88,38 @@ where
     W: DeadlineWriter,
     F: FnMut() -> Instant,
 {
-    write_all_until(writer, body, deadline, &mut now)?;
-    write_all_until(writer, b"\n", deadline, &mut now)?;
+    write_response_until_with_policy(
+        writer,
+        body,
+        deadline,
+        ResponseWritePolicy::default(),
+        &mut now,
+    )
+}
+
+pub(super) fn write_response_until_with_policy<W, F>(
+    writer: &mut W,
+    body: &[u8],
+    deadline: Instant,
+    policy: ResponseWritePolicy,
+    now: &mut F,
+) -> io::Result<()>
+where
+    W: DeadlineWriter,
+    F: FnMut() -> Instant,
+{
+    let frame_len = body.len().saturating_add(1);
+    if frame_len > policy.max_frame_bytes {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "response frame size ({frame_len} bytes) exceeds limit ({} bytes)",
+                policy.max_frame_bytes
+            ),
+        ));
+    }
+
+    write_frame_vectored_until(writer, body, deadline, now)?;
 
     // Flush is also bounded by the same absolute deadline. In particular,
     // do not flush after either body or newline writing has failed.
@@ -78,7 +130,9 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::{write_response_until, DeadlineWriter};
+    use super::{
+        write_response_until, write_response_until_with_policy, DeadlineWriter, ResponseWritePolicy,
+    };
     use std::cell::{Cell, RefCell};
     use std::io::{self, Write};
     use std::rc::Rc;
@@ -249,5 +303,35 @@ mod tests {
 
         // One timeout update per underlying write, plus one for flush.
         assert_eq!(writer.timeouts.borrow().len(), 4);
+    }
+
+    #[test]
+    fn oversized_frame_is_rejected_before_writing_any_bytes() {
+        let start = Instant::now();
+        let deadline = start
+            .checked_add(Duration::from_secs(1))
+            .expect("test deadline should fit in Instant");
+
+        let clock = Rc::new(Cell::new(Duration::ZERO));
+        let mut writer = FakeWriter::new(16, Rc::clone(&clock), Duration::ZERO, None);
+        let mut now = fake_now(start, Rc::clone(&clock));
+
+        let result = write_response_until_with_policy(
+            &mut writer,
+            b"0123456789",
+            deadline,
+            ResponseWritePolicy { max_frame_bytes: 8 },
+            &mut now,
+        );
+
+        assert_eq!(
+            result
+                .expect_err("oversized response frame must be rejected")
+                .kind(),
+            io::ErrorKind::InvalidInput
+        );
+        assert!(writer.bytes.is_empty());
+        assert_eq!(writer.write_calls, 0);
+        assert_eq!(writer.flush_calls, 0);
     }
 }
