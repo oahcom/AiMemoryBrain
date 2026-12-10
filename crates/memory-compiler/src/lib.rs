@@ -17,7 +17,7 @@ pub mod publication_authority;
 use memory_event_store::admission::AdmissionLedgerPort;
 use memory_event_store::compiler_input::CompileIntent;
 
-use memory_domain::OpaqueId;
+use memory_domain::{OpaqueId, ScopeKind, ScopeRef};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
@@ -54,6 +54,64 @@ pub const PAYLOAD_CANONICALIZATION_VERSION: &str = "raw-v1";
 /// labelled `raw-v1` rather than presented as canonical.
 fn raw_payload_digest(payload: &str) -> String {
     format!("sha256:{:x}", Sha256::digest(payload.as_bytes()))
+}
+
+fn canonical_publication_request_digest(
+    publication_operation_id: &OpaqueId,
+    producer_work_item_id: &OpaqueId,
+    artifact_ref: &OpaqueId,
+    artifact_version: &OpaqueId,
+    permission_epoch: &OpaqueId,
+    dependency_receipt_ids: &[OpaqueId],
+    scope_refs: &[ScopeRef],
+) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(b"memory-compiler/publication-gate-request/v1");
+    let append = |h: &mut Sha256, bytes: &[u8]| {
+        h.update((bytes.len() as u64).to_be_bytes());
+        h.update(bytes);
+    };
+    append(&mut hasher, publication_operation_id.as_str().as_bytes());
+    append(&mut hasher, producer_work_item_id.as_str().as_bytes());
+    append(&mut hasher, artifact_ref.as_str().as_bytes());
+    append(&mut hasher, artifact_version.as_str().as_bytes());
+    append(&mut hasher, permission_epoch.as_str().as_bytes());
+
+    let mut sorted_deps: Vec<&str> = dependency_receipt_ids
+        .iter()
+        .map(OpaqueId::as_str)
+        .collect();
+    sorted_deps.sort_unstable();
+    append(&mut hasher, &(sorted_deps.len() as u64).to_be_bytes());
+    for dep in sorted_deps {
+        append(&mut hasher, dep.as_bytes());
+    }
+
+    let mut sorted_scopes: Vec<(&str, &str, &str)> = scope_refs
+        .iter()
+        .map(|s| {
+            let kind = match s.scope_kind {
+                ScopeKind::User => "user",
+                ScopeKind::Project => "project",
+                ScopeKind::Agent => "agent",
+                ScopeKind::AgentInstance => "agent_instance",
+                ScopeKind::Task => "task",
+                ScopeKind::Session => "session",
+                ScopeKind::Environment => "environment",
+                ScopeKind::System => "system",
+            };
+            (s.scope_id.as_str(), kind, s.namespace_key.as_str())
+        })
+        .collect();
+    sorted_scopes.sort_unstable();
+    append(&mut hasher, &(sorted_scopes.len() as u64).to_be_bytes());
+    for (scope_id, kind, namespace_key) in sorted_scopes {
+        append(&mut hasher, scope_id.as_bytes());
+        append(&mut hasher, kind.as_bytes());
+        append(&mut hasher, namespace_key.as_bytes());
+    }
+
+    format!("sha256:{:x}", hasher.finalize())
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
@@ -836,8 +894,12 @@ where
             },
             lease.generation,
         )?;
-        let mut gated =
-            PublicationGate::evaluate_hidden(staged, &lease, current_generation, &mut self.authority)?;
+        let mut gated = PublicationGate::evaluate_hidden(
+            staged,
+            &lease,
+            current_generation,
+            &mut self.authority,
+        )?;
         if gated.disposition != PublicationDisposition::Published {
             // Preserve the publication gate's typed terminal outcome.
             // In particular, Suppressed must remain distinguishable from
@@ -850,6 +912,15 @@ where
             gated.derivative.publication_id.0
         ))
         .map_err(|_| CompilerError::InvalidIdentity)?;
+        let request_digest = canonical_publication_request_digest(
+            &publication_operation_id,
+            producer_work_item_id.as_opaque_id(),
+            &artifact_ref,
+            &artifact_version,
+            &producer_request.permission_epoch,
+            &dependency_receipt_ids,
+            &producer_request.scope_refs,
+        );
         let gate_request = admission::PublicationGateRequest {
             publication_operation_id: publication_operation_id.clone(),
             artifact_ref,
@@ -865,12 +936,7 @@ where
             observed_fence_generation: initial_observation.fence_generation,
             observed_protocol_sequence: initial_observation.protocol_sequence,
             scope_refs: producer_request.scope_refs,
-            request_digest: format!(
-                "compiler-publication:{}:{}:{}",
-                gated.derivative.publication_id.0,
-                producer_work_item_id.as_opaque_id().as_str(),
-                lease.generation
-            ),
+            request_digest,
         };
         let receipt = self
             .admission
@@ -1004,6 +1070,32 @@ where
             return Err(CompilerError::MissingCanonicalCommit);
         }
 
+        // Validate caller-supplied `staging.normalized` invariants before staging.
+        if !producer_request
+            .source_refs
+            .iter()
+            .any(|src| src.as_str() == staging.normalized.event_id.0.as_str())
+            || staging.normalized.provenance.source_event_id != staging.normalized.event_id
+            || staging.normalized.provenance.stage_name != StageName::Normalization
+            || staging
+                .normalized
+                .provenance
+                .source_payload_digest
+                .trim()
+                .is_empty()
+        {
+            return Err(CompilerError::InvalidPublicationProof);
+        }
+        if staging.normalized.values.is_empty()
+            || staging
+                .normalized
+                .values
+                .iter()
+                .any(|value| value.trim().is_empty())
+        {
+            return Err(CompilerError::InvalidNormalizedValue);
+        }
+
         // Overwrite caller-supplied flags and dependency IDs from durable ledger truth.
         staging.producer_admitted = true;
         staging.dependency_closure_complete = true;
@@ -1011,8 +1103,12 @@ where
         staging.dependency_ids = dependency_ids;
 
         let staged = StagingStage::run(staging, lease.generation)?;
-        let mut gated =
-            PublicationGate::evaluate_hidden(staged, &lease, current_generation, &mut self.authority)?;
+        let mut gated = PublicationGate::evaluate_hidden(
+            staged,
+            &lease,
+            current_generation,
+            &mut self.authority,
+        )?;
         if gated.disposition != PublicationDisposition::Published {
             return Ok(gated);
         }
@@ -1022,6 +1118,15 @@ where
             gated.derivative.publication_id.0
         ))
         .map_err(|_| CompilerError::InvalidIdentity)?;
+        let request_digest = canonical_publication_request_digest(
+            &publication_operation_id,
+            producer_work_item_id.as_opaque_id(),
+            &artifact_ref,
+            &artifact_version,
+            &producer_request.permission_epoch,
+            &dependency_receipt_ids,
+            &producer_request.scope_refs,
+        );
         let gate_request = admission::PublicationGateRequest {
             publication_operation_id: publication_operation_id.clone(),
             artifact_ref,
@@ -1037,12 +1142,7 @@ where
             observed_fence_generation: initial_observation.fence_generation,
             observed_protocol_sequence: initial_observation.protocol_sequence,
             scope_refs: producer_request.scope_refs,
-            request_digest: format!(
-                "compiler-publication:{}:{}:{}",
-                gated.derivative.publication_id.0,
-                producer_work_item_id.as_opaque_id().as_str(),
-                lease.generation
-            ),
+            request_digest,
         };
         let receipt = self
             .admission

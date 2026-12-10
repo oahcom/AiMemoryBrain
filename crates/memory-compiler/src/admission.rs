@@ -765,7 +765,20 @@ impl<L: AdmissionLedgerPort> AdmissionLedger<L> {
                     if existing.request_digest != request.request_digest {
                         return Err(AdmissionError::IdempotencyConflict);
                     }
-                    return decode(&existing.receipt_json);
+                    let existing_receipt: PublicationReceipt = decode(&existing.receipt_json)?;
+                    let mut provided_deps = request.dependency_receipt_ids.clone();
+                    provided_deps.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+                    let mut existing_deps = existing_receipt.dependency_receipt_ids.clone();
+                    existing_deps.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+                    if existing_receipt.producer_work_item_id != request.producer_work_item_id
+                        || existing_receipt.artifact_ref != request.artifact_ref
+                        || existing_receipt.artifact_version != request.artifact_version
+                        || existing_receipt.permission_epoch != request.permission_epoch
+                        || existing_deps != provided_deps
+                    {
+                        return Err(AdmissionError::IdempotencyConflict);
+                    }
+                    return Ok(existing_receipt);
                 }
                 let meta = tx.meta()?;
                 if meta.fence_generation != request.observed_fence_generation {

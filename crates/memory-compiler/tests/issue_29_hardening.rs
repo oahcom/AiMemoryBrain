@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use memory_compiler::admission::{
     AdmissionError, AdmissionLedger, DependencyRegistrationRequest, ProducerRegistrationRequest,
+    PublicationGateRequest,
 };
 use memory_compiler::authoritative_fence::{
     AuthoritativeCompilerFenceError, AuthoritativeCompilerFenceGate,
@@ -23,8 +24,8 @@ use memory_compiler::{
     AdmissionVerdict, CompilerError, ExecutionState, ExtractionStage, Identity, IngestionStage,
     MemoryCompiler, NormalizationStage, ProducerAdmissionInput, ProducerRegistration,
     ProducerRegistrationHighWater, ProducerWorkItemId, PublicationAuthority, PublicationProof,
-    SignatureStatus, StageExecution, StageName,
-    StagedDerivative, StagingInput, StagingStage, Visibility, WorkerLease, WriteOrderStatus,
+    SignatureStatus, StageExecution, StageName, StagedDerivative, StagingInput, StagingStage,
+    Visibility, WorkerLease, WriteOrderStatus,
 };
 use memory_context::{ContextBudget, ContextCandidate, ContextTier};
 use memory_domain::{
@@ -33,9 +34,8 @@ use memory_domain::{
     ScopeKind, ScopeRef, TaintSet,
 };
 use memory_event_store::admission::{
-    AdmissionLedgerPort, AdmissionPortError, AdmissionTx, AttestationRow,
-    AuthorizationDecisionRow, CanonicalCommitRow, DependencyEdgeRow, MetaRow,
-    ProducerWorkRow, PublicationRow,
+    AdmissionLedgerPort, AdmissionPortError, AdmissionTx, AttestationRow, AuthorizationDecisionRow,
+    CanonicalCommitRow, DependencyEdgeRow, MetaRow, ProducerWorkRow, PublicationRow,
 };
 use memory_event_store::publication_fence::{
     FenceLookupError, FenceProjection, PublicationFencePort,
@@ -365,7 +365,10 @@ impl AdmissionLedgerPort for SharedLedger {
             .unwrap()
             .insert_producer(producer_id, registered_at, registry_digest)
     }
-    fn producer_work(&self, work_item_id: &str) -> Result<Option<ProducerWorkRow>, AdmissionPortError> {
+    fn producer_work(
+        &self,
+        work_item_id: &str,
+    ) -> Result<Option<ProducerWorkRow>, AdmissionPortError> {
         self.0.lock().unwrap().producer_work(work_item_id)
     }
     fn producer_work_exists(&self, work_item_id: &str) -> Result<bool, AdmissionPortError> {
@@ -1054,4 +1057,298 @@ fn evidence_mark_forgotten_is_irreversible_and_authority_checks_epoch_and_fence(
             evidence_id: oid("ev-forget-1"),
         })
     );
+}
+
+// ---------------------------------------------------------------------------
+// 8. P1-1: resume() validates caller-supplied staging.normalized invariants
+// ---------------------------------------------------------------------------
+
+#[test]
+fn resume_rejects_forged_event_id_empty_values_wrong_stage_and_blank_digest() {
+    struct CountingAuthority {
+        calls: usize,
+    }
+    impl PublicationAuthority for CountingAuthority {
+        fn obtain_proof(
+            &mut self,
+            staged: &StagedDerivative,
+            lease: &WorkerLease,
+        ) -> Result<PublicationProof, CompilerError> {
+            self.calls += 1;
+            Ok(PublicationProof {
+                publication_id: staged.publication_id.clone(),
+                generation: lease.generation,
+                producer_admitted: true,
+                dependency_closure_complete: true,
+                canonical_commit_confirmed: true,
+                storage_prepared_hidden: true,
+                publication_participant_admitted: true,
+                protected_visibility_authorized: true,
+            })
+        }
+    }
+
+    let mut ledger = AdmissionLedger::new(InMemoryAdmissionLedger::new());
+    let principal = oid("producer-resume-val");
+    let work_id = oid("work-resume-val");
+    let sc = scope("s-rv", "user:rv");
+    ledger.register_producer(&principal, "reg-rv").unwrap();
+    ledger
+        .register_producer_work(ProducerRegistrationRequest {
+            producer_work_item_id: work_id.clone(),
+            producer_class: "compiler".into(),
+            producer_identity: principal.clone(),
+            source_refs: vec![oid("ev-valid")],
+            source_lineage_digest: "lineage-rv".into(),
+            scope_refs: vec![sc.clone()],
+            operation_id: oid("op-rv"),
+            correlation_id: oid("corr-rv"),
+            causation_id: None,
+            admission_canonical_commit_cursor: Some(oid("commit-rv")),
+            canonical_commit_ref: CanonicalCommitRef::pending_d(),
+            observed_fence_cursor: oid("fence-0"),
+            permission_epoch: oid("epoch-1"),
+            request_digest: "req-rv".into(),
+            producer_schema_version: "v1".into(),
+        })
+        .unwrap();
+    ledger
+        .register_dependency(DependencyRegistrationRequest {
+            dependency_registration_id: oid("dep-rv-1"),
+            artifact_ref: oid("deriv-rv"),
+            artifact_version: oid("pub-rv"),
+            producer_work_item_id: work_id.clone(),
+            derivation_run_id: oid("run-rv"),
+            source_ref: oid("ev-valid"),
+            source_version: None,
+            provenance_ref: oid("prov-rv"),
+            scope_refs: vec![sc],
+            lineage_digest: "lineage-rv".into(),
+            required_dependency_count: 1,
+            request_digest: "dep-req-rv".into(),
+        })
+        .unwrap();
+
+    let payload = "Valid normalized payload.".to_owned();
+    let event = AcceptedEvent {
+        event_id: identity("ev-valid"),
+        receipt_id: identity("rcpt-rv"),
+        payload_digest: digest_of(&payload),
+        payload,
+        compile_intent_durable: true,
+    };
+    let valid_normalized = NormalizationStage::run(
+        ExtractionStage::run(IngestionStage::run(event, 1).unwrap(), 1).unwrap(),
+        1,
+    )
+    .unwrap();
+
+    let lease = WorkerLease {
+        operation_id: identity("op-rv"),
+        worker_id: identity("worker-rv"),
+        generation: 1,
+    };
+    let mut execution = StageExecution::new(identity("op-rv"), StageName::Normalization);
+    execution.state = ExecutionState::PublicationAdmission;
+    execution.record_durable(StageName::Normalization);
+    execution.lease = Some(lease.clone());
+
+    let mut compiler = MemoryCompiler {
+        authority: CountingAuthority { calls: 0 },
+        admission: ledger,
+    };
+
+    let make_staging = |normalized| StagingInput {
+        normalized,
+        derivative_id: identity("deriv-rv"),
+        publication_id: identity("pub-rv"),
+        dependency_ids: vec![],
+        dependency_closure_complete: false,
+        producer_admitted: false,
+        canonical_commit_cursor_recorded: false,
+    };
+
+    // 1. Forged event_id not in producer_request.source_refs.
+    let mut forged_event = valid_normalized.clone();
+    forged_event.event_id = identity("ev-forged");
+    forged_event.provenance.source_event_id = identity("ev-forged");
+    assert_eq!(
+        compiler.resume(
+            &execution,
+            make_staging(forged_event),
+            lease.clone(),
+            1,
+            &ProducerWorkItemId::new(work_id.clone()),
+            &principal,
+        ),
+        Err(CompilerError::InvalidPublicationProof)
+    );
+
+    // 2. Empty values and whitespace-only values.
+    let mut empty_values = valid_normalized.clone();
+    empty_values.values.clear();
+    assert_eq!(
+        compiler.resume(
+            &execution,
+            make_staging(empty_values),
+            lease.clone(),
+            1,
+            &ProducerWorkItemId::new(work_id.clone()),
+            &principal,
+        ),
+        Err(CompilerError::InvalidNormalizedValue)
+    );
+    let mut blank_value = valid_normalized.clone();
+    blank_value.values = vec!["   \t ".into()];
+    assert_eq!(
+        compiler.resume(
+            &execution,
+            make_staging(blank_value),
+            lease.clone(),
+            1,
+            &ProducerWorkItemId::new(work_id.clone()),
+            &principal,
+        ),
+        Err(CompilerError::InvalidNormalizedValue)
+    );
+
+    // 3. Wrong provenance.stage_name.
+    let mut wrong_stage = valid_normalized.clone();
+    wrong_stage.provenance.stage_name = StageName::Extraction;
+    assert_eq!(
+        compiler.resume(
+            &execution,
+            make_staging(wrong_stage),
+            lease.clone(),
+            1,
+            &ProducerWorkItemId::new(work_id.clone()),
+            &principal,
+        ),
+        Err(CompilerError::InvalidPublicationProof)
+    );
+
+    // 4. Empty source_payload_digest.
+    let mut blank_digest = valid_normalized;
+    blank_digest.provenance.source_payload_digest = "   ".into();
+    assert_eq!(
+        compiler.resume(
+            &execution,
+            make_staging(blank_digest),
+            lease,
+            1,
+            &ProducerWorkItemId::new(work_id),
+            &principal,
+        ),
+        Err(CompilerError::InvalidPublicationProof)
+    );
+
+    assert_eq!(compiler.authority.calls, 0);
+}
+
+// ---------------------------------------------------------------------------
+// 9. P1-2: final_publication_gate replay checks structured receipt fields
+// ---------------------------------------------------------------------------
+
+#[test]
+fn final_publication_gate_replay_rejects_tampered_structured_fields_even_with_same_digest() {
+    let mut ledger = AdmissionLedger::new(InMemoryAdmissionLedger::new());
+    let principal = oid("producer-replay");
+    let work_id = oid("work-replay");
+    let sc = scope("s-rep", "user:rep");
+    ledger.register_producer(&principal, "reg-rep").unwrap();
+    ledger
+        .register_producer_work(ProducerRegistrationRequest {
+            producer_work_item_id: work_id.clone(),
+            producer_class: "compiler".into(),
+            producer_identity: principal,
+            source_refs: vec![oid("ev-rep")],
+            source_lineage_digest: "lineage-rep".into(),
+            scope_refs: vec![sc.clone()],
+            operation_id: oid("op-rep"),
+            correlation_id: oid("corr-rep"),
+            causation_id: None,
+            admission_canonical_commit_cursor: Some(oid("commit-rep")),
+            canonical_commit_ref: CanonicalCommitRef::pending_d(),
+            observed_fence_cursor: oid("fence-0"),
+            permission_epoch: oid("epoch-1"),
+            request_digest: "req-rep".into(),
+            producer_schema_version: "v1".into(),
+        })
+        .unwrap();
+    let dep_receipt = ledger
+        .register_dependency(DependencyRegistrationRequest {
+            dependency_registration_id: oid("dep-rep-1"),
+            artifact_ref: oid("art-rep"),
+            artifact_version: oid("ver-rep"),
+            producer_work_item_id: work_id.clone(),
+            derivation_run_id: oid("run-rep"),
+            source_ref: oid("ev-rep"),
+            source_version: None,
+            provenance_ref: oid("prov-rep"),
+            scope_refs: vec![sc.clone()],
+            lineage_digest: "lineage-rep".into(),
+            required_dependency_count: 1,
+            request_digest: "dep-req-rep".into(),
+        })
+        .unwrap();
+
+    let obs = ledger.observe_fence().unwrap();
+    let base_req = PublicationGateRequest {
+        publication_operation_id: oid("pub-op-rep"),
+        artifact_ref: oid("art-rep"),
+        artifact_version: oid("ver-rep"),
+        producer_work_item_id: work_id,
+        derivation_run_id: oid("run-rep"),
+        attempt_id: oid("attempt-1"),
+        lease_id: oid("lease-1"),
+        dependency_receipt_ids: vec![dep_receipt.receipt_id],
+        permission_epoch: oid("epoch-1"),
+        observed_fence_generation: obs.fence_generation,
+        observed_protocol_sequence: obs.protocol_sequence,
+        scope_refs: vec![sc],
+        request_digest: "fixed-digest-for-tamper-test".into(),
+    };
+
+    let first = ledger.final_publication_gate(base_req.clone()).unwrap();
+    // Exact replay succeeds idempotently.
+    assert_eq!(
+        ledger.final_publication_gate(base_req.clone()).unwrap(),
+        first
+    );
+
+    // Tampering any structured field while keeping the same request_digest must fail closed.
+    let mut tampered_work = base_req.clone();
+    tampered_work.producer_work_item_id = oid("work-other");
+    assert!(matches!(
+        ledger.final_publication_gate(tampered_work),
+        Err(AdmissionError::IdempotencyConflict)
+    ));
+
+    let mut tampered_artifact = base_req.clone();
+    tampered_artifact.artifact_ref = oid("art-other");
+    assert!(matches!(
+        ledger.final_publication_gate(tampered_artifact),
+        Err(AdmissionError::IdempotencyConflict)
+    ));
+
+    let mut tampered_version = base_req.clone();
+    tampered_version.artifact_version = oid("ver-other");
+    assert!(matches!(
+        ledger.final_publication_gate(tampered_version),
+        Err(AdmissionError::IdempotencyConflict)
+    ));
+
+    let mut tampered_epoch = base_req.clone();
+    tampered_epoch.permission_epoch = oid("epoch-999");
+    assert!(matches!(
+        ledger.final_publication_gate(tampered_epoch),
+        Err(AdmissionError::IdempotencyConflict)
+    ));
+
+    let mut tampered_deps = base_req;
+    tampered_deps.dependency_receipt_ids = vec![oid("dep-other")];
+    assert!(matches!(
+        ledger.final_publication_gate(tampered_deps),
+        Err(AdmissionError::IdempotencyConflict)
+    ));
 }

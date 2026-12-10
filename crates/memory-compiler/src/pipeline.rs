@@ -46,9 +46,15 @@ impl CompilableCandidate {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PipelineError {
     InvalidBudget,
-    EmptyIdentityKey { entry_id: OpaqueId },
-    EmptyContentHash { entry_id: OpaqueId },
-    DuplicateEntryId { entry_id: OpaqueId },
+    EmptyIdentityKey {
+        entry_id: OpaqueId,
+    },
+    EmptyContentHash {
+        entry_id: OpaqueId,
+    },
+    DuplicateEntryId {
+        entry_id: OpaqueId,
+    },
     RevisionContentHashConflict {
         identity_key: String,
         revision: u64,
@@ -239,7 +245,10 @@ pub fn deduplicate(
 
         for &index in group.iter().skip(1) {
             // Monotonically union taint (I-12) and preserve required flag across duplicates.
-            winner.candidate.taint = winner.candidate.taint.merge(candidates[index].candidate.taint);
+            winner.candidate.taint = winner
+                .candidate
+                .taint
+                .merge(candidates[index].candidate.taint);
             winner.required |= candidates[index].required;
             dropped.push(DroppedDuplicate {
                 candidate: candidates[index].candidate.clone(),
