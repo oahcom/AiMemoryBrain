@@ -23,12 +23,13 @@ import sys
 import tomllib
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "ci"))
 
 import check_crate_layering as layering  # noqa: E402
-from git_ref_read import ReadState, read_text_at_ref  # noqa: E402
+from git_ref_read import ReadState, RefFile, read_text_at_ref  # noqa: E402
 
 BASELINE_PATH = ROOT / "scripts" / "ci" / "rt19_pending_removal.json"
 BASELINE_REL = "scripts/ci/rt19_pending_removal.json"
@@ -224,17 +225,22 @@ class Rt19CompilerDependencyParityTests(unittest.TestCase):
         elif probe.state is ReadState.ABSENT:
             # Bootstrap: this PR introduces the baseline file, so the base
             # commit has no registration yet. The base commit's own manifest is
-            # the ground truth for which bans already existed there.
+            # the ground truth for which bans already existed there; if the
+            # crate itself did not exist at the base commit, there were no
+            # prior banned edges.
             base_manifest = read_text_at_ref(ROOT, ref, MANIFEST_REL)
-            if base_manifest.state is not ReadState.READ_OK:
+            if base_manifest.state is ReadState.READ_OK:
+                base = {
+                    (PACKAGE, name)
+                    for name in tomllib.loads(base_manifest.text()).get(
+                        "dependencies", {}
+                    )
+                    if name in V3_BANNED_TARGETS
+                }
+            elif base_manifest.state is ReadState.ABSENT:
+                base = set()
+            else:
                 self.fail(not_runnable(base_manifest, MANIFEST_REL))
-            base = {
-                (PACKAGE, name)
-                for name in tomllib.loads(base_manifest.text()).get(
-                    "dependencies", {}
-                )
-                if name in V3_BANNED_TARGETS
-            }
         else:
             self.fail(not_runnable(probe, BASELINE_REL))
 
@@ -256,6 +262,87 @@ class Rt19CompilerDependencyParityTests(unittest.TestCase):
         )
         self.assertEqual(len(errors), 1)
         self.assertIn("baseline expanded", errors[0])
+
+    def test_bootstrap_absent_base_manifest_allows_empty_head_baseline(self):
+        absent_baseline = RefFile(
+            ReadState.ABSENT,
+            detail="baseline not in base tree",
+            ref="base-sha",
+            path=BASELINE_REL,
+        )
+        absent_manifest = RefFile(
+            ReadState.ABSENT,
+            detail="manifest not in base tree",
+            ref="base-sha",
+            path=MANIFEST_REL,
+        )
+        with (
+            mock.patch.object(self, "base_ref", "base-sha"),
+            mock.patch.object(self, "base_probe", absent_baseline),
+            mock.patch.object(self, "baseline", set()),
+            mock.patch.object(
+                sys.modules[__name__],
+                "read_text_at_ref",
+                return_value=absent_manifest,
+            ),
+        ):
+            self.test_head_baseline_is_subset_of_base_branch_baseline()
+
+    def test_bootstrap_absent_base_manifest_rejects_non_empty_head_baseline(self):
+        absent_baseline = RefFile(
+            ReadState.ABSENT,
+            detail="baseline not in base tree",
+            ref="base-sha",
+            path=BASELINE_REL,
+        )
+        absent_manifest = RefFile(
+            ReadState.ABSENT,
+            detail="manifest not in base tree",
+            ref="base-sha",
+            path=MANIFEST_REL,
+        )
+        with (
+            mock.patch.object(self, "base_ref", "base-sha"),
+            mock.patch.object(self, "base_probe", absent_baseline),
+            mock.patch.object(self, "baseline", {(PACKAGE, "rusqlite")}),
+            mock.patch.object(
+                sys.modules[__name__],
+                "read_text_at_ref",
+                return_value=absent_manifest,
+            ),
+        ):
+            with self.assertRaises(AssertionError) as ctx:
+                self.test_head_baseline_is_subset_of_base_branch_baseline()
+        self.assertIn("baseline expanded", str(ctx.exception))
+
+    def test_bootstrap_unreadable_base_manifest_fails_not_runnable(self):
+        absent_baseline = RefFile(
+            ReadState.ABSENT,
+            detail="baseline not in base tree",
+            ref="base-sha",
+            path=BASELINE_REL,
+        )
+        for state in (ReadState.UNRESOLVABLE, ReadState.GIT_UNAVAILABLE):
+            with self.subTest(state=state):
+                unreadable_manifest = RefFile(
+                    state,
+                    detail=f"simulated {state.value}",
+                    ref="base-sha",
+                    path=MANIFEST_REL,
+                )
+                with (
+                    mock.patch.object(self, "base_ref", "base-sha"),
+                    mock.patch.object(self, "base_probe", absent_baseline),
+                    mock.patch.object(self, "baseline", set()),
+                    mock.patch.object(
+                        sys.modules[__name__],
+                        "read_text_at_ref",
+                        return_value=unreadable_manifest,
+                    ),
+                ):
+                    with self.assertRaises(AssertionError) as ctx:
+                        self.test_head_baseline_is_subset_of_base_branch_baseline()
+                self.assertIn("NOT_RUNNABLE", str(ctx.exception))
 
     def test_rusqlite_is_declared_in_no_dependency_table(self):
         """The removal is about the declaration, not only the resolved graph."""
