@@ -529,14 +529,14 @@ fn assert_validated(spec: &'static BranchSpec) {
     assert_eq!(message.message_type(), spec.message_type);
     assert_eq!(
         message.validation_state(),
-        DispatchValidationState::SemanticallyValidated
+        DispatchValidationState::SchemaValidatedUnverified
     );
     assert!(!message.is_structurally_unvalidated());
 
     match message {
         DispatchMessage::Unified1217Validated(validated) => {
-            assert_eq!(validated.branch.message_type, spec.message_type);
-            assert_eq!(validated.value, value);
+            assert_eq!(validated.branch().message_type, spec.message_type);
+            assert_eq!(validated.value(), &value);
         }
         other => panic!("expected unified validated variant, got {other:?}"),
     }
@@ -681,8 +681,15 @@ fn legacy_coc_participant_manifest_remains_unvalidated() {
 }
 
 #[test]
-fn legacy_i_jf10_terminal_decision_remains_unvalidated() {
-    assert_root_discriminator_only("I_JF10_TERMINAL_DECISION_OBSERVED");
+fn retired_legacy_i_jf10_terminal_decision_is_rejected() {
+    let error = dispatch_error(&serde_json::json!({
+        "message_type": "I_JF10_TERMINAL_DECISION_OBSERVED",
+        "envelope": {"preserved": true}
+    }));
+    assert_eq!(
+        error,
+        DispatchError::RetiredLegacyAlias("I_JF10_TERMINAL_DECISION_OBSERVED")
+    );
 }
 
 #[test]

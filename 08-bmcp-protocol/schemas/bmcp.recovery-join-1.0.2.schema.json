@@ -1927,6 +1927,15 @@
         "anti_rollback_anchor_ref": {
           "$ref": "#/$defs/ref"
         },
+        "fence_state_version": {
+          "$ref": "#/$defs/counter"
+        },
+        "issuer_authority_id": {
+          "$ref": "#/$defs/ref"
+        },
+        "issuer_key_id": {
+          "$ref": "#/$defs/ref"
+        },
         "currentness_status": {
           "enum": [
             "CURRENT",
@@ -1956,6 +1965,9 @@
         "owner_snapshot_digest",
         "owner_gate_generation",
         "anti_rollback_anchor_ref",
+        "fence_state_version",
+        "issuer_authority_id",
+        "issuer_key_id",
         "currentness_status",
         "signature_ref"
       ]

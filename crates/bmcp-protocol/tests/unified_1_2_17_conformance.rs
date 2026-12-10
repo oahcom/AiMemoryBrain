@@ -1498,7 +1498,7 @@ fn forget_fence_field_matches_schema_in_model_and_spec_table() {
 fn owner_specific_high_waters_d_round_trips_and_requires_forget_field() {
     let original = d_high_waters();
 
-    let parsed: OwnerSpecificHighWatersD = serde_json::from_value(original.clone())
+    let parsed: OwnerSpecificHighWatersD = OwnerSpecificHighWatersD::try_from_value(&original)
         .expect("a complete D high-water object must parse");
     assert_eq!(
         serde_json::to_value(&parsed).expect("model must serialize"),
@@ -1512,7 +1512,7 @@ fn owner_specific_high_waters_d_round_trips_and_requires_forget_field() {
         .expect("fixture is an object")
         .remove("forget_fence_generation_high_water");
     assert!(
-        serde_json::from_value::<OwnerSpecificHighWatersD>(missing).is_err(),
+        OwnerSpecificHighWatersD::try_from_value(&missing).is_err(),
         "a D high-water object without forget_fence_generation_high_water must be rejected"
     );
 
@@ -1522,7 +1522,7 @@ fn owner_specific_high_waters_d_round_trips_and_requires_forget_field() {
         .expect("fixture is an object")
         .insert("barrier_generation_high_water".to_owned(), json!("extra"));
     assert!(
-        serde_json::from_value::<OwnerSpecificHighWatersD>(unknown).is_err(),
+        OwnerSpecificHighWatersD::try_from_value(&unknown).is_err(),
         "unknown keys must be rejected by the D mirror"
     );
 }

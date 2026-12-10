@@ -754,7 +754,8 @@ fn validate_bmcp_message_result(message: &[u8]) -> Result<ToolTextResult, ToolEr
             let message_type = dispatched.message_type();
 
             match dispatched.validation_state() {
-                DispatchValidationState::SemanticallyValidated => Ok(ToolTextResult {
+                DispatchValidationState::SemanticallyValidated
+                | DispatchValidationState::SchemaValidatedUnverified => Ok(ToolTextResult {
                     text: format!(
                         "{{\"valid\":true,\"message_type\":\"{}\"}}",
                         json_escape(message_type)
@@ -807,6 +808,12 @@ fn validate_bmcp_message_result(message: &[u8]) -> Result<ToolTextResult, ToolEr
                     message_type.as_deref(),
                 ),
 
+                DispatchError::RetiredLegacyAlias(alias) => (
+                    "RETIRED_LEGACY_ALIAS",
+                    format!("retired legacy message_type alias: {alias}"),
+                    message_type.as_deref(),
+                ),
+
                 DispatchError::InvalidEvidence(error) => (
                     "INVALID_EVIDENCE",
                     format!("invalid evidence: {error:?}"),
@@ -816,6 +823,12 @@ fn validate_bmcp_message_result(message: &[u8]) -> Result<ToolTextResult, ToolEr
                 DispatchError::InvalidStorageReceipt(error) => (
                     "INVALID_STORAGE_RECEIPT",
                     format!("invalid storage receipt: {error:?}"),
+                    message_type.as_deref(),
+                ),
+
+                DispatchError::InvalidOwnerAdmissionEntry(error) => (
+                    "INVALID_OWNER_ADMISSION_ENTRY",
+                    format!("invalid owner admission entry: {error}"),
                     message_type.as_deref(),
                 ),
 

@@ -21,8 +21,8 @@ const VALID: &str = r#"{
 fn parses_and_serializes_valid_memory() {
     let memory = parse_engineering_memory(VALID.as_bytes()).unwrap();
 
-    assert_eq!(memory.session_id, "session-001");
-    assert_eq!(memory.work_item_id.as_deref(), Some("AID-2026-517"));
+    assert_eq!(memory.session_id(), "session-001");
+    assert_eq!(memory.work_item_id(), Some("AID-2026-517"));
 
     let encoded = serde_json::to_vec(&memory).unwrap();
     let decoded = parse_engineering_memory(&encoded).unwrap();
@@ -44,7 +44,7 @@ fn accepts_legacy_entry_without_work_item_id() {
     }"#;
 
     let memory = parse_engineering_memory(raw.as_bytes()).unwrap();
-    assert_eq!(memory.work_item_id, None);
+    assert_eq!(memory.work_item_id(), None);
 }
 
 #[test]
@@ -183,10 +183,9 @@ fn digest_is_independent_of_metadata_input_key_order() {
 }
 
 #[test]
-fn direct_validation_rejects_invalid_access_count() {
-    let mut memory: EngineeringMemory = parse_engineering_memory(VALID.as_bytes()).unwrap();
-
-    memory.access_count = -1;
-
-    assert!(memory.validate().is_err());
+fn sealed_memory_validates_on_parse_and_rejects_negative_access_count() {
+    let memory: EngineeringMemory = parse_engineering_memory(VALID.as_bytes()).unwrap();
+    assert!(memory.validate().is_ok());
+    let bad = VALID.replace("\"access_count\": 0", "\"access_count\": -1");
+    assert!(parse_engineering_memory(bad.as_bytes()).is_err());
 }

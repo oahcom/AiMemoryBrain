@@ -3,7 +3,7 @@
 #[path = "unified_1_2_17_specs.rs"]
 pub mod specs;
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::Value;
 use std::{collections::HashSet, error::Error, fmt};
 
@@ -16,17 +16,101 @@ use specs::{AdditionalProperties, BranchSpec, PatternSpec, SchemaNode};
 /// its eight `required` keys, in schema order, all opaque strings.
 /// `forget_fence_generation_high_water` is the D-authoritative Forget fence
 /// generation and stays distinct from `barrier_generation`.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// Sealed wire type: deliberately omits `Deserialize` and keeps all fields
+/// private so callers must construct via `parse_strict` or `try_from_value`.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct OwnerSpecificHighWatersD {
-    pub producer_registration_high_water: String,
-    pub work_item_high_water: String,
-    pub attempt_high_water: String,
-    pub barrier_generation: String,
-    pub barrier_root: String,
-    pub forget_fence_generation_high_water: String,
-    pub dependency_closure_cursor: String,
-    pub dependency_closure_root: String,
+    producer_registration_high_water: String,
+    work_item_high_water: String,
+    attempt_high_water: String,
+    barrier_generation: String,
+    barrier_root: String,
+    forget_fence_generation_high_water: String,
+    dependency_closure_cursor: String,
+    dependency_closure_root: String,
+}
+
+impl OwnerSpecificHighWatersD {
+    pub fn parse_strict(raw: &[u8]) -> Result<Self, Unified1217Error> {
+        let value = crate::strict_json::parse_strict(raw)
+            .map_err(|_| Unified1217Error::RootNotObject)?;
+        Self::try_from_value(&value)
+    }
+
+    pub fn try_from_value(value: &Value) -> Result<Self, Unified1217Error> {
+        const FIELDS: &[&str] = &[
+            "producer_registration_high_water",
+            "work_item_high_water",
+            "attempt_high_water",
+            "barrier_generation",
+            "barrier_root",
+            "forget_fence_generation_high_water",
+            "dependency_closure_cursor",
+            "dependency_closure_root",
+        ];
+        let obj = value.as_object().ok_or(Unified1217Error::RootNotObject)?;
+        for key in obj.keys() {
+            if !FIELDS.contains(&key.as_str()) {
+                return Err(Unified1217Error::UndeclaredField { field: key.clone() });
+            }
+        }
+        let get_str = |field: &'static str| -> Result<String, Unified1217Error> {
+            let s = obj
+                .get(field)
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| Unified1217Error::SchemaViolation {
+                    path: field.to_owned(),
+                    keyword: "required",
+                })?;
+            Ok(s.to_owned())
+        };
+
+        let producer_registration_high_water = get_str("producer_registration_high_water")?;
+        let work_item_high_water = get_str("work_item_high_water")?;
+        let attempt_high_water = get_str("attempt_high_water")?;
+        let barrier_generation = get_str("barrier_generation")?;
+        let barrier_root = get_str("barrier_root")?;
+        let forget_fence_generation_high_water = get_str("forget_fence_generation_high_water")?;
+        let dependency_closure_cursor = get_str("dependency_closure_cursor")?;
+        let dependency_closure_root = get_str("dependency_closure_root")?;
+
+        Ok(Self {
+            producer_registration_high_water,
+            work_item_high_water,
+            attempt_high_water,
+            barrier_generation,
+            barrier_root,
+            forget_fence_generation_high_water,
+            dependency_closure_cursor,
+            dependency_closure_root,
+        })
+    }
+
+    pub fn producer_registration_high_water(&self) -> &str {
+        &self.producer_registration_high_water
+    }
+    pub fn work_item_high_water(&self) -> &str {
+        &self.work_item_high_water
+    }
+    pub fn attempt_high_water(&self) -> &str {
+        &self.attempt_high_water
+    }
+    pub fn barrier_generation(&self) -> &str {
+        &self.barrier_generation
+    }
+    pub fn barrier_root(&self) -> &str {
+        &self.barrier_root
+    }
+    pub fn forget_fence_generation_high_water(&self) -> &str {
+        &self.forget_fence_generation_high_water
+    }
+    pub fn dependency_closure_cursor(&self) -> &str {
+        &self.dependency_closure_cursor
+    }
+    pub fn dependency_closure_root(&self) -> &str {
+        &self.dependency_closure_root
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -38,8 +122,20 @@ pub struct Unified1217ValidationReport {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Unified1217ValidatedMessage {
-    pub branch: &'static BranchSpec,
-    pub value: Value,
+    branch: &'static BranchSpec,
+    value: Value,
+}
+
+impl Unified1217ValidatedMessage {
+    pub(crate) fn new(branch: &'static BranchSpec, value: Value) -> Self {
+        Self { branch, value }
+    }
+    pub const fn branch(&self) -> &'static BranchSpec {
+        self.branch
+    }
+    pub fn value(&self) -> &Value {
+        &self.value
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -182,83 +278,7 @@ fn pattern_matches(pattern: PatternSpec, value: &str) -> bool {
 // RFC 3339 date-time shape plus calendar/range validation. Accepts Z/z and
 // numeric offsets; seconds are 00..60 (leap-second representation).
 fn valid_date_time(s: &str) -> bool {
-    let b = s.as_bytes();
-    if b.len() < 20
-        || b.get(4) != Some(&b'-')
-        || b.get(7) != Some(&b'-')
-        || !matches!(b.get(10), Some(b'T' | b't'))
-        || b.get(13) != Some(&b':')
-        || b.get(16) != Some(&b':')
-    {
-        return false;
-    }
-
-    let number = |a: usize, z: usize| -> Option<u32> {
-        let part = std::str::from_utf8(b.get(a..z)?).ok()?;
-        if !part.bytes().all(|c| c.is_ascii_digit()) {
-            return None;
-        }
-        part.parse().ok()
-    };
-
-    let (Some(year), Some(month), Some(day), Some(hour), Some(minute), Some(second)) = (
-        number(0, 4),
-        number(5, 7),
-        number(8, 10),
-        number(11, 13),
-        number(14, 16),
-        number(17, 19),
-    ) else {
-        return false;
-    };
-
-    if month == 0 || month > 12 || hour > 23 || minute > 59 || second > 60 {
-        return false;
-    }
-
-    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-    let days = match month {
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        4 | 6 | 9 | 11 => 30,
-        2 if leap => 29,
-        2 => 28,
-        _ => return false,
-    };
-
-    if day == 0 || day > days {
-        return false;
-    }
-
-    let mut i = 19;
-    if b.get(i) == Some(&b'.') {
-        i += 1;
-        let start = i;
-        while b.get(i).is_some_and(u8::is_ascii_digit) {
-            i += 1;
-        }
-        if i == start {
-            return false;
-        }
-    }
-
-    match b.get(i) {
-        Some(b'Z' | b'z') => i += 1,
-        Some(b'+' | b'-') => {
-            if b.len() < i + 6 || b.get(i + 3) != Some(&b':') {
-                return false;
-            }
-            let (Some(oh), Some(om)) = (number(i + 1, i + 3), number(i + 4, i + 6)) else {
-                return false;
-            };
-            if oh > 23 || om > 59 {
-                return false;
-            }
-            i += 6;
-        }
-        _ => return false,
-    }
-
-    i == b.len()
+    crate::validate::is_rfc3339_datetime_compat(s)
 }
 
 #[derive(Default)]
@@ -332,8 +352,11 @@ fn validate_node(
             return Err(violation(path, "maxItems"));
         }
         if schema.unique_items {
-            for i in 0..array.len() {
-                if array[..i].contains(&array[i]) {
+            let mut seen: HashSet<Vec<u8>> = HashSet::with_capacity(array.len());
+            for item in array {
+                let key = crate::jcs::to_canonical_vec(item)
+                    .unwrap_or_else(|_| serde_json::to_vec(item).unwrap_or_default());
+                if !seen.insert(key) {
                     return Err(violation(path, "uniqueItems"));
                 }
             }
