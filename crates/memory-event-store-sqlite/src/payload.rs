@@ -7,9 +7,12 @@
 //! key pending RFC-IDE-001 / identity-owner closure. TO_VALIDATE:
 //! exact ProducerIdentity + Scope + IdempotencyKey namespace.
 
-use crate::SqliteEventStore;
+use crate::{compute_idempotency_fingerprint, SqliteEventStore};
 use memory_domain::{scopes_intersect, OpaqueId, ScopeRef};
-use memory_event_store::{AcceptedReceipt, EventEnvelope, EventStoreError, ProcessingState};
+use memory_event_store::{
+    validate_event_envelope, validate_scope_ref, AcceptedReceipt, EventEnvelope, EventStoreError,
+    ProcessingState,
+};
 use rusqlite::{params, OptionalExtension, TransactionBehavior};
 use sha2::{Digest, Sha256};
 
@@ -54,27 +57,14 @@ fn decode<T: serde::de::DeserializeOwned>(value: &str) -> Result<T, EventStoreEr
     serde_json::from_str(value).map_err(|_| EventStoreError::TransactionUnavailable)
 }
 fn validate_scope(scope: &[ScopeRef]) -> Result<(), EventStoreError> {
-    if scope.is_empty() || scope.iter().any(|item| item.validate().is_err()) {
+    if scope.is_empty() || scope.iter().any(|item| validate_scope_ref(item).is_err()) {
         return Err(EventStoreError::ScopeMismatch);
     }
     Ok(())
 }
 fn validate_envelope(envelope: &EventEnvelope, scope: &[ScopeRef]) -> Result<(), EventStoreError> {
     validate_scope(scope)?;
-    if envelope.event_kind.is_empty()
-        || envelope.source_type.is_empty()
-        || envelope.payload_ref.is_empty()
-        || envelope.payload_digest.is_empty()
-        || envelope.idempotency_key.is_empty()
-        || envelope.retention_class.is_empty()
-        || envelope.scope_refs.is_empty()
-        || envelope
-            .scope_refs
-            .iter()
-            .any(|item| item.validate().is_err())
-    {
-        return Err(EventStoreError::InvalidEnvelope);
-    }
+    validate_event_envelope(envelope)?;
     if !scopes_intersect(&envelope.scope_refs, scope) {
         return Err(EventStoreError::ScopeMismatch);
     }
@@ -85,7 +75,7 @@ fn check_scope(scope_json: &str, requested: &[ScopeRef]) -> Result<(), EventStor
     let stored: Vec<ScopeRef> = decode(scope_json)?;
     // Persisted metadata is untrusted input. Corruption must not collapse
     // into ScopeMismatch because read_after intentionally skips that variant.
-    if stored.is_empty() || stored.iter().any(|item| item.validate().is_err()) {
+    if stored.is_empty() || stored.iter().any(|item| validate_scope_ref(item).is_err()) {
         return Err(EventStoreError::TransactionUnavailable);
     }
     if scopes_intersect(&stored, requested) {
@@ -95,16 +85,16 @@ fn check_scope(scope_json: &str, requested: &[ScopeRef]) -> Result<(), EventStor
     }
 }
 fn receipt(
-    row_id: i64,
+    logical_seq: i64,
     accepted_at: String,
     payload_digest: String,
     state_json: &str,
 ) -> Result<AcceptedReceipt, EventStoreError> {
     let processing_state = decode(state_json)?;
     Ok(AcceptedReceipt {
-        event_id: OpaqueId::new(format!("event:{row_id}"))
+        event_id: OpaqueId::new(format!("event:{logical_seq}"))
             .map_err(|_| EventStoreError::TransactionUnavailable)?,
-        receipt_id: OpaqueId::new(format!("receipt:{row_id}"))
+        receipt_id: OpaqueId::new(format!("receipt:{logical_seq}"))
             .map_err(|_| EventStoreError::TransactionUnavailable)?,
         accepted_at,
         payload_digest,
@@ -124,17 +114,16 @@ impl PayloadEventStoreExt for SqliteEventStore {
         if envelope.payload_digest != actual_digest {
             return Err(EventStoreError::PayloadIntegrityMismatch);
         }
+        let fingerprint = compute_idempotency_fingerprint(&envelope);
         let tx = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(|_| EventStoreError::TransactionUnavailable)?;
 
-        // TO_VALIDATE: preserve the existing namespace until the identity Owner freezes
-        // ProducerIdentity + Scope + IdempotencyKey and canonical equality.
         let existing = tx
             .query_row(
-                "SELECT event_row, payload_digest, scope_json, accepted_at, processing_state_json
-             FROM accepted_events WHERE producer_actor_ref = ?1 AND idempotency_key = ?2",
+                "SELECT event_row, logical_seq, payload_digest, idempotency_fingerprint, scope_json, accepted_at, processing_state_json
+                 FROM accepted_events WHERE producer_actor_ref = ?1 AND idempotency_key = ?2",
                 params![
                     envelope.producer_actor_ref.as_str(),
                     envelope.idempotency_key
@@ -142,46 +131,70 @@ impl PayloadEventStoreExt for SqliteEventStore {
                 |row| {
                     Ok((
                         row.get::<_, i64>(0)?,
-                        row.get::<_, String>(1)?,
+                        row.get::<_, i64>(1)?,
                         row.get::<_, String>(2)?,
                         row.get::<_, String>(3)?,
                         row.get::<_, String>(4)?,
+                        row.get::<_, String>(5)?,
+                        row.get::<_, String>(6)?,
                     ))
                 },
             )
             .optional()
             .map_err(|_| EventStoreError::TransactionUnavailable)?;
 
-        if let Some((row_id, stored_digest, scope_json, accepted_at, state_json)) = existing {
+        if let Some((
+            event_row,
+            logical_seq,
+            stored_digest,
+            stored_fingerprint,
+            scope_json,
+            accepted_at,
+            state_json,
+        )) = existing
+        {
             check_scope(&scope_json, scope)?;
-            if stored_digest != actual_digest {
+            if stored_digest != actual_digest
+                || (!stored_fingerprint.is_empty() && stored_fingerprint != fingerprint)
+            {
                 return Err(EventStoreError::IdempotencyConflict);
             }
             let stored_bytes = tx
                 .query_row(
                     "SELECT payload_bytes FROM event_payloads WHERE event_row = ?1",
-                    params![row_id],
+                    params![event_row],
                     |row| row.get::<_, Vec<u8>>(0),
                 )
                 .optional()
                 .map_err(|_| EventStoreError::TransactionUnavailable)?;
             match stored_bytes {
                 Some(bytes) if bytes != payload_bytes => {
-                    return Err(EventStoreError::PayloadIntegrityMismatch)
+                    return Err(EventStoreError::PayloadIntegrityMismatch);
                 }
                 Some(_) => {}
                 None => {
-                    tx.execute(
-                        "INSERT INTO event_payloads (event_row, payload_bytes, verified_digest) VALUES (?1, ?2, ?3)",
-                        params![row_id, payload_bytes, actual_digest],
-                    ).map_err(|_| EventStoreError::TransactionUnavailable)?;
+                    // Fail closed: never silently backfill missing payload custody on replay.
+                    return Err(EventStoreError::PayloadIntegrityMismatch);
                 }
             }
-            let original = receipt(row_id, accepted_at, stored_digest, &state_json)?;
+            let original = receipt(logical_seq, accepted_at, stored_digest, &state_json)?;
             tx.commit()
                 .map_err(|_| EventStoreError::TransactionUnavailable)?;
             return Ok(original);
         }
+
+        let (logical_seq, compile_cursor): (i64, i64) = tx
+            .query_row(
+                "SELECT next_logical_seq, next_compile_cursor FROM event_store_meta WHERE singleton = 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .map_err(|_| EventStoreError::TransactionUnavailable)?;
+        tx.execute(
+            "UPDATE event_store_meta SET next_logical_seq = ?1, next_compile_cursor = ?2 WHERE singleton = 1",
+            params![logical_seq + 1, compile_cursor + 1],
+        )
+        .map_err(|_| EventStoreError::TransactionUnavailable)?;
 
         let accepted_at = SqliteEventStore::now();
         let state_json = encode(&ProcessingState::Pending)?;
@@ -189,21 +202,33 @@ impl PayloadEventStoreExt for SqliteEventStore {
         let envelope_json = encode(&envelope)?;
         tx.execute(
             "INSERT INTO accepted_events
-             (producer_actor_ref, idempotency_key, payload_digest, scope_json, envelope_json, accepted_at, processing_state_json)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![envelope.producer_actor_ref.as_str(), envelope.idempotency_key, envelope.payload_digest,
-                    scope_json, envelope_json, accepted_at, state_json],
-        ).map_err(|_| EventStoreError::TransactionUnavailable)?;
+             (logical_seq, producer_actor_ref, idempotency_key, payload_digest, idempotency_fingerprint, scope_json, envelope_json, accepted_at, processing_state_json)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                logical_seq,
+                envelope.producer_actor_ref.as_str(),
+                envelope.idempotency_key,
+                envelope.payload_digest,
+                fingerprint,
+                scope_json,
+                envelope_json,
+                accepted_at,
+                state_json
+            ],
+        )
+        .map_err(|_| EventStoreError::TransactionUnavailable)?;
         let row_id = tx.last_insert_rowid();
         tx.execute(
             "INSERT INTO event_payloads (event_row, payload_bytes, verified_digest) VALUES (?1, ?2, ?3)",
             params![row_id, payload_bytes, actual_digest],
-        ).map_err(|_| EventStoreError::TransactionUnavailable)?;
+        )
+        .map_err(|_| EventStoreError::TransactionUnavailable)?;
         tx.execute(
-            "INSERT INTO compile_outbox (event_row, intent_kind, created_at) VALUES (?1, 'compile', ?2)",
-            params![row_id, accepted_at],
-        ).map_err(|_| EventStoreError::TransactionUnavailable)?;
-        let accepted = receipt(row_id, accepted_at, actual_digest, &state_json)?;
+            "INSERT INTO compile_outbox (compile_cursor, event_row, intent_kind, outbox_state, attempt_count, created_at) VALUES (?1, ?2, 'compile', 'Pending', 0, ?3)",
+            params![compile_cursor, row_id, accepted_at],
+        )
+        .map_err(|_| EventStoreError::TransactionUnavailable)?;
+        let accepted = receipt(logical_seq, accepted_at, actual_digest, &state_json)?;
         tx.commit()
             .map_err(|_| EventStoreError::TransactionUnavailable)?;
         Ok(accepted)
@@ -222,10 +247,10 @@ impl PayloadEventStoreExt for SqliteEventStore {
         let mut statement = self
             .connection
             .prepare(
-                "SELECT e.event_row, e.payload_digest, e.scope_json, e.envelope_json,
+                "SELECT e.logical_seq, e.payload_digest, e.scope_json, e.envelope_json,
                     e.accepted_at, e.processing_state_json, p.payload_bytes, p.verified_digest
-             FROM accepted_events e INNER JOIN event_payloads p ON p.event_row = e.event_row
-             WHERE e.event_row > ?1 ORDER BY e.event_row ASC",
+                 FROM accepted_events e INNER JOIN event_payloads p ON p.event_row = e.event_row
+                 WHERE e.logical_seq > ?1 ORDER BY e.logical_seq ASC",
             )
             .map_err(|_| EventStoreError::TransactionUnavailable)?;
         let rows = statement

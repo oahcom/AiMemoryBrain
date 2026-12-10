@@ -9,6 +9,7 @@ use memory_event_store::admission::{
     CanonicalCommitRow, DependencyEdgeRow, DependencyInsert, MetaRow, ProducerWorkRow,
     PublicationRow,
 };
+use memory_event_store::validate_identifier_str;
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use std::path::Path;
 use std::time::Duration;
@@ -35,6 +36,19 @@ fn insert_error(error: rusqlite::Error) -> AdmissionPortError {
     } else {
         AdmissionPortError::StorageUnavailable
     }
+}
+
+fn validate_id(value: &str) -> Result<(), AdmissionPortError> {
+    validate_identifier_str(value).map_err(|_| AdmissionPortError::TransactionAborted)
+}
+
+fn validate_json_str(value: &str) -> Result<(), AdmissionPortError> {
+    if value.trim().is_empty() {
+        return Err(AdmissionPortError::TransactionAborted);
+    }
+    serde_json::from_str::<serde_json::Value>(value)
+        .map(|_| ())
+        .map_err(|_| AdmissionPortError::TransactionAborted)
 }
 
 /// SQLite-backed admission ledger.
@@ -168,6 +182,8 @@ impl AdmissionTx for AdmissionWriteTx<'_> {
         work_item_id: &str,
         state_json: &str,
     ) -> Result<(), AdmissionPortError> {
+        validate_id(work_item_id)?;
+        validate_json_str(state_json)?;
         let changed = self
             .transaction
             .execute(
@@ -189,6 +205,10 @@ impl AdmissionTx for AdmissionWriteTx<'_> {
         request_json: &str,
         state_json: &str,
     ) -> Result<u64, AdmissionPortError> {
+        validate_id(work_item_id)?;
+        validate_id(request_digest)?;
+        validate_json_str(request_json)?;
+        validate_json_str(state_json)?;
         self.transaction
             .execute(
                 "INSERT INTO producer_work
@@ -206,6 +226,24 @@ impl AdmissionTx for AdmissionWriteTx<'_> {
         work_item_id: &str,
         receipt_json: &str,
     ) -> Result<(), AdmissionPortError> {
+        validate_id(work_item_id)?;
+        validate_json_str(receipt_json)?;
+        let existing: Option<String> = self
+            .transaction
+            .query_row(
+                "SELECT receipt_json FROM producer_work WHERE work_item_id=?1",
+                [work_item_id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage_error)?;
+        let Some(existing_receipt) = existing else {
+            return Err(AdmissionPortError::MissingRecord);
+        };
+        if !existing_receipt.trim().is_empty() {
+            return Err(AdmissionPortError::UniqueConflict);
+        }
+
         let changed = self
             .transaction
             .execute(
@@ -295,6 +333,13 @@ impl AdmissionTx for AdmissionWriteTx<'_> {
     }
 
     fn insert_dependency(&mut self, row: DependencyInsert<'_>) -> Result<(), AdmissionPortError> {
+        validate_id(row.dependency_id)?;
+        validate_id(row.artifact_ref)?;
+        validate_id(row.artifact_version)?;
+        validate_id(row.work_item_id)?;
+        validate_id(row.request_digest)?;
+        validate_json_str(row.request_json)?;
+        validate_json_str(row.receipt_json)?;
         self.transaction
             .execute(
                 "INSERT INTO dependency_edges
@@ -338,6 +383,16 @@ impl AdmissionTx for AdmissionWriteTx<'_> {
         fence_generation: u64,
         protocol_sequence: u64,
     ) -> Result<(), AdmissionPortError> {
+        if fence_generation > i64::MAX as u64 || protocol_sequence > i64::MAX as u64 {
+            return Err(AdmissionPortError::TransactionAborted);
+        }
+        let current = self.meta()?;
+        if fence_generation < current.fence_generation
+            || protocol_sequence < current.protocol_sequence
+        {
+            return Err(AdmissionPortError::TransactionAborted);
+        }
+
         let changed = self
             .transaction
             .execute(
@@ -382,6 +437,11 @@ impl AdmissionTx for AdmissionWriteTx<'_> {
         request_digest: &str,
         receipt_json: &str,
     ) -> Result<(), AdmissionPortError> {
+        validate_id(publication_id)?;
+        validate_id(artifact_ref)?;
+        validate_id(artifact_version)?;
+        validate_id(request_digest)?;
+        validate_json_str(receipt_json)?;
         self.transaction
             .execute(
                 "INSERT INTO publication_receipts
@@ -429,6 +489,13 @@ impl AdmissionTx for AdmissionWriteTx<'_> {
         issued_at: &str,
         signature: &str,
     ) -> Result<(), AdmissionPortError> {
+        validate_id(commit_id)?;
+        validate_id(issuer_id)?;
+        validate_id(subject_digest)?;
+        validate_id(issued_at)?;
+        if !signature.is_empty() {
+            validate_id(signature)?;
+        }
         self.transaction
             .execute(
                 "INSERT INTO canonical_commits
@@ -472,6 +539,14 @@ impl AdmissionTx for AdmissionWriteTx<'_> {
         decision_kind: &str,
         signature: &str,
     ) -> Result<(), AdmissionPortError> {
+        validate_id(decision_id)?;
+        validate_id(issuer_id)?;
+        validate_id(subject_digest)?;
+        validate_id(issued_at)?;
+        validate_id(decision_kind)?;
+        if !signature.is_empty() {
+            validate_id(signature)?;
+        }
         self.transaction
             .execute(
                 "INSERT INTO authorization_decisions
@@ -520,6 +595,13 @@ impl AdmissionTx for AdmissionWriteTx<'_> {
         issued_at: &str,
         signature: &str,
     ) -> Result<(), AdmissionPortError> {
+        validate_id(attestation_id)?;
+        validate_id(issuer_id)?;
+        validate_id(subject_digest)?;
+        validate_id(issued_at)?;
+        if !signature.is_empty() {
+            validate_id(signature)?;
+        }
         self.transaction
             .execute(
                 "INSERT INTO i_attestations
@@ -552,8 +634,9 @@ impl AdmissionLedgerPort for SqliteAdmissionLedger {
         registered_at: &str,
         registry_digest: &str,
     ) -> Result<(), AdmissionPortError> {
-        // The existing port exposes this bootstrap operation outside AdmissionTx.
-        // Execute one atomic SQLite statement; do not open or join a transaction.
+        validate_id(producer_id)?;
+        validate_id(registered_at)?;
+        validate_id(registry_digest)?;
         if !self.connection.is_autocommit() {
             return Err(AdmissionPortError::TransactionAborted);
         }
@@ -779,10 +862,6 @@ impl AdmissionLedgerPort for SqliteAdmissionLedger {
             .map_err(storage_error)
     }
 
-    /// TEMPORARY single-owner form. BR-01 convergence: `memory-event-store`
-    /// gains a `WriteTx`/UoW-associated trait, `memory-event-store-sqlite`
-    /// implements it over `ActiveWriteTx<'conn>`, and this `with_immediate_tx`
-    /// method is deleted.
     fn with_immediate_tx<T, E, F>(&mut self, body: F) -> Result<T, E>
     where
         F: FnOnce(&mut dyn AdmissionTx) -> Result<T, E>,
@@ -949,8 +1028,6 @@ mod tests {
                 .unwrap();
         }
 
-        // Verify the shared physical schema without importing or changing
-        // the compiler's AdmissionStore implementation.
         let connection = Connection::open(&path).unwrap();
         let producer: (String, String, String) = connection
             .query_row(

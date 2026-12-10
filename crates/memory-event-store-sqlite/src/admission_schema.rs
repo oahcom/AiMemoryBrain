@@ -87,6 +87,7 @@ pub fn initialize_admission_schema(connection: &Connection) -> rusqlite::Result<
                 signature        TEXT NOT NULL
              );"
         )?;
+    crate::migrations::check_and_stamp_admission_version(connection)?;
     Ok(())
 }
 

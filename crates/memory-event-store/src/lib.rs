@@ -3,6 +3,60 @@
 
 use memory_domain::{OpaqueId, ScopeRef, TimeValue};
 
+/// Maximum byte length permitted for event-store identifier and metadata strings.
+pub const MAX_IDENTIFIER_BYTES: usize = 512;
+
+/// Validates an identifier or metadata string at the Event Store boundary.
+///
+/// Rejects empty/whitespace-only strings, lengths exceeding [`MAX_IDENTIFIER_BYTES`],
+/// C0/C1 control characters, BiDi override/isolate controls, and Unicode Tag characters.
+pub fn validate_identifier_str(value: &str) -> Result<(), EventStoreError> {
+    if value.trim().is_empty() || value.len() > MAX_IDENTIFIER_BYTES {
+        return Err(EventStoreError::InvalidEnvelope);
+    }
+    if value.chars().any(is_disallowed_control_or_bidi) {
+        return Err(EventStoreError::InvalidEnvelope);
+    }
+    Ok(())
+}
+
+/// Returns true if `c` is a C0/C1 control character, BiDi control, or Unicode Tag.
+pub fn is_disallowed_control_or_bidi(c: char) -> bool {
+    c.is_control()
+        || matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+        || matches!(c, '\u{E0000}'..='\u{E007F}')
+}
+
+/// Validates a `ScopeRef` including control-character, BiDi, and length checks.
+pub fn validate_scope_ref(scope: &ScopeRef) -> Result<(), EventStoreError> {
+    scope
+        .validate()
+        .map_err(|_| EventStoreError::ScopeMismatch)?;
+    validate_identifier_str(scope.scope_id.as_str()).map_err(|_| EventStoreError::ScopeMismatch)?;
+    validate_identifier_str(&scope.namespace_key).map_err(|_| EventStoreError::ScopeMismatch)?;
+    Ok(())
+}
+
+/// Validates every field of an `EventEnvelope` at the Event Store boundary.
+pub fn validate_event_envelope(envelope: &EventEnvelope) -> Result<(), EventStoreError> {
+    validate_identifier_str(&envelope.event_kind)?;
+    validate_identifier_str(&envelope.source_type)?;
+    validate_identifier_str(envelope.source_id.as_str())?;
+    validate_identifier_str(envelope.producer_actor_ref.as_str())?;
+    validate_identifier_str(&envelope.payload_ref)?;
+    validate_identifier_str(&envelope.payload_digest)?;
+    validate_identifier_str(&envelope.idempotency_key)?;
+    validate_identifier_str(&envelope.retention_class)?;
+    validate_identifier_str(envelope.correlation_id.as_str())?;
+    if envelope.scope_refs.is_empty() {
+        return Err(EventStoreError::InvalidEnvelope);
+    }
+    for scope in &envelope.scope_refs {
+        validate_scope_ref(scope).map_err(|_| EventStoreError::InvalidEnvelope)?;
+    }
+    Ok(())
+}
+
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
 pub enum EventClassification {
     Observed,
@@ -171,6 +225,36 @@ mod tests {
         };
         assert_eq!(envelope.scope_refs.len(), 1);
         assert!(!envelope.idempotency_key.is_empty());
+    }
+
+    #[test]
+    fn validate_identifier_rejects_control_bidi_unicode_tags_and_oversized() {
+        assert_eq!(validate_identifier_str("ok-id_123:abc"), Ok(()));
+        assert_eq!(
+            validate_identifier_str("   "),
+            Err(EventStoreError::InvalidEnvelope)
+        );
+        assert_eq!(
+            validate_identifier_str("bad\x00id"),
+            Err(EventStoreError::InvalidEnvelope)
+        );
+        assert_eq!(
+            validate_identifier_str("bad\u{202E}bidi"),
+            Err(EventStoreError::InvalidEnvelope)
+        );
+        assert_eq!(
+            validate_identifier_str("bad\u{2066}isolate"),
+            Err(EventStoreError::InvalidEnvelope)
+        );
+        assert_eq!(
+            validate_identifier_str("bad\u{E0001}tag"),
+            Err(EventStoreError::InvalidEnvelope)
+        );
+        let too_long = "a".repeat(MAX_IDENTIFIER_BYTES + 1);
+        assert_eq!(
+            validate_identifier_str(&too_long),
+            Err(EventStoreError::InvalidEnvelope)
+        );
     }
 }
 

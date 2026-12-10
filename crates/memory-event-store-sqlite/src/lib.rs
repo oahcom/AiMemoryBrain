@@ -23,6 +23,7 @@ pub use payload::{PayloadEventStoreExt, StoredEvent};
 
 mod admission_ledger;
 mod admission_schema;
+mod migrations;
 pub use admission_ledger::{AdmissionWriteTx, SqliteAdmissionLedger};
 pub use admission_schema::initialize_admission_schema;
 
@@ -31,10 +32,12 @@ use memory_event_store::uow_ports::{
     CompileOutboxPort, EventAcceptanceDraft, EventAcceptancePort, UowPortError,
 };
 use memory_event_store::{
-    AcceptedReceipt, EventEnvelope, EventStore, EventStoreError, ProcessingState,
+    validate_event_envelope, validate_identifier_str, validate_scope_ref, AcceptedReceipt,
+    EventEnvelope, EventStore, EventStoreError, ProcessingState,
 };
 use memory_storage_sqlite::uow::{ActiveWriteTx, SqliteUnitOfWork};
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
+use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -58,6 +61,76 @@ fn enable_wal(connection: &Connection) -> rusqlite::Result<()> {
                 delay = (delay * 2).min(Duration::from_millis(100));
             }
             Err(error) => return Err(error),
+        }
+    }
+}
+
+/// Computes a domain-separated, length-prefixed SHA-256 idempotency fingerprint
+/// across all immutable fields of an `EventEnvelope`.
+pub fn compute_idempotency_fingerprint(envelope: &EventEnvelope) -> String {
+    fn feed_str(hasher: &mut Sha256, value: &str) {
+        hasher.update((value.len() as u64).to_le_bytes());
+        hasher.update(value.as_bytes());
+    }
+
+    let mut hasher = Sha256::new();
+    hasher.update(b"amb:event-store:idempotency:v1\x00");
+    feed_str(&mut hasher, envelope.producer_actor_ref.as_str());
+    feed_str(&mut hasher, &envelope.idempotency_key);
+    feed_str(&mut hasher, &envelope.event_kind);
+    feed_str(&mut hasher, &envelope.source_type);
+    feed_str(&mut hasher, envelope.source_id.as_str());
+    feed_str(&mut hasher, &format!("{:?}", envelope.classification));
+    feed_str(&mut hasher, &envelope.payload_ref);
+    feed_str(&mut hasher, &envelope.payload_digest);
+    feed_str(&mut hasher, &envelope.retention_class);
+    feed_str(&mut hasher, envelope.correlation_id.as_str());
+    let event_time_json =
+        serde_json::to_string(&envelope.event_time).unwrap_or_else(|_| "null".to_string());
+    feed_str(&mut hasher, &event_time_json);
+    hasher.update((envelope.scope_refs.len() as u64).to_le_bytes());
+    for scope in &envelope.scope_refs {
+        feed_str(&mut hasher, scope.scope_id.as_str());
+        feed_str(&mut hasher, &format!("{:?}", scope.scope_kind));
+        feed_str(&mut hasher, &scope.namespace_key);
+    }
+
+    let digest = hasher.finalize();
+    let mut out = String::with_capacity(71);
+    out.push_str("sha256:");
+    for byte in digest {
+        use std::fmt::Write;
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
+}
+
+/// Durable lifecycle state for a `compile_outbox` entry.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OutboxState {
+    Pending,
+    InFlight,
+    Completed,
+    DeadLetter,
+}
+
+impl OutboxState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "Pending",
+            Self::InFlight => "InFlight",
+            Self::Completed => "Completed",
+            Self::DeadLetter => "DeadLetter",
+        }
+    }
+
+    pub fn parse(value: &str) -> Result<Self, EventStoreError> {
+        match value {
+            "Pending" => Ok(Self::Pending),
+            "InFlight" => Ok(Self::InFlight),
+            "Completed" => Ok(Self::Completed),
+            "DeadLetter" => Ok(Self::DeadLetter),
+            _ => Err(EventStoreError::TransactionUnavailable),
         }
     }
 }
@@ -135,17 +208,12 @@ impl std::fmt::Display for AcceptedEventRow {
 ///
 /// This is a read-only snapshot. Reading does not consume, delete, or mark the
 /// intent. Callers may read the same intent again after compilation fails.
-///
-/// The payload and envelope are carried because an outbox row alone is not
-/// enough to start a compile: the compiler needs the accepted payload, its
-/// digest, and the envelope the producer supplied. Returning only
-/// `(outbox_row, event_row)` would have forced every caller to re-query
-/// `accepted_events` and `event_payloads`, and to re-derive the receipt - which
-/// is the same work this read path exists to remove.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PendingCompileIntent {
     outbox_row: CompileOutboxRow,
     event_row: AcceptedEventRow,
+    compile_cursor: i64,
+    outbox_state: OutboxState,
     intent_kind: String,
     created_at: String,
     receipt: AcceptedReceipt,
@@ -160,6 +228,14 @@ impl PendingCompileIntent {
 
     pub fn event_row(&self) -> AcceptedEventRow {
         self.event_row
+    }
+
+    pub fn compile_cursor(&self) -> i64 {
+        self.compile_cursor
+    }
+
+    pub fn outbox_state(&self) -> OutboxState {
+        self.outbox_state
     }
 
     pub fn intent_kind(&self) -> &str {
@@ -221,13 +297,7 @@ impl SqliteEventStore {
             )
             .map_err(|_| EventStoreError::TransactionUnavailable)?;
         let mut store = Self { connection };
-        {
-            let tx = SqliteUnitOfWork::begin(&mut store.connection)
-                .map_err(|_| EventStoreError::TransactionUnavailable)?;
-            Self::initialize(&tx)?;
-            tx.commit()
-                .map_err(|_| EventStoreError::TransactionUnavailable)?;
-        }
+        migrations::migrate_event_store(&mut store.connection)?;
         Ok(store)
     }
 
@@ -245,62 +315,40 @@ impl SqliteEventStore {
             )
             .map_err(|_| EventStoreError::TransactionUnavailable)?;
         let mut store = Self { connection };
-        {
-            let tx = SqliteUnitOfWork::begin(&mut store.connection)
-                .map_err(|_| EventStoreError::TransactionUnavailable)?;
-            Self::initialize(&tx)?;
-            tx.commit()
-                .map_err(|_| EventStoreError::TransactionUnavailable)?;
-        }
+        migrations::migrate_event_store(&mut store.connection)?;
         Ok(store)
     }
 
-    fn initialize(tx: &ActiveWriteTx<'_>) -> Result<(), EventStoreError> {
+    fn allocate_logical_seq(tx: &ActiveWriteTx<'_>) -> Result<i64, EventStoreError> {
+        let seq: i64 = tx
+            .query_row(
+                "SELECT next_logical_seq FROM event_store_meta WHERE singleton = 1",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|_| EventStoreError::TransactionUnavailable)?;
         tx.execute(
-            "CREATE TABLE IF NOT EXISTS accepted_events (
-                event_row INTEGER PRIMARY KEY AUTOINCREMENT,
-                producer_actor_ref TEXT NOT NULL,
-                idempotency_key TEXT NOT NULL,
-                payload_digest TEXT NOT NULL,
-                scope_json TEXT NOT NULL,
-                envelope_json TEXT NOT NULL,
-                accepted_at TEXT NOT NULL,
-                processing_state_json TEXT NOT NULL,
-                UNIQUE(producer_actor_ref, idempotency_key)
-            )",
-            [],
+            "UPDATE event_store_meta SET next_logical_seq = ?1 WHERE singleton = 1",
+            params![seq + 1],
         )
         .map_err(|_| EventStoreError::TransactionUnavailable)?;
+        Ok(seq)
+    }
 
+    fn allocate_compile_cursor(tx: &ActiveWriteTx<'_>) -> Result<i64, EventStoreError> {
+        let cursor: i64 = tx
+            .query_row(
+                "SELECT next_compile_cursor FROM event_store_meta WHERE singleton = 1",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|_| EventStoreError::TransactionUnavailable)?;
         tx.execute(
-            "CREATE TABLE IF NOT EXISTS event_payloads (
-                event_row INTEGER PRIMARY KEY REFERENCES accepted_events(event_row) ON DELETE RESTRICT,
-                payload_bytes BLOB NOT NULL,
-                verified_digest TEXT NOT NULL
-            )",
-            [],
+            "UPDATE event_store_meta SET next_compile_cursor = ?1 WHERE singleton = 1",
+            params![cursor + 1],
         )
         .map_err(|_| EventStoreError::TransactionUnavailable)?;
-
-        tx.execute(
-            "CREATE TABLE IF NOT EXISTS compile_outbox (
-                outbox_row INTEGER PRIMARY KEY AUTOINCREMENT,
-                event_row INTEGER NOT NULL UNIQUE REFERENCES accepted_events(event_row) ON DELETE RESTRICT,
-                intent_kind TEXT NOT NULL CHECK (intent_kind = 'compile'),
-                created_at TEXT NOT NULL
-            )",
-            [],
-        )
-        .map_err(|_| EventStoreError::TransactionUnavailable)?;
-
-        tx.execute(
-            "INSERT OR IGNORE INTO compile_outbox (event_row, intent_kind, created_at)
-             SELECT event_row, 'compile', accepted_at FROM accepted_events",
-            [],
-        )
-        .map_err(|_| EventStoreError::TransactionUnavailable)?;
-
-        Ok(())
+        Ok(cursor)
     }
 
     fn encode<T: serde::Serialize>(value: &T) -> Result<String, EventStoreError> {
@@ -312,7 +360,7 @@ impl SqliteEventStore {
     }
 
     fn validate_scope(scope: &[ScopeRef]) -> Result<(), EventStoreError> {
-        if scope.is_empty() || scope.iter().any(|s| s.validate().is_err()) {
+        if scope.is_empty() || scope.iter().any(|s| validate_scope_ref(s).is_err()) {
             return Err(EventStoreError::ScopeMismatch);
         }
         Ok(())
@@ -323,17 +371,7 @@ impl SqliteEventStore {
         scope: &[ScopeRef],
     ) -> Result<(), EventStoreError> {
         Self::validate_scope(scope)?;
-        if envelope.event_kind.is_empty()
-            || envelope.source_type.is_empty()
-            || envelope.payload_ref.is_empty()
-            || envelope.payload_digest.is_empty()
-            || envelope.idempotency_key.is_empty()
-            || envelope.retention_class.is_empty()
-            || envelope.scope_refs.is_empty()
-            || envelope.scope_refs.iter().any(|s| s.validate().is_err())
-        {
-            return Err(EventStoreError::InvalidEnvelope);
-        }
+        validate_event_envelope(envelope)?;
         if !scopes_intersect(&envelope.scope_refs, scope) {
             return Err(EventStoreError::ScopeMismatch);
         }
@@ -351,6 +389,8 @@ impl SqliteEventStore {
     }
 
     fn row_id(event_id: &OpaqueId) -> Result<i64, EventStoreError> {
+        validate_identifier_str(event_id.as_str())
+            .map_err(|_| EventStoreError::NotFoundOrNotVisible)?;
         event_id
             .as_str()
             .strip_prefix("event:")
@@ -360,16 +400,16 @@ impl SqliteEventStore {
     }
 
     fn receipt(
-        row_id: i64,
+        logical_seq: i64,
         accepted_at: String,
         payload_digest: String,
         state_json: &str,
     ) -> Result<AcceptedReceipt, EventStoreError> {
         let processing_state = Self::decode(state_json)?;
         Ok(AcceptedReceipt {
-            event_id: OpaqueId::new(format!("event:{row_id}"))
+            event_id: OpaqueId::new(format!("event:{logical_seq}"))
                 .map_err(|_| EventStoreError::TransactionUnavailable)?,
-            receipt_id: OpaqueId::new(format!("receipt:{row_id}"))
+            receipt_id: OpaqueId::new(format!("receipt:{logical_seq}"))
                 .map_err(|_| EventStoreError::TransactionUnavailable)?,
             accepted_at,
             payload_digest,
@@ -385,35 +425,23 @@ impl SqliteEventStore {
             .to_string()
     }
 
-    /// Returns every pending compile intent in deterministic acceptance order.
+    /// Returns every pending or in-flight compile intent in monotonic `compile_cursor` order.
     ///
     /// This is a read-only snapshot. Reading does not consume, delete, or mark
-    /// any intent. Callers may read the same intent again after compilation
-    /// fails.
-    ///
-    /// Each intent carries the receipt, envelope, and payload bytes needed to
-    /// build a compiler input, so a caller does not re-query the same rows.
-    /// The digest is re-verified against the stored bytes on every read and the
-    /// call fails closed on any mismatch, matching `read_after`.
-    ///
-    /// Ordering is the physical acceptance order of `accepted_events`, never
-    /// the wall clock: `created_at` is a `SystemTime` reading that an NTP step
-    /// or a restart can move backwards, and recovering an order from it would
-    /// be rebuilding a cursor from local values
-    /// (storage-physical-consistency-contract.md:202). `created_at` stays
-    /// audit metadata; it is not an ordering authority, and neither row
-    /// identifier is a logical cursor.
+    /// any intent. `Completed` and `DeadLetter` rows are excluded.
     pub fn pending_compile_intents(&self) -> Result<Vec<PendingCompileIntent>, EventStoreError> {
         let mut statement = self
             .connection
             .prepare(
-                "SELECT o.outbox_row, o.event_row, o.intent_kind, o.created_at,
+                "SELECT o.outbox_row, o.compile_cursor, o.outbox_state, e.logical_seq,
+                    o.intent_kind, o.created_at, e.accepted_at,
                     e.payload_digest, e.envelope_json, e.processing_state_json,
                     p.payload_bytes, p.verified_digest
                  FROM compile_outbox o
                  INNER JOIN accepted_events e ON e.event_row = o.event_row
                  INNER JOIN event_payloads p ON p.event_row = o.event_row
-                 ORDER BY e.event_row ASC, o.outbox_row ASC",
+                 WHERE o.outbox_state IN ('Pending', 'InFlight')
+                 ORDER BY o.compile_cursor ASC",
             )
             .map_err(|_| EventStoreError::TransactionUnavailable)?;
 
@@ -423,12 +451,15 @@ impl SqliteEventStore {
                     row.get::<_, i64>(0)?,
                     row.get::<_, i64>(1)?,
                     row.get::<_, String>(2)?,
-                    row.get::<_, String>(3)?,
+                    row.get::<_, i64>(3)?,
                     row.get::<_, String>(4)?,
                     row.get::<_, String>(5)?,
                     row.get::<_, String>(6)?,
-                    row.get::<_, Vec<u8>>(7)?,
+                    row.get::<_, String>(7)?,
                     row.get::<_, String>(8)?,
+                    row.get::<_, String>(9)?,
+                    row.get::<_, Vec<u8>>(10)?,
+                    row.get::<_, String>(11)?,
                 ))
             })
             .map_err(|_| EventStoreError::TransactionUnavailable)?;
@@ -437,9 +468,12 @@ impl SqliteEventStore {
         for row in rows {
             let (
                 outbox_row,
-                event_row,
+                compile_cursor,
+                outbox_state_str,
+                logical_seq,
                 intent_kind,
                 created_at,
+                accepted_at,
                 declared_digest,
                 envelope_json,
                 state_json,
@@ -447,6 +481,7 @@ impl SqliteEventStore {
                 verified_digest,
             ) = row.map_err(|_| EventStoreError::TransactionUnavailable)?;
 
+            let outbox_state = OutboxState::parse(&outbox_state_str)?;
             let envelope: EventEnvelope = Self::decode(&envelope_json)?;
             let actual_digest = payload::digest(&payload_bytes);
             if declared_digest != actual_digest
@@ -455,11 +490,12 @@ impl SqliteEventStore {
             {
                 return Err(EventStoreError::PayloadIntegrityMismatch);
             }
-            let receipt =
-                Self::receipt(event_row, created_at.clone(), declared_digest, &state_json)?;
+            let receipt = Self::receipt(logical_seq, accepted_at, declared_digest, &state_json)?;
             intents.push(PendingCompileIntent {
                 outbox_row: CompileOutboxRow(outbox_row),
-                event_row: AcceptedEventRow(event_row),
+                event_row: AcceptedEventRow(logical_seq),
+                compile_cursor,
+                outbox_state,
                 intent_kind,
                 created_at,
                 receipt,
@@ -470,16 +506,144 @@ impl SqliteEventStore {
         Ok(intents)
     }
 
+    /// Claims the next `Pending` compile intent by transitioning it to `InFlight`
+    /// and incrementing `attempt_count`.
+    pub fn claim_next_compile_intent(
+        &mut self,
+    ) -> Result<Option<PendingCompileIntent>, EventStoreError> {
+        let tx = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|_| EventStoreError::TransactionUnavailable)?;
+
+        let row = tx
+            .query_row(
+                "SELECT o.outbox_row, o.compile_cursor, e.logical_seq,
+                    o.intent_kind, o.created_at, e.accepted_at,
+                    e.payload_digest, e.envelope_json, e.processing_state_json,
+                    p.payload_bytes, p.verified_digest
+                 FROM compile_outbox o
+                 INNER JOIN accepted_events e ON e.event_row = o.event_row
+                 INNER JOIN event_payloads p ON p.event_row = o.event_row
+                 WHERE o.outbox_state = 'Pending'
+                 ORDER BY o.compile_cursor ASC
+                 LIMIT 1",
+                [],
+                |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, i64>(1)?,
+                        row.get::<_, i64>(2)?,
+                        row.get::<_, String>(3)?,
+                        row.get::<_, String>(4)?,
+                        row.get::<_, String>(5)?,
+                        row.get::<_, String>(6)?,
+                        row.get::<_, String>(7)?,
+                        row.get::<_, String>(8)?,
+                        row.get::<_, Vec<u8>>(9)?,
+                        row.get::<_, String>(10)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(|_| EventStoreError::TransactionUnavailable)?;
+
+        let Some((
+            outbox_row,
+            compile_cursor,
+            logical_seq,
+            intent_kind,
+            created_at,
+            accepted_at,
+            declared_digest,
+            envelope_json,
+            state_json,
+            payload_bytes,
+            verified_digest,
+        )) = row
+        else {
+            return Ok(None);
+        };
+
+        let envelope: EventEnvelope = Self::decode(&envelope_json)?;
+        let actual_digest = payload::digest(&payload_bytes);
+        if declared_digest != actual_digest
+            || verified_digest != actual_digest
+            || envelope.payload_digest != actual_digest
+        {
+            return Err(EventStoreError::PayloadIntegrityMismatch);
+        }
+
+        tx.execute(
+            "UPDATE compile_outbox
+             SET outbox_state = 'InFlight', attempt_count = attempt_count + 1
+             WHERE outbox_row = ?1 AND outbox_state = 'Pending'",
+            params![outbox_row],
+        )
+        .map_err(|_| EventStoreError::TransactionUnavailable)?;
+
+        let receipt = Self::receipt(logical_seq, accepted_at, declared_digest, &state_json)?;
+        tx.commit()
+            .map_err(|_| EventStoreError::TransactionUnavailable)?;
+
+        Ok(Some(PendingCompileIntent {
+            outbox_row: CompileOutboxRow(outbox_row),
+            event_row: AcceptedEventRow(logical_seq),
+            compile_cursor,
+            outbox_state: OutboxState::InFlight,
+            intent_kind,
+            created_at,
+            receipt,
+            envelope,
+            payload_bytes,
+        }))
+    }
+
+    /// Marks an `InFlight` (or `Pending`) compile intent as `Completed`.
+    pub fn mark_compile_completed(&mut self, compile_cursor: i64) -> Result<(), EventStoreError> {
+        let changed = self
+            .connection
+            .execute(
+                "UPDATE compile_outbox
+                 SET outbox_state = 'Completed'
+                 WHERE compile_cursor = ?1 AND outbox_state IN ('Pending', 'InFlight')",
+                params![compile_cursor],
+            )
+            .map_err(|_| EventStoreError::TransactionUnavailable)?;
+        if changed == 0 {
+            return Err(EventStoreError::NotFoundOrNotVisible);
+        }
+        Ok(())
+    }
+
+    /// Marks an `InFlight` (or `Pending`) compile intent as `DeadLetter`.
+    pub fn mark_compile_dead_letter(&mut self, compile_cursor: i64) -> Result<(), EventStoreError> {
+        let changed = self
+            .connection
+            .execute(
+                "UPDATE compile_outbox
+                 SET outbox_state = 'DeadLetter'
+                 WHERE compile_cursor = ?1 AND outbox_state IN ('Pending', 'InFlight')",
+                params![compile_cursor],
+            )
+            .map_err(|_| EventStoreError::TransactionUnavailable)?;
+        if changed == 0 {
+            return Err(EventStoreError::NotFoundOrNotVisible);
+        }
+        Ok(())
+    }
+
     pub fn accept_event_row_in_transaction(
         tx: &ActiveWriteTx<'_>,
         envelope: EventEnvelope,
         scope: &[ScopeRef],
     ) -> Result<i64, EventStoreError> {
         Self::validate_envelope(&envelope, scope)?;
+        let fingerprint = compute_idempotency_fingerprint(&envelope);
 
         let existing = tx
             .query_row(
-                "SELECT event_row, payload_digest, scope_json
+                "SELECT logical_seq, payload_digest, idempotency_fingerprint, scope_json
                  FROM accepted_events
                  WHERE producer_actor_ref = ?1
                    AND idempotency_key = ?2",
@@ -492,22 +656,26 @@ impl SqliteEventStore {
                         row.get::<_, i64>(0)?,
                         row.get::<_, String>(1)?,
                         row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
                     ))
                 },
             )
             .optional()
             .map_err(|_| EventStoreError::TransactionUnavailable)?;
 
-        if let Some((row_id, digest, scope_json)) = existing {
+        if let Some((logical_seq, digest, stored_fingerprint, scope_json)) = existing {
             Self::scope_allowed(&scope_json, scope)?;
 
-            if digest != envelope.payload_digest {
+            if digest != envelope.payload_digest
+                || (!stored_fingerprint.is_empty() && stored_fingerprint != fingerprint)
+            {
                 return Err(EventStoreError::IdempotencyConflict);
             }
 
-            return Ok(row_id);
+            return Ok(logical_seq);
         }
 
+        let logical_seq = Self::allocate_logical_seq(tx)?;
         let accepted_at = Self::now();
         let state_json = Self::encode(&ProcessingState::Pending)?;
         let scope_json = Self::encode(&envelope.scope_refs)?;
@@ -516,19 +684,23 @@ impl SqliteEventStore {
         tx.execute(
             "INSERT INTO accepted_events
              (
+                 logical_seq,
                  producer_actor_ref,
                  idempotency_key,
                  payload_digest,
+                 idempotency_fingerprint,
                  scope_json,
                  envelope_json,
                  accepted_at,
                  processing_state_json
              )
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
+                logical_seq,
                 envelope.producer_actor_ref.as_str(),
                 envelope.idempotency_key,
                 envelope.payload_digest,
+                fingerprint,
                 scope_json,
                 envelope_json,
                 accepted_at,
@@ -537,47 +709,53 @@ impl SqliteEventStore {
         )
         .map_err(|_| EventStoreError::TransactionUnavailable)?;
 
-        tx.query_row("SELECT last_insert_rowid()", [], |row| row.get::<_, i64>(0))
-            .map_err(|_| EventStoreError::TransactionUnavailable)
+        Ok(logical_seq)
     }
 
     pub fn enqueue_compile_in_transaction(
         tx: &ActiveWriteTx<'_>,
-        accepted_event_row: i64,
+        accepted_event_seq: i64,
     ) -> Result<i64, EventStoreError> {
-        if accepted_event_row <= 0 {
+        if accepted_event_seq <= 0 {
             return Err(EventStoreError::NotFoundOrNotVisible);
         }
 
-        let accepted_at: String = tx
+        let (event_row, accepted_at): (i64, String) = tx
             .query_row(
-                "SELECT accepted_at
+                "SELECT event_row, accepted_at
                  FROM accepted_events
-                 WHERE event_row = ?1",
-                params![accepted_event_row],
-                |row| row.get(0),
+                 WHERE logical_seq = ?1",
+                params![accepted_event_seq],
+                |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .optional()
             .map_err(|_| EventStoreError::TransactionUnavailable)?
             .ok_or(EventStoreError::NotFoundOrNotVisible)?;
 
+        if let Some(existing_cursor) = tx
+            .query_row(
+                "SELECT compile_cursor
+                 FROM compile_outbox
+                 WHERE event_row = ?1",
+                params![event_row],
+                |row| row.get::<_, i64>(0),
+            )
+            .optional()
+            .map_err(|_| EventStoreError::TransactionUnavailable)?
+        {
+            return Ok(existing_cursor);
+        }
+
+        let compile_cursor = Self::allocate_compile_cursor(tx)?;
         tx.execute(
             "INSERT INTO compile_outbox
-             (event_row, intent_kind, created_at)
-             VALUES (?1, 'compile', ?2)
-             ON CONFLICT(event_row) DO NOTHING",
-            params![accepted_event_row, accepted_at],
+             (compile_cursor, event_row, intent_kind, outbox_state, attempt_count, created_at)
+             VALUES (?1, ?2, 'compile', 'Pending', 0, ?3)",
+            params![compile_cursor, event_row, accepted_at],
         )
         .map_err(|_| EventStoreError::TransactionUnavailable)?;
 
-        tx.query_row(
-            "SELECT outbox_row
-             FROM compile_outbox
-             WHERE event_row = ?1",
-            params![accepted_event_row],
-            |row| row.get::<_, i64>(0),
-        )
-        .map_err(|_| EventStoreError::TransactionUnavailable)
+        Ok(compile_cursor)
     }
 
     pub fn accept_in_transaction(
@@ -585,9 +763,9 @@ impl SqliteEventStore {
         envelope: EventEnvelope,
         scope: &[ScopeRef],
     ) -> Result<AcceptedReceipt, EventStoreError> {
-        let row_id = Self::accept_event_row_in_transaction(tx, envelope, scope)?;
+        let logical_seq = Self::accept_event_row_in_transaction(tx, envelope, scope)?;
 
-        Self::enqueue_compile_in_transaction(tx, row_id)?;
+        Self::enqueue_compile_in_transaction(tx, logical_seq)?;
 
         let (accepted_at, digest, state_json): (String, String, String) = tx
             .query_row(
@@ -595,13 +773,13 @@ impl SqliteEventStore {
                         payload_digest,
                         processing_state_json
                  FROM accepted_events
-                 WHERE event_row = ?1",
-                params![row_id],
+                 WHERE logical_seq = ?1",
+                params![logical_seq],
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .map_err(|_| EventStoreError::TransactionUnavailable)?;
 
-        Self::receipt(row_id, accepted_at, digest, &state_json)
+        Self::receipt(logical_seq, accepted_at, digest, &state_json)
     }
 }
 
@@ -655,9 +833,16 @@ impl CompileOutboxPort<ActiveWriteTx<'_>> for SqliteCompileOutbox {
         tx: &mut ActiveWriteTx<'_>,
         accepted_event_row: i64,
     ) -> Result<i64, UowPortError> {
-        SqliteEventStore::enqueue_compile_in_transaction(tx, accepted_event_row)
-            .map_err(map_uow_error)
+        SqliteEventStore::enqueue_compile_in_transaction(
+            tx,
+            accepted_event_seq_compat(accepted_event_row),
+        )
+        .map_err(map_uow_error)
     }
+}
+
+fn accepted_event_seq_compat(value: i64) -> i64 {
+    value
 }
 
 impl EventStore for SqliteEventStore {
@@ -683,13 +868,13 @@ impl EventStore for SqliteEventStore {
         scope: &[ScopeRef],
     ) -> Result<Option<AcceptedReceipt>, EventStoreError> {
         Self::validate_scope(scope)?;
-        let row_id = Self::row_id(event_id)?;
+        let logical_seq = Self::row_id(event_id)?;
         let row = self
             .connection
             .query_row(
                 "SELECT payload_digest, scope_json, accepted_at, processing_state_json
-             FROM accepted_events WHERE event_row = ?1",
-                params![row_id],
+             FROM accepted_events WHERE logical_seq = ?1",
+                params![logical_seq],
                 |row| {
                     Ok((
                         row.get::<_, String>(0)?,
@@ -711,7 +896,7 @@ impl EventStore for SqliteEventStore {
                 }
 
                 Ok(Some(Self::receipt(
-                    row_id,
+                    logical_seq,
                     accepted_at,
                     digest,
                     &state_json,
