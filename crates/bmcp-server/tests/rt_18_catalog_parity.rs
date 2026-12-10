@@ -464,10 +464,15 @@ fn rt18_assert_pinned_payload(name: &str, response: &Value, expected_error: bool
 
 #[test]
 fn rt18_output_schema_validator_rejects_contract_drift() {
-    let pin = PINNED_CATALOG
-        .iter()
-        .find(|pin| pin.name == "memory.read_verified")
-        .unwrap();
+    let find_pin = |name: &str| PINNED_CATALOG.iter().find(|p| p.name == name).unwrap();
+    let assert_drift = |schema: &Value, payload: &Value, label: &str| {
+        assert!(
+            rt18_validate_schema(payload, schema, label).is_err(),
+            "{label}: expected schema drift rejection for {payload}"
+        );
+    };
+
+    let pin = find_pin("memory.read_verified");
     let schema: Value = serde_json::from_str(pin.output_schema).unwrap();
     let valid = serde_json::json!({
         "candidate_id":"c-1", "content":"verified RT-18 content",
@@ -480,19 +485,46 @@ fn rt18_output_schema_validator_rejects_contract_drift() {
     rt18_validate_schema(&valid, &schema, "valid").expect("baseline payload must validate");
     let mut missing = valid.clone();
     missing.as_object_mut().unwrap().remove("candidate_id");
-    assert!(rt18_validate_schema(&missing, &schema, "missing").is_err());
+    assert_drift(&schema, &missing, "missing");
     let mut wrong_type = valid.clone();
     wrong_type["content"] = Value::Bool(true);
-    assert!(rt18_validate_schema(&wrong_type, &schema, "wrong_type").is_err());
+    assert_drift(&schema, &wrong_type, "wrong_type");
     let mut extra = valid.clone();
     extra["unexpected"] = Value::String("drift".to_owned());
-    assert!(rt18_validate_schema(&extra, &schema, "extra").is_err());
+    assert_drift(&schema, &extra, "extra");
     let mut enum_drift = valid.clone();
     enum_drift["provenance"]["source_level"] = Value::String("RemoteUnknown".to_owned());
-    assert!(rt18_validate_schema(&enum_drift, &schema, "enum_drift").is_err());
+    assert_drift(&schema, &enum_drift, "enum_drift");
     let mut nested_drift = valid;
     nested_drift["taint"]["unexpected_nested"] = Value::Bool(false);
-    assert!(rt18_validate_schema(&nested_drift, &schema, "nested_drift").is_err());
+    assert_drift(&schema, &nested_drift, "nested_drift");
+
+    // Error schema drift: empty error string violates minLength, missing error rejected.
+    let err_schema: Value = serde_json::from_str(pin.error_output_schema.unwrap()).unwrap();
+    assert_drift(
+        &err_schema,
+        &serde_json::json!({"error": ""}),
+        "empty_error",
+    );
+    assert_drift(&err_schema, &serde_json::json!({}), "missing_error");
+
+    // validate_bmcp_message error_output_schema: rejects missing detail and wrong union type.
+    let val_err_schema: Value = serde_json::from_str(
+        find_pin("validate_bmcp_message")
+            .error_output_schema
+            .unwrap(),
+    )
+    .unwrap();
+    assert_drift(
+        &val_err_schema,
+        &serde_json::json!({"valid":false,"message_type":123,"error":{"code":"E","detail":"d"}}),
+        "val_bad_msg_type",
+    );
+    assert_drift(
+        &val_err_schema,
+        &serde_json::json!({"valid":false,"message_type":null,"error":{"code":"E"}}),
+        "val_missing_detail",
+    );
 }
 
 #[test]
@@ -545,7 +577,16 @@ fn rt18_real_handlers_match_pinned_success_and_error_payloads() {
     let valid_message = call_unauthenticated(1845, "validate_bmcp_message", &arguments);
     rt18_assert_pinned_payload("validate_bmcp_message", &valid_message, false);
     let invalid_message = call_unauthenticated(1846, "validate_bmcp_message", r#"{"message":{}}"#);
-    rt18_assert_pinned_payload("validate_bmcp_message", &invalid_message, true);
+    let invalid_payload =
+        rt18_assert_pinned_payload("validate_bmcp_message", &invalid_message, true);
+    assert_eq!(invalid_payload["message_type"], Value::Null);
+    let typed_invalid = call_unauthenticated(
+        1847,
+        "validate_bmcp_message",
+        r#"{"message":{"message_type":"APPLIED_DELIVERY_EVIDENCE"}}"#,
+    );
+    let typed_payload = rt18_assert_pinned_payload("validate_bmcp_message", &typed_invalid, true);
+    assert_eq!(typed_payload["message_type"], "APPLIED_DELIVERY_EVIDENCE");
 }
 
 #[test]
@@ -783,6 +824,7 @@ fn rt18_tcp_request(address: std::net::SocketAddr, request: &str) -> Value {
 
 #[test]
 fn rt_18_eight_parity_dimensions_pass() {
+    rt_18_published_catalog_matches_the_pinned_contract();
     let tools = listed_tools();
     let mut listed_names: Vec<String> = tools
         .iter()
@@ -794,34 +836,8 @@ fn rt_18_eight_parity_dimensions_pass() {
         })
         .collect();
     listed_names.sort();
-    let mut pinned_names: Vec<String> = PINNED_CATALOG
-        .iter()
-        .map(|pin| pin.name.to_owned())
-        .collect();
-    pinned_names.sort();
-    assert_eq!(listed_names, pinned_names);
-    for phase2 in PHASE2_ONLY {
-        assert!(!listed_names.iter().any(|name| name == phase2));
-    }
-
-    for tool in &tools {
-        assert!(
-            tool["description"]
-                .as_str()
-                .is_some_and(|description| !description.is_empty()),
-            "{} must have a non-empty description",
-            tool["name"]
-        );
-        assert!(
-            tool.get("handler").is_none(),
-            "{} must not expose a handler",
-            tool["name"]
-        );
-    }
-
     for tool in &tools {
         let schema = &tool["inputSchema"];
-        assert_eq!(schema["type"], "object", "{}", tool["name"]);
         assert_eq!(
             schema["additionalProperties"], false,
             "{} must reject undeclared arguments",
@@ -843,102 +859,9 @@ fn rt_18_eight_parity_dimensions_pass() {
         }
     }
 
-    for pin in PINNED_CATALOG {
-        let unexpected = rt18_probe_with_unexpected_member(pin.valid_arguments);
-        let response = call_authenticated(1881, &TestAuthenticator::full(), pin.name, &unexpected);
-        assert_eq!(response["error"]["code"], -32602, "{}", pin.name);
-    }
-    let missing_required = call_authenticated(
-        1882,
-        &TestAuthenticator::full(),
-        "memory.search_candidates",
-        "{}",
-    );
-    assert_eq!(missing_required["error"]["code"], -32602);
-    assert!(missing_required["error"]["message"]
-        .as_str()
-        .is_some_and(|message| message.contains("missing required argument: query")));
-    let valid_dispatch = call_authenticated(
-        1883,
-        &TestAuthenticator::full(),
-        "memory.search_candidates",
-        r#"{"query":"parity"}"#,
-    );
-    assert!(
-        valid_dispatch["error"].is_null(),
-        "valid schema arguments must reach dispatch: {valid_dispatch}"
-    );
-    assert_eq!(valid_dispatch["result"]["isError"], false);
-
-    for pin in PINNED_CATALOG {
-        let Some((class, scope, capability)) = pin.authority else {
-            continue;
-        };
-        let unauthenticated = call_unauthenticated(1884, pin.name, pin.valid_arguments);
-        assert_eq!(
-            tool_error_code(&unauthenticated),
-            r#"{"error":"Unauthenticated"}"#,
-            "{} must require authenticated transport identity",
-            pin.name
-        );
-
-        let without_scope = call_authenticated(
-            1885,
-            &TestAuthenticator::without_scope(),
-            pin.name,
-            pin.valid_arguments,
-        );
-        assert_eq!(
-            tool_error_code(&without_scope),
-            r#"{"error":"Unauthorized"}"#,
-            "{} must require scope {scope}",
-            pin.name
-        );
-
-        let without_capability = call_authenticated(
-            1886,
-            &TestAuthenticator::without_capability(),
-            pin.name,
-            pin.valid_arguments,
-        );
-        assert_eq!(
-            tool_error_code(&without_capability),
-            r#"{"error":"Unauthorized"}"#,
-            "{} must require capability {capability}",
-            pin.name
-        );
-
-        let wrong_class = call_authenticated(
-            1887,
-            &TestAuthenticator::wrong_class(),
-            pin.name,
-            pin.valid_arguments,
-        );
-        assert_eq!(
-            tool_error_code(&wrong_class),
-            r#"{"error":"Unauthorized"}"#,
-            "{} must require principal class {class}",
-            pin.name
-        );
-    }
-    let identity_free = call_unauthenticated(1888, "protocol.diagnostics", "{}");
-    assert_eq!(identity_free["result"]["isError"], false);
-
-    let unknown = call_unauthenticated(1889, "memory.unknown_rt18_tool", "{}");
-    assert_eq!(unknown["error"]["code"], -32602);
-    assert_eq!(
-        unknown["error"]["message"],
-        "unknown tool: memory.unknown_rt18_tool"
-    );
-    for phase2 in PHASE2_ONLY {
-        let response = call_unauthenticated(1890, phase2, "{}");
-        assert_eq!(
-            tool_error_code(&response),
-            r#"{"error":"UnavailableInPhase"}"#,
-            "{phase2} must remain unavailable in Phase 1"
-        );
-    }
-
+    rt_18_schema_dispatch_parity_rejects_arguments_the_schema_forbids();
+    rt_18_authz_parity_gates_every_identity_tool_fail_closed();
+    rt_18_unknown_and_phase2_tools_are_rejected_not_silently_dispatched();
     rt18_real_handlers_match_pinned_success_and_error_payloads();
 
     let server = RunningServer::start_with_tools_list_hash_enforcement(
