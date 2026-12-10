@@ -201,6 +201,7 @@ impl SqliteMemoryStorage {
         reason_digest: &str,
         scope: &[ScopeRef],
     ) -> Result<i64, StorageError> {
+        self.require_not_restore_fenced()?;
         let mut tx = self.begin_write()?;
         let sequence = Self::forget_t1_in_tx(&mut tx, memory_id, reason_digest, scope)?;
         tx.commit()?;
@@ -220,6 +221,7 @@ impl SqliteMemoryStorage {
         scope: &[ScopeRef],
         authorization: &ForgetAuthorization<'_>,
     ) -> Result<i64, StorageError> {
+        self.require_not_restore_fenced()?;
         let mut tx = self.begin_write()?;
 
         Self::authorize_forget_in_tx(
@@ -328,6 +330,7 @@ impl SqliteMemoryStorage {
         memory_id: &OpaqueId,
         canary: &[u8],
     ) -> Result<ForgetT2Outcome, StorageError> {
+        self.require_not_restore_fenced()?;
         if canary.is_empty() {
             return Err(StorageError::InvalidSchema);
         }
@@ -470,6 +473,7 @@ impl SqliteMemoryStorage {
     where
         F: FnMut(&ForgetT2RetryAlert),
     {
+        self.require_not_restore_fenced()?;
         if policy.max_attempts == 0 || policy.initial_backoff > policy.max_backoff {
             return Err(StorageError::InvalidSchema);
         }
@@ -600,6 +604,7 @@ impl SqliteMemoryStorage {
         request: &Fts5SearchRequest,
         scope: &[ScopeRef],
     ) -> Result<Fts5SearchResponse, StorageError> {
+        self.require_not_restore_fenced()?;
         match mode {
             RetrievalMode::Fts5 => self.search_fts5(request, scope),
             RetrievalMode::LexicalFallback => Ok(self.lexical_fallback(request, scope)),
@@ -922,6 +927,7 @@ impl SqliteMemoryStorage {
         version_id: &OpaqueId,
         canary: &[u8],
     ) -> Result<ForgetT2Outcome, StorageError> {
+        self.require_not_restore_fenced()?;
         if canary.is_empty() {
             return Err(StorageError::InvalidSchema);
         }

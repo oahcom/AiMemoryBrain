@@ -1,6 +1,7 @@
 use memory_domain::{Memory, MemoryLifecycle, MemoryVersion, OpaqueId, ScopeKind, ScopeRef};
 use memory_storage::{CommitRequest, MemoryStorage, StorageError};
 use memory_storage_sqlite::{
+    forget::RetrievalMode,
     fts5::{Fts5ConsistencyMode, Fts5SearchRequest},
     AnchorAuthKey, AntiRollbackAnchor, AuthenticatedFileAnchorSource, CanonicalFenceTargetKind,
     MonotonicAnchorSource, RestoreOutcome, SqliteMemoryStorage,
@@ -381,18 +382,40 @@ fn restore_fenced_blocks_serving_across_reopen_until_verified_activation() {
         reopened.create_memory(memory(), &[scope()]),
         Err(StorageError::PermissionDenied)
     );
+    assert_eq!(
+        reopened.list_changes(None, &[scope()], 10),
+        Err(StorageError::PermissionDenied)
+    );
+    let search_req = Fts5SearchRequest {
+        partition_id: "default".into(),
+        query: "m1".into(),
+        limit: 5,
+        consistency: Fts5ConsistencyMode::NonStrict,
+    };
     assert!(matches!(
-        reopened.search_fts5(
-            &Fts5SearchRequest {
-                partition_id: "default".into(),
-                query: "m1".into(),
-                limit: 5,
-                consistency: Fts5ConsistencyMode::NonStrict,
-            },
-            &[scope()],
-        ),
+        reopened.search_fts5(&search_req, &[scope()]),
         Err(StorageError::PermissionDenied)
     ));
+    assert!(matches!(
+        reopened.retrieve(RetrievalMode::LexicalFallback, &search_req, &[scope()]),
+        Err(StorageError::PermissionDenied)
+    ));
+    assert!(matches!(
+        reopened.retrieve(RetrievalMode::Fts5, &search_req, &[scope()]),
+        Err(StorageError::PermissionDenied)
+    ));
+    assert_eq!(
+        reopened.forget_t1(&id("m1"), "fenced-forget", &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.fts5_indexed_match_count("m1"),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.upsert_fts5_entry("m2", "v2", "fenced content", &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
 
     let bad_anchor_path = anchor_file("fenced-bad");
     let bad_source = AuthenticatedFileAnchorSource::new(&bad_anchor_path, &key);
@@ -408,6 +431,37 @@ fn restore_fenced_blocks_serving_across_reopen_until_verified_activation() {
     );
     assert!(!reopened.is_restore_fenced().unwrap());
     assert_eq!(reopened.read_current(&id("m1"), &[scope()]), Ok(None));
+    assert!(reopened.list_changes(None, &[scope()], 10).is_ok());
+    assert!(reopened
+        .retrieve(RetrievalMode::LexicalFallback, &search_req, &[scope()])
+        .is_ok());
+    assert!(reopened.fts5_indexed_match_count("m1").is_ok());
+
+    let mut second_memory = memory();
+    second_memory.memory_id = id("m2");
+    reopened.create_memory(second_memory, &[scope()]).unwrap();
+    let mut second_version = version();
+    second_version.memory_id = id("m2");
+    second_version.memory_version_id = id("v2");
+    reopened
+        .commit_version(
+            CommitRequest {
+                memory_id: id("m2"),
+                expected_current_version: None,
+                new_version: second_version,
+                idempotency_key: "op-m2-v2".into(),
+                request_digest: "request-m2-v2".into(),
+            },
+            &[scope()],
+        )
+        .unwrap();
+    reopened
+        .upsert_fts5_entry("m2", "v2", "resumed after restore", &[scope()])
+        .unwrap();
+    assert_eq!(reopened.fts5_indexed_match_count("resumed").unwrap(), 1);
+    assert!(reopened
+        .forget_t1(&id("m2"), "resumed-forget", &[scope()])
+        .is_ok());
 
     drop(reopened);
     cleanup(&db);

@@ -151,6 +151,7 @@ impl SqliteMemoryStorage {
         content_text: &str,
         scope: &[ScopeRef],
     ) -> Result<(), StorageError> {
+        self.require_not_restore_fenced()?;
         // Transitional shim: opens the unit of work, delegates the write, and
         // owns the single commit. The adapter body below never commits.
         let authority = SqliteDAuthority;
@@ -182,6 +183,7 @@ impl SqliteMemoryStorage {
         watermark: &IndexWatermark,
         authority: Option<&IndexAuthoritySnapshot>,
     ) -> Result<(), StorageError> {
+        self.require_not_restore_fenced()?;
         let mut tx = SqliteUnitOfWork::begin(&mut self.connection)?;
         advance_fts5_watermark_with_authority_in_tx(&mut tx, watermark, authority)?;
         tx.commit()
@@ -228,6 +230,7 @@ impl SqliteMemoryStorage {
         lifecycle_cursor: i64,
         authority_snapshot: Option<&IndexAuthoritySnapshot>,
     ) -> Result<(), StorageError> {
+        self.require_not_restore_fenced()?;
         let authority = SqliteDAuthority;
         let mut tx = SqliteUnitOfWork::begin(&mut self.connection)?;
         rebuild_fts5_index_with_authority_in_tx(
@@ -242,6 +245,7 @@ impl SqliteMemoryStorage {
     }
 
     pub fn erase_and_reindex(&mut self, memory_ids: &[OpaqueId]) -> Result<usize, StorageError> {
+        self.require_not_restore_fenced()?;
         let (erased, _, _) = self.erase_and_reindex_with_wal_stats(memory_ids)?;
         Ok(erased)
     }
@@ -274,6 +278,7 @@ impl SqliteMemoryStorage {
     }
 
     pub fn fts5_indexed_match_count(&self, query: &str) -> Result<usize, StorageError> {
+        self.require_not_restore_fenced()?;
         self.connection
             .query_row(
                 "SELECT COUNT(*) FROM memories_fts

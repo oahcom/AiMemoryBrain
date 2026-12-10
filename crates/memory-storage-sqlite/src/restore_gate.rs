@@ -997,8 +997,14 @@ impl super::SqliteMemoryStorage {
             let _ = self.set_restore_fenced("restore_activation_failed");
             return Err(error);
         }
-        locking_mode_result?;
-        cleanup_result?;
+        if let Err(error) = locking_mode_result {
+            let _ = self.set_restore_fenced("restore_activation_failed");
+            return Err(error);
+        }
+        if let Err(error) = cleanup_result {
+            let _ = self.set_restore_fenced("restore_activation_failed");
+            return Err(error);
+        }
         self.clear_restore_fenced_for_verified_activation()?;
         Ok(RestoreOutcome::Activated)
     }

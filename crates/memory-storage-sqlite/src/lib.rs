@@ -1528,6 +1528,7 @@ impl MemoryStorage for SqliteMemoryStorage {
         scope: &[ScopeRef],
         limit: usize,
     ) -> Result<ChangePage, StorageError> {
+        self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
         if limit == 0 {
             return Ok(ChangePage {
