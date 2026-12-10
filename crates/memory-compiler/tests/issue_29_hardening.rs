@@ -64,33 +64,36 @@ fn digest_of(payload: &str) -> String {
     format!("sha256:{:x}", Sha256::digest(payload.as_bytes()))
 }
 
-fn candidate_in_scope(
-    entry_id: &str,
-    identity_key: &str,
+struct CandidateSpec<'a> {
+    entry_id: &'a str,
+    identity_key: &'a str,
     revision: u64,
-    content_hash: &str,
-    content: &str,
+    content_hash: &'a str,
+    content: &'a str,
     scope_ref: ScopeRef,
     taint: TaintSet,
     required: bool,
-) -> CompilableCandidate {
+}
+
+fn candidate_in_scope(spec: CandidateSpec<'_>) -> CompilableCandidate {
     let ctx = ContextCandidate {
-        entry_id: oid(entry_id),
-        memory_id: oid(&format!("mem-{entry_id}")),
-        memory_version_id: oid(&format!("ver-{entry_id}")),
+        entry_id: oid(spec.entry_id),
+        memory_id: oid(&format!("mem-{}", spec.entry_id)),
+        memory_version_id: oid(&format!("ver-{}", spec.entry_id)),
         memory_lifecycle: MemoryLifecycle::Active,
-        scope_refs: vec![scope_ref],
+        scope_refs: vec![spec.scope_ref],
         tier: ContextTier::P0,
         priority: 10,
         activation_reason: "test".to_owned(),
-        rendered_content: content.to_owned(),
+        rendered_content: spec.content.to_owned(),
         source_refs: vec![oid("src-1")],
         evidence_refs: vec![],
         epistemic_qualifiers: vec![],
-        content_hash: content_hash.to_owned(),
-        taint,
+        content_hash: spec.content_hash.to_owned(),
+        taint: spec.taint,
     };
-    CompilableCandidate::new(ctx, identity_key, revision, required).expect("valid candidate")
+    CompilableCandidate::new(ctx, spec.identity_key, spec.revision, spec.required)
+        .expect("valid candidate")
 }
 
 // ---------------------------------------------------------------------------
@@ -630,26 +633,26 @@ fn deduplicate_isolates_tenants_and_preserves_taint_and_required_within_same_sco
 
     // Cross-tenant identical content_hash: tenant-b is tainted, tenant-a is clean.
     // Must NOT merge or leak taint across tenants.
-    let clean_a = candidate_in_scope(
-        "e-1",
-        "fact:shared",
-        1,
-        "same-hash",
-        "shared text",
-        tenant_a.clone(),
-        TaintSet::clean(),
-        false,
-    );
-    let tainted_b = candidate_in_scope(
-        "e-2",
-        "fact:shared",
-        1,
-        "same-hash",
-        "shared text",
-        tenant_b,
-        TaintSet::untrusted_source(),
-        true,
-    );
+    let clean_a = candidate_in_scope(CandidateSpec {
+        entry_id: "e-1",
+        identity_key: "fact:shared",
+        revision: 1,
+        content_hash: "same-hash",
+        content: "shared text",
+        scope_ref: tenant_a.clone(),
+        taint: TaintSet::clean(),
+        required: false,
+    });
+    let tainted_b = candidate_in_scope(CandidateSpec {
+        entry_id: "e-2",
+        identity_key: "fact:shared",
+        revision: 1,
+        content_hash: "same-hash",
+        content: "shared text",
+        scope_ref: tenant_b,
+        taint: TaintSet::untrusted_source(),
+        required: true,
+    });
 
     let (retained, dropped) = deduplicate(vec![clean_a.clone(), tainted_b]).unwrap();
     assert_eq!(retained.len(), 2);
@@ -662,16 +665,16 @@ fn deduplicate_isolates_tenants_and_preserves_taint_and_required_within_same_sco
     assert!(!ret_a.required);
 
     // Same-scope duplicate: non-winner is tainted + required -> winner MUST inherit both.
-    let tainted_same_scope = candidate_in_scope(
-        "e-3",
-        "fact:other",
-        1,
-        "same-hash",
-        "shared text",
-        tenant_a,
-        TaintSet::untrusted_source(),
-        true,
-    );
+    let tainted_same_scope = candidate_in_scope(CandidateSpec {
+        entry_id: "e-3",
+        identity_key: "fact:other",
+        revision: 1,
+        content_hash: "same-hash",
+        content: "shared text",
+        scope_ref: tenant_a,
+        taint: TaintSet::untrusted_source(),
+        required: true,
+    });
     let (retained_same, dropped_same) = deduplicate(vec![clean_a, tainted_same_scope]).unwrap();
     assert_eq!(retained_same.len(), 1);
     assert_eq!(dropped_same.len(), 1);
@@ -685,41 +688,41 @@ fn invalidate_superseded_isolates_tenants_and_blocks_tainted_overwrite_of_clean(
     let tenant_b = scope("tenant-b", "user:tenant-b");
 
     // Cross-tenant higher revision must NOT supersede tenant-a.
-    let a_v1 = candidate_in_scope(
-        "e-1",
-        "fact:pref",
-        1,
-        "hash-a1",
-        "clean-a",
-        tenant_a.clone(),
-        TaintSet::clean(),
-        false,
-    );
-    let b_v5 = candidate_in_scope(
-        "e-2",
-        "fact:pref",
-        5,
-        "hash-b5",
-        "tainted-b",
-        tenant_b,
-        TaintSet::untrusted_source(),
-        false,
-    );
+    let a_v1 = candidate_in_scope(CandidateSpec {
+        entry_id: "e-1",
+        identity_key: "fact:pref",
+        revision: 1,
+        content_hash: "hash-a1",
+        content: "clean-a",
+        scope_ref: tenant_a.clone(),
+        taint: TaintSet::clean(),
+        required: false,
+    });
+    let b_v5 = candidate_in_scope(CandidateSpec {
+        entry_id: "e-2",
+        identity_key: "fact:pref",
+        revision: 5,
+        content_hash: "hash-b5",
+        content: "tainted-b",
+        scope_ref: tenant_b,
+        taint: TaintSet::untrusted_source(),
+        required: false,
+    });
     let (retained, invalidated) = invalidate_superseded(vec![a_v1.clone(), b_v5]).unwrap();
     assert_eq!(retained.len(), 2);
     assert!(invalidated.is_empty());
 
     // Same-scope tainted higher revision MUST NOT supersede clean lower revision.
-    let a_v2_tainted = candidate_in_scope(
-        "e-3",
-        "fact:pref",
-        2,
-        "hash-a2",
-        "poisoned",
-        tenant_a,
-        TaintSet::untrusted_source(),
-        false,
-    );
+    let a_v2_tainted = candidate_in_scope(CandidateSpec {
+        entry_id: "e-3",
+        identity_key: "fact:pref",
+        revision: 2,
+        content_hash: "hash-a2",
+        content: "poisoned",
+        scope_ref: tenant_a,
+        taint: TaintSet::untrusted_source(),
+        required: false,
+    });
     let err = invalidate_superseded(vec![a_v1, a_v2_tainted]).unwrap_err();
     assert_eq!(
         err,
@@ -733,16 +736,16 @@ fn invalidate_superseded_isolates_tenants_and_blocks_tainted_overwrite_of_clean(
 
 #[test]
 fn trim_to_budget_rejects_tainted_required_candidate() {
-    let tainted_req = candidate_in_scope(
-        "e-tainted",
-        "fact:tainted",
-        1,
-        "hash-t",
-        "untrusted",
-        scope("s-1", "user:1"),
-        TaintSet::untrusted_source(),
-        true,
-    );
+    let tainted_req = candidate_in_scope(CandidateSpec {
+        entry_id: "e-tainted",
+        identity_key: "fact:tainted",
+        revision: 1,
+        content_hash: "hash-t",
+        content: "untrusted",
+        scope_ref: scope("s-1", "user:1"),
+        taint: TaintSet::untrusted_source(),
+        required: true,
+    });
     let budget = ContextBudget {
         max_entries: 4,
         max_rendered_bytes: 1024,
@@ -858,18 +861,12 @@ fn dependencies_complete_for_work_item_rejects_foreign_work_item() {
         })
         .unwrap();
 
-    assert_eq!(
-        ledger
-            .dependencies_complete_for_work_item(&oid("art-1"), &oid("ver-1"), &work_a)
-            .unwrap(),
-        true
-    );
-    assert_eq!(
-        ledger
-            .dependencies_complete_for_work_item(&oid("art-1"), &oid("ver-1"), &work_b)
-            .unwrap(),
-        false
-    );
+    assert!(ledger
+        .dependencies_complete_for_work_item(&oid("art-1"), &oid("ver-1"), &work_a)
+        .unwrap());
+    assert!(!ledger
+        .dependencies_complete_for_work_item(&oid("art-1"), &oid("ver-1"), &work_b)
+        .unwrap());
     assert!(matches!(
         ledger.dependency_entries_for(&oid("art-1"), &oid("ver-1"), &work_b),
         Err(AdmissionError::ReceiptMismatch)
@@ -1029,24 +1026,42 @@ fn evidence_mark_forgotten_is_irreversible_and_authority_checks_epoch_and_fence(
 
     // Fresh epoch & unfenced -> Attach.
     assert_eq!(
-        reg.attachment_decision_with_authority(&oid("ev-forget-1"), &[sc.clone()], 5, 5, false),
+        reg.attachment_decision_with_authority(
+            &oid("ev-forget-1"),
+            std::slice::from_ref(&sc),
+            5,
+            5,
+            false
+        ),
         AttachmentDecision::Attach
     );
     // Stale permission epoch -> Defer.
     assert!(matches!(
-        reg.attachment_decision_with_authority(&oid("ev-forget-1"), &[sc.clone()], 4, 5, false),
+        reg.attachment_decision_with_authority(
+            &oid("ev-forget-1"),
+            std::slice::from_ref(&sc),
+            4,
+            5,
+            false
+        ),
         AttachmentDecision::Defer { .. }
     ));
     // Active forget fence -> Defer.
     assert!(matches!(
-        reg.attachment_decision_with_authority(&oid("ev-forget-1"), &[sc.clone()], 5, 5, true),
+        reg.attachment_decision_with_authority(
+            &oid("ev-forget-1"),
+            std::slice::from_ref(&sc),
+            5,
+            5,
+            true
+        ),
         AttachmentDecision::Defer { .. }
     ));
 
     // Monotonic transition to Forgotten.
     assert!(reg.mark_forgotten(&oid("ev-forget-1")));
     assert!(matches!(
-        reg.attachment_decision_for_scopes(&oid("ev-forget-1"), &[sc.clone()]),
+        reg.attachment_decision_for_scopes(&oid("ev-forget-1"), std::slice::from_ref(&sc)),
         AttachmentDecision::Defer { .. }
     ));
 
