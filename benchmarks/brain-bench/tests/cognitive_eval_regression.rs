@@ -54,11 +54,15 @@ fn cognitive_eval_snapshot_hashes_are_deterministic_dual_domain_sha256_jcs() {
 
     assert!(first.v1_snapshot_hash.starts_with("sha256:"));
     assert_eq!(first.v1_snapshot_hash.len(), 71);
-    assert!(first.v1_snapshot_hash[7..].bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+    assert!(first.v1_snapshot_hash[7..]
+        .bytes()
+        .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
 
     assert!(first.eval_jcs_digest.starts_with("sha256:"));
     assert_eq!(first.eval_jcs_digest.len(), 71);
-    assert!(first.eval_jcs_digest[7..].bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+    assert!(first.eval_jcs_digest[7..]
+        .bytes()
+        .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
 
     assert_ne!(first.v1_snapshot_hash, first.eval_jcs_digest);
 }

@@ -58,13 +58,16 @@ fn bench_dual_domain_snapshot_hashing(c: &mut Criterion) {
         })
         .collect();
 
-    c.bench_function("cognitive_eval/snapshot_hash_v1_and_jcs_verification", |b| {
-        b.iter(|| {
-            let v1 = snapshot_hash(black_box(&entries)).expect("v1 hash");
-            let eval = eval_snapshot_hash_jcs_v1(black_box(&entries)).expect("eval jcs hash");
-            black_box((v1, eval));
-        });
-    });
+    c.bench_function(
+        "cognitive_eval/snapshot_hash_v1_and_jcs_verification",
+        |b| {
+            b.iter(|| {
+                let v1 = snapshot_hash(black_box(&entries)).expect("v1 hash");
+                let eval = eval_snapshot_hash_jcs_v1(black_box(&entries)).expect("eval jcs hash");
+                black_box((v1, eval));
+            });
+        },
+    );
 }
 
 criterion_group!(
