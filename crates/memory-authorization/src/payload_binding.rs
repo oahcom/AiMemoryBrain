@@ -70,10 +70,14 @@ impl ClaimField {
     }
 }
 
-/// Blank and wildcard values are not comparable declarations.
+/// Blank, wildcard (`*`, `?`), and control-character values are not comparable declarations.
 fn normalize(raw: &str) -> Option<&str> {
     let trimmed = raw.trim();
-    (!trimmed.is_empty() && trimmed != "*").then_some(trimmed)
+    (!trimmed.is_empty()
+        && !trimmed.contains('*')
+        && !trimmed.contains('?')
+        && !trimmed.chars().any(char::is_control))
+    .then_some(trimmed)
 }
 
 /// Identity values supplied by an authentication boundary or untrusted input.
@@ -262,8 +266,8 @@ impl PayloadClaims {
         Err(BindingError::ClaimsAreNotCredentials)
     }
 
-    fn scalar(&self, field: ClaimField) -> Option<&str> {
-        let raw = match field {
+    fn raw_scalar(&self, field: ClaimField) -> Option<&str> {
+        match field {
             ClaimField::ActorRef => self.actor_ref.as_ref().map(|actor| actor.actor_id.as_str()),
             ClaimField::ProducerId => self.producer_id.as_ref().map(OpaqueId::as_str),
             ClaimField::AdapterId => self.adapter_id.as_ref().map(OpaqueId::as_str),
@@ -272,8 +276,7 @@ impl PayloadClaims {
             ClaimField::Environment => self.environment.as_ref().map(OpaqueId::as_str),
             ClaimField::Issuer => self.issuer_id.as_ref().map(OpaqueId::as_str),
             ClaimField::PolicyDomain => None,
-        };
-        raw.and_then(normalize)
+        }
     }
 }
 
@@ -342,7 +345,20 @@ fn bind_field(
         };
     }
 
-    match (claims.scalar(field), context.scalar(field)) {
+    let Some(raw_claim) = claims.raw_scalar(field) else {
+        return match presence {
+            Presence::Optional => Ok(()),
+            Presence::Required => Err(BindingError::MissingClaim(field)),
+        };
+    };
+
+    // A present claim that is blank or contains wildcards (`*`, `?`) MUST fail
+    // closed even under `Presence::Optional` (`verify_payload_binding`).
+    let Some(claim) = normalize(raw_claim) else {
+        return Err(BindingError::MissingClaim(field));
+    };
+
+    match (Some(claim), context.scalar(field)) {
         (None, _) if presence == Presence::Optional => Ok(()),
         (None, _) => Err(BindingError::MissingClaim(field)),
         (Some(_), None) => Err(BindingError::MissingAuthenticatedDimension(field)),
@@ -1083,5 +1099,18 @@ mod tests {
         );
         assert_eq!(rejection.audit.field, Some(ClaimField::PolicyDomain));
         assert!(!format!("{:?}", rejection.audit).contains("issuer-other"));
+    }
+
+    #[test]
+    fn verify_payload_binding_rejects_full_and_partial_wildcards_under_optional_presence() {
+        for bad in ["*", "  *  ", "tenant-*", "*verified", "foo?bar", "bad\ncmd"] {
+            let mut claims = matching_claims();
+            claims.tenant_id = Some(id(bad));
+            assert_eq!(
+                verify_payload_binding(&context(true), &claims),
+                Err(PayloadBindingMismatch::identity("tenant_id")),
+                "wildcard/control value {bad:?} must fail closed"
+            );
+        }
     }
 }

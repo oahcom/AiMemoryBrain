@@ -24,6 +24,8 @@ mod sealed {
 
 pub mod audit;
 pub mod break_glass;
+pub mod canonical_json;
+pub mod crypto;
 pub mod decision_cache;
 pub mod delegation;
 mod delegation_validity;
@@ -36,11 +38,22 @@ pub mod payload_binding;
 pub mod revocation;
 pub mod scope_binding;
 
-pub use audit::{AuditRecordError, AuthorizationAuditRecord, ReasonCode};
+pub use audit::{
+    verify_entries, AuditChainEntry, AuditChainError, AuditRecordError, AuthorizationAuditRecord,
+    ReasonCode, TamperEvidentAuditLog,
+};
 pub use break_glass::{
-    validate_break_glass, BreakGlassAuditRecord, BreakGlassError, BreakGlassGrant,
-    BreakGlassGrantRef, BreakGlassObligation, MAX_BREAK_GLASS_LIFETIME_SECS,
-    MAX_ORDINARY_LEASE_SECS, REQUIRED_APPROVER_COUNT,
+    validate_break_glass, BreakGlassApproval, BreakGlassAuditRecord, BreakGlassConsumptionGuard,
+    BreakGlassError, BreakGlassGrant, BreakGlassGrantRef, BreakGlassObligation,
+    MAX_BREAK_GLASS_LIFETIME_SECS, MAX_ORDINARY_LEASE_SECS, REQUIRED_APPROVER_COUNT,
+};
+pub use canonical_json::{
+    canonical_digest_sha256, canonicalize_jcs, canonicalize_serializable, hex_encode_32,
+    sha256_bytes, CanonicalJsonError,
+};
+pub use crypto::{
+    CryptoError, DefaultSignatureVerifier, SignatureAlgorithm, SignatureVerifier, SignedEnvelope,
+    VerifyingKeyMaterial,
 };
 pub use decision_cache::{
     AuthorizationDecisionCache, CacheEntryValidity, CachedDecisionEffect, DecisionCacheError,
@@ -49,10 +62,11 @@ pub use decision_cache::{
 pub use delegation::{
     validate_delegation_chain, DelegationChain, DelegationChainV2, DelegationDepthConfig,
     DelegationError, DelegationGrant, DelegationGrantRef, DelegationGrantV2, EffectiveDelegation,
-    EffectiveDelegationV2, MAX_DELEGATION_DEPTH, MAX_DELEGATION_HARD_DEPTH,
+    EffectiveDelegationV2, SignedDelegationChainV2, SignedDelegationGrantV2, MAX_DELEGATION_DEPTH,
+    MAX_DELEGATION_HARD_DEPTH,
 };
 pub use delegation_validity::{
-    validate_delegation_validity_v2, DelegationEpochCheck, DelegationValidityError,
+    validate_signed_delegation_validity_v2, DelegationEpochCheck, DelegationValidityError,
     DelegationValidityTarget,
 };
 pub use epoch_registry::{
@@ -62,7 +76,8 @@ pub use epoch_registry::{
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use evidence::issue_for_test;
 pub use evidence::{
-    issue_authorization_evidence, AuthorizationEvidence, AuthorizationEvidenceError, TenantRef,
+    issue_authorization_evidence, verify_and_issue_signed_evidence, AuthorizationEvidence,
+    AuthorizationEvidenceError, SignedEvidenceEnvelope, TenantRef,
 };
 pub use forget_fence::{
     FenceAdmissionReceipt, FenceOperation, FenceTimeBounds, ForgetFence, ForgetFenceError,

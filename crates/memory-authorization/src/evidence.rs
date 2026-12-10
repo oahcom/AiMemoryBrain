@@ -1,8 +1,14 @@
-use memory_domain::{OpaqueId, ScopeRef};
+#[cfg(all(feature = "test-fixtures", not(any(test, debug_assertions))))]
+compile_error!("feature `test-fixtures` must not be enabled in release builds");
 
+use memory_domain::{OpaqueId, ScopeRef};
+use serde_json::{json, Value};
+
+use crate::crypto::{SignatureAlgorithm, SignatureVerifier};
+use crate::issuer_trust::{CredentialType, IssuerTrustError, IssuerTrustRegistry};
 use crate::{
-    AuthorizationCapability, AuthorizationEffect, AuthorizationError, AuthorizationOperation,
-    PermissionEpoch, PrincipalRef, ScopeSet,
+    AuthorizationAudience, AuthorizationCapability, AuthorizationEffect, AuthorizationError,
+    AuthorizationOperation, PermissionEpoch, PrincipalRef, ScopeSet, Timestamp,
 };
 
 /// Tenant identity bound to authorization evidence.
@@ -44,6 +50,7 @@ pub enum AuthorizationEvidenceError {
     ExpiredEpoch,
     ScopeNotGranted,
     InvalidCapability,
+    SignatureVerificationFailed(IssuerTrustError),
 }
 
 impl From<AuthorizationError> for AuthorizationEvidenceError {
@@ -228,6 +235,115 @@ pub fn issue_authorization_evidence(
         required_scopes.to_vec(),
         capability.operation(),
         capability.permission_epoch(),
+    )
+}
+
+/// Wire envelope carrying signed authorization evidence claims from a trusted
+/// issuer. Must be verified cryptographically via [`verify_and_issue_signed_evidence`]
+/// before producing an [`AuthorizationEvidence`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SignedEvidenceEnvelope {
+    pub issuer_id: OpaqueId,
+    pub key_id: OpaqueId,
+    pub algorithm: SignatureAlgorithm,
+    pub signature: Vec<u8>,
+    pub principal: PrincipalRef,
+    pub tenant: TenantRef,
+    pub audience: AuthorizationAudience,
+    pub scopes: Vec<ScopeRef>,
+    pub operation: AuthorizationOperation,
+    pub permission_epoch: PermissionEpoch,
+    pub issued_at: Timestamp,
+    pub expires_at: Timestamp,
+}
+
+impl SignedEvidenceEnvelope {
+    pub fn canonical_signing_payload(&self) -> Value {
+        let mut scopes: Vec<String> = self
+            .scopes
+            .iter()
+            .map(|scope| {
+                format!(
+                    "{:?}:{}:{}",
+                    scope.scope_kind,
+                    scope.scope_id.as_str(),
+                    scope.namespace_key
+                )
+            })
+            .collect();
+        scopes.sort();
+        scopes.dedup();
+
+        json!({
+            "issuer_id": self.issuer_id.as_str(),
+            "principal": self.principal.as_str(),
+            "tenant": self.tenant.as_str(),
+            "audience": self.audience.as_str(),
+            "scopes": scopes,
+            "operation": format!("{:?}", self.operation),
+            "permission_epoch": self.permission_epoch.value(),
+            "issued_at": self.issued_at.as_str(),
+            "expires_at": self.expires_at.as_str(),
+        })
+    }
+}
+
+/// Verifies a [`SignedEvidenceEnvelope`] cryptographically against
+/// [`IssuerTrustRegistry`] and [`SignatureVerifier`] over RFC 8785 JCS and
+/// checks temporal validity and required scopes before minting
+/// [`AuthorizationEvidence`].
+pub fn verify_and_issue_signed_evidence(
+    envelope: &SignedEvidenceEnvelope,
+    expected_audience: &AuthorizationAudience,
+    required_scopes: &[ScopeRef],
+    now: &Timestamp,
+    trust_registry: &IssuerTrustRegistry,
+    verifier: &dyn SignatureVerifier,
+) -> Result<AuthorizationEvidence, AuthorizationEvidenceError> {
+    if &envelope.audience != expected_audience {
+        return Err(AuthorizationEvidenceError::InvalidCapability);
+    }
+    if envelope.expires_at <= envelope.issued_at
+        || now < &envelope.issued_at
+        || envelope.expires_at.is_expired_at(now)
+    {
+        return Err(AuthorizationEvidenceError::ExpiredEpoch);
+    }
+    if required_scopes.is_empty() {
+        return Err(AuthorizationEvidenceError::EmptyScope);
+    }
+    let granted = ScopeSet::new(envelope.scopes.clone())
+        .map_err(|_| AuthorizationEvidenceError::InvalidScope)?;
+    let required = ScopeSet::new(required_scopes.to_vec())
+        .map_err(|_| AuthorizationEvidenceError::InvalidScope)?;
+    if !required.is_subset_of(&granted) {
+        return Err(AuthorizationEvidenceError::ScopeNotGranted);
+    }
+
+    let tenant_id = OpaqueId::new(envelope.tenant.as_str())
+        .map_err(|_| AuthorizationEvidenceError::EmptyTenant)?;
+    let payload = envelope.canonical_signing_payload();
+    trust_registry
+        .verify_signed_jcs(
+            verifier,
+            &envelope.issuer_id,
+            &tenant_id,
+            &envelope.audience,
+            CredentialType::SessionToken,
+            &envelope.key_id,
+            envelope.algorithm,
+            now,
+            &payload,
+            &envelope.signature,
+        )
+        .map_err(AuthorizationEvidenceError::SignatureVerificationFailed)?;
+
+    AuthorizationEvidence::mint(
+        envelope.principal.clone(),
+        envelope.tenant.clone(),
+        required_scopes.to_vec(),
+        envelope.operation,
+        envelope.permission_epoch,
     )
 }
 

@@ -120,6 +120,7 @@ impl ForgetFenceState {
 }
 
 const SNAPSHOT_TAG_V2: &str = "ff-snapshot/v2";
+const SNAPSHOT_TAG_V2_CONFLICT: &str = "ff-snapshot/v2-conflict";
 const SNAPSHOT_TAG_V3: &str = "ff-snapshot/v3";
 
 /// Pre-migration two-part snapshot: resource and state only.
@@ -337,6 +338,13 @@ impl ForgetFenceSnapshotStore {
             ));
         }
 
+        for resource in &self.legacy_conflicts {
+            encoded.push_str(&format!(
+                "{SNAPSHOT_TAG_V2_CONFLICT}\t{}\n",
+                resource.as_str()
+            ));
+        }
+
         encoded
     }
 
@@ -370,7 +378,28 @@ impl ForgetFenceSnapshotStore {
                         .legacy
                         .insert(resource_ref(resource)?, ForgetFenceState::from_wire(state)?);
                 }
+                [SNAPSHOT_TAG_V2_CONFLICT, resource] => {
+                    store.legacy_conflicts.insert(resource_ref(resource)?);
+                }
                 _ => return Err(ForgetFenceError::AuthorizationIndeterminate),
+            }
+        }
+
+        // Reconstruct dual-table conflict invariants from `(triple, legacy)` so
+        // drift between the two tables can never silently vanish across decode.
+        let mut states_by_resource: BTreeMap<AuthorizationResourceRef, BTreeSet<&'static str>> =
+            BTreeMap::new();
+        for (key, state) in &store.triple {
+            states_by_resource
+                .entry(key.resource.clone())
+                .or_default()
+                .insert(state.as_wire());
+        }
+        for (resource, legacy_state) in &store.legacy {
+            if let Some(triple_states) = states_by_resource.get(resource) {
+                if triple_states.len() > 1 || !triple_states.contains(legacy_state.as_wire()) {
+                    store.legacy_conflicts.insert(resource.clone());
+                }
             }
         }
 
@@ -428,6 +457,9 @@ pub struct ForgetFence {
     /// Set when a snapshot restore could not attribute legacy rows. Every
     /// protected operation fails closed until an attributed restore succeeds.
     snapshot_attribution_indeterminate: bool,
+    /// Domain bound on the first successful `restore_scope`; prevents silent
+    /// cross-domain merging inside one `ForgetFence` instance.
+    bound_domain: Option<PolicyDomain>,
 }
 
 impl ForgetFence {
@@ -485,6 +517,12 @@ impl ForgetFence {
         snapshots: &ForgetFenceSnapshotStore,
         domain: &PolicyDomain,
     ) -> Result<usize, ForgetFenceError> {
+        if let Some(existing) = &self.bound_domain {
+            if existing != domain {
+                self.snapshot_attribution_indeterminate = true;
+                return Err(ForgetFenceError::AuthorizationIndeterminate);
+            }
+        }
         match snapshots.load_scope(domain) {
             Ok(scope) => {
                 for snapshot in &scope {
@@ -492,6 +530,7 @@ impl ForgetFence {
                         .insert(snapshot.resource.clone(), snapshot.state);
                 }
 
+                self.bound_domain = Some(domain.clone());
                 self.snapshot_attribution_indeterminate = false;
                 Ok(scope.len())
             }
