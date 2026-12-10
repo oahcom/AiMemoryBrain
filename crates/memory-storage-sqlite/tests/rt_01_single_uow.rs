@@ -104,17 +104,17 @@ fn scope() -> ScopeRef {
 }
 
 fn memory() -> Memory {
-    Memory {
-        memory_id: id(MEMORY_ID),
-        memory_kind: "knowledge".into(),
-        scope_refs: vec![scope()],
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Active,
-        retention_class: "default".into(),
-        sensitivity: "normal".into(),
-        created_at: "now".into(),
-        updated_at: "now".into(),
-    }
+    Memory::from_parts_unchecked(
+        id(MEMORY_ID),
+        "knowledge".into(),
+        vec![scope()],
+        None,
+        MemoryLifecycle::Active,
+        "default".into(),
+        "normal".into(),
+        "now".into(),
+        "now".into(),
+    )
 }
 
 fn version() -> MemoryVersion {
@@ -359,7 +359,7 @@ fn five_steps_land_in_one_commit_cursor() {
         .expect("read memory");
     let memory: Memory = serde_json::from_str(&memory_json).expect("decode memory");
     assert_eq!(
-        memory.lifecycle_state,
+        memory.lifecycle_state(),
         MemoryLifecycle::Forgotten,
         "the canonical mutation must be the one the D fence covers"
     );

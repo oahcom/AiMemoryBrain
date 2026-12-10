@@ -80,17 +80,17 @@ fn seed_memory(
     let claim_id = oid(claim_name);
     let source_id = oid(source_name);
 
-    let memory = Memory {
-        memory_id: memory_id.clone(),
-        memory_kind: "semantic".into(),
-        scope_refs: vec![scope_ref.clone()],
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Active,
-        retention_class: "default".into(),
-        sensitivity: "normal".into(),
-        created_at: "2026-12-01T00:00:00Z".into(),
-        updated_at: "2026-12-01T00:00:00Z".into(),
-    };
+    let memory = Memory::from_parts_unchecked(
+        memory_id.clone(),
+        "semantic".into(),
+        vec![scope_ref.clone()],
+        None,
+        MemoryLifecycle::Active,
+        "default".into(),
+        "normal".into(),
+        "2026-12-01T00:00:00Z".into(),
+        "2026-12-01T00:00:00Z".into(),
+    );
 
     store
         .create_memory(memory, std::slice::from_ref(scope_ref))

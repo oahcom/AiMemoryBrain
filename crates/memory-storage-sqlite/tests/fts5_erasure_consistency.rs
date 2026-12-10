@@ -59,17 +59,17 @@ fn request(query: &str) -> Fts5SearchRequest {
 }
 
 fn create_memory(store: &mut SqliteMemoryStorage, memory_id: &str, scope: &ScopeRef) {
-    let memory = Memory {
-        memory_id: id(memory_id),
-        memory_kind: "note".to_owned(),
-        scope_refs: vec![scope.clone()],
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Active,
-        retention_class: "standard".to_owned(),
-        sensitivity: "normal".to_owned(),
-        created_at: "2026-12-01T00:00:00Z".to_owned(),
-        updated_at: "2026-12-01T00:00:00Z".to_owned(),
-    };
+    let memory = Memory::from_parts_unchecked(
+        id(memory_id),
+        "note".to_owned(),
+        vec![scope.clone()],
+        None,
+        MemoryLifecycle::Active,
+        "standard".to_owned(),
+        "normal".to_owned(),
+        "2026-12-01T00:00:00Z".to_owned(),
+        "2026-12-01T00:00:00Z".to_owned(),
+    );
 
     store
         .create_memory(memory, std::slice::from_ref(scope))

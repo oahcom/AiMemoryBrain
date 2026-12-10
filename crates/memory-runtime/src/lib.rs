@@ -105,7 +105,11 @@ pub fn candidate_generation(
         GapState::KnownGap => return Err(RuntimeSuppressionError::IndexGap),
         GapState::Unknown => return Err(RuntimeSuppressionError::IndexGapUnknown),
     }
-    if watermark.applied_through < filter.required_cursor {
+    if watermark
+        .applied_through
+        .cmp_same_partition(filter.required_cursor)
+        .is_lt()
+    {
         return Err(RuntimeSuppressionError::IndexStale);
     }
 

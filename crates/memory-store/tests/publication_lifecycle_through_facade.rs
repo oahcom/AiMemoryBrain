@@ -24,17 +24,17 @@ fn scope() -> ScopeRef {
 }
 
 fn memory() -> Memory {
-    Memory {
-        memory_id: id("m1"),
-        memory_kind: "semantic".into(),
-        scope_refs: vec![scope()],
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Active,
-        retention_class: "default".into(),
-        sensitivity: "normal".into(),
-        created_at: "2026-11-22T00:00:00Z".into(),
-        updated_at: "2026-11-22T00:00:00Z".into(),
-    }
+    Memory::from_parts_unchecked(
+        id("m1"),
+        "semantic".into(),
+        vec![scope()],
+        None,
+        MemoryLifecycle::Active,
+        "default".into(),
+        "normal".into(),
+        "2026-11-22T00:00:00Z".into(),
+        "2026-11-22T00:00:00Z".into(),
+    )
 }
 
 fn revision(version_id: &str, version_number: u64, parent: Option<&str>) -> MemoryVersion {

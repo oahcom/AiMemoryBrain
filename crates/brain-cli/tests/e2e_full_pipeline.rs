@@ -99,18 +99,17 @@ fn seed(store: &mut MemoryStore<SqliteMemoryStorage>, scope_refs: &[ScopeRef], n
 
     store
         .create_memory(
-            Memory {
-                memory_id: memory_id.clone(),
-                memory_kind: "semantic".into(),
-                scope_refs: scope_refs.to_vec(),
-                current_version_id: None,
-                // Context planning admits Active and Consolidated memories.
-                lifecycle_state: MemoryLifecycle::Active,
-                retention_class: "default".into(),
-                sensitivity: "normal".into(),
-                created_at: TIMESTAMP.into(),
-                updated_at: TIMESTAMP.into(),
-            },
+            Memory::from_parts_unchecked(
+                memory_id.clone(),
+                "semantic".into(),
+                scope_refs.to_vec(),
+                None,
+                MemoryLifecycle::Active,
+                "default".into(),
+                "normal".into(),
+                TIMESTAMP.into(),
+                TIMESTAMP.into(),
+            ),
             scope_refs,
         )
         .expect("persist memory through MemoryStore");

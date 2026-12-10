@@ -859,7 +859,7 @@ mod tests {
         absent.environment = None;
 
         let mut wildcard = matching_claims();
-        wildcard.environment = Some(id("  *  "));
+        wildcard.environment = Some(id("*"));
 
         for claims in [absent, wildcard] {
             let rejection = reject(&claims);
@@ -930,7 +930,7 @@ mod tests {
     // 8. O-5: the issuer claim is mandatory and never inherited.
     #[test]
     fn attestation_missing_issuer_claim_is_rejected() {
-        for value in [None, Some(id("  *  "))] {
+        for value in [None, Some(id("*"))] {
             let mut claims = matching_claims();
             claims.issuer_id = value;
             let rejection = reject(&claims);
@@ -979,7 +979,7 @@ mod tests {
         );
 
         let mut wildcard_policy_domain = context(true);
-        wildcard_policy_domain.policy_domain = Some(domain(TENANT, " * ", ISSUER));
+        wildcard_policy_domain.policy_domain = Some(domain(TENANT, "*", ISSUER));
         assert_eq!(
             VerifiedTransport::attest(wildcard_policy_domain).map(|_| ()),
             Err(BindingError::MissingAuthenticatedDimension(

@@ -103,7 +103,10 @@ impl TaintSetDto {
     /// Projects domain taint. Both bits are carried verbatim: this mapping is
     /// not a sanitizer and cannot widen or narrow taint.
     pub(crate) const fn from_domain(taint: memory_domain::TaintSet) -> Self {
-        Self::from_bits(taint.untrusted_source, taint.derived_from_untrusted)
+        Self::from_bits(
+            taint.is_untrusted_source(),
+            taint.is_derived_from_untrusted(),
+        )
     }
 }
 

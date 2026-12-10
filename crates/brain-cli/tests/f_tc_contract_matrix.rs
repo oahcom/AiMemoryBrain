@@ -39,17 +39,17 @@ fn cleanup(path: &Path) {
 
 fn memory(memory_id: &OpaqueId, s: &ScopeRef) -> Memory {
     let now = "2026-11-30T00:00:00Z".to_string();
-    Memory {
-        memory_id: memory_id.clone(),
-        memory_kind: "fact".into(),
-        scope_refs: vec![s.clone()],
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Active,
-        retention_class: "standard".into(),
-        sensitivity: "normal".into(),
-        created_at: now.clone(),
-        updated_at: now,
-    }
+    Memory::from_parts_unchecked(
+        memory_id.clone(),
+        "fact".into(),
+        vec![s.clone()],
+        None,
+        MemoryLifecycle::Active,
+        "standard".into(),
+        "normal".into(),
+        now.clone(),
+        now,
+    )
 }
 
 fn version(

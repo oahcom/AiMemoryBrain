@@ -481,10 +481,7 @@ fn trust_and_taint_survive_selection_under_every_cache_policy() {
 
     assert_eq!(direct.taint, TaintSet::untrusted_source());
 
-    let expected_derived_taint = TaintSet {
-        untrusted_source: true,
-        derived_from_untrusted: true,
-    };
+    let expected_derived_taint = TaintSet::from_flags(true, true);
 
     assert_eq!(derived.taint, expected_derived_taint);
 

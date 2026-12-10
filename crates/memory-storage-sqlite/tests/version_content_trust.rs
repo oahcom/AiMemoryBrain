@@ -58,17 +58,17 @@ fn scope() -> ScopeRef {
 }
 
 fn memory() -> Memory {
-    Memory {
-        memory_id: id(MEMORY_ID),
-        memory_kind: "knowledge".into(),
-        scope_refs: vec![scope()],
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Active,
-        retention_class: "standard".into(),
-        sensitivity: "normal".into(),
-        created_at: "2026-12-04T00:00:00Z".into(),
-        updated_at: "2026-12-04T00:00:00Z".into(),
-    }
+    Memory::from_parts_unchecked(
+        id(MEMORY_ID),
+        "knowledge".into(),
+        vec![scope()],
+        None,
+        MemoryLifecycle::Active,
+        "standard".into(),
+        "normal".into(),
+        "2026-12-04T00:00:00Z".into(),
+        "2026-12-04T00:00:00Z".into(),
+    )
 }
 
 fn version(number: u64, parent: Option<&str>) -> MemoryVersion {
@@ -187,20 +187,15 @@ fn declared_clean_survives_read_and_is_not_inflated() {
         .expect("commit clean");
 
     let stored = read_back(&fixture, "rt17-v1").expect("declaration is stored");
-    assert_eq!(stored.trust, ContentTrust::Trusted);
-    assert!(!stored.taint.is_tainted());
+    assert_eq!(stored.trust(), ContentTrust::Trusted);
+    assert!(!stored.taint().is_tainted());
 }
 
 #[test]
 fn forget_hides_the_trust_declaration_with_the_version() {
     let mut fixture = seeded("t4");
-    let declared = ContentTrustState::new(
-        ContentTrust::Unverified,
-        TaintSet {
-            untrusted_source: true,
-            derived_from_untrusted: true,
-        },
-    );
+    let declared =
+        ContentTrustState::new(ContentTrust::Unverified, TaintSet::from_flags(true, true));
 
     fixture
         .store

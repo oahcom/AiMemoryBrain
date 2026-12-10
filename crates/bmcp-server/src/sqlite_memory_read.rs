@@ -136,20 +136,16 @@ impl SqliteMemoryReadPort {
     /// evidence that the content is trusted.
     fn trust_dto(state: Option<ContentTrustState>) -> ContentTrustDto {
         ContentTrustDto::from_domain(
-            state.map_or(ContentTrust::Unverified, |declared| declared.trust),
+            state.map_or(ContentTrust::Unverified, |declared| declared.trust()),
         )
     }
 
     /// Projects a stored taint declaration. `None` projects both taint bits,
     /// the same fail-closed default the storage layer defines.
     fn taint_dto(state: Option<ContentTrustState>) -> TaintSetDto {
-        TaintSetDto::from_domain(state.map_or(
-            TaintSet {
-                untrusted_source: true,
-                derived_from_untrusted: true,
-            },
-            |declared| declared.taint,
-        ))
+        TaintSetDto::from_domain(state.map_or(TaintSet::from_flags(true, true), |declared| {
+            declared.taint()
+        }))
     }
 }
 

@@ -28,17 +28,41 @@ pub use trust::*;
 
 pub mod conversation;
 
+/// Maximum UTF-8 byte length permitted for [`OpaqueId`] and derived identifiers.
+pub const MAX_IDENTIFIER_BYTES: usize = 256;
+
+fn is_bidi_control(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'
+    )
+}
+
+pub(crate) fn validate_identifier_str(value: &str) -> Result<(), DomainError> {
+    if value.is_empty() || value.trim().is_empty() {
+        return Err(DomainError::EmptyId);
+    }
+    if value.len() > MAX_IDENTIFIER_BYTES
+        || value.trim() != value
+        || value
+            .chars()
+            .any(|c| c.is_ascii_control() || is_bidi_control(c))
+    {
+        return Err(DomainError::InvalidIdentifier);
+    }
+    Ok(())
+}
+
 #[derive(
     serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd,
 )]
+#[serde(try_from = "String", into = "String")]
 pub struct OpaqueId(String);
 
 impl OpaqueId {
     pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
         let value = value.into();
-        if value.is_empty() {
-            return Err(DomainError::EmptyId);
-        }
+        validate_identifier_str(&value)?;
         Ok(Self(value))
     }
 
@@ -47,9 +71,23 @@ impl OpaqueId {
     }
 }
 
+impl TryFrom<String> for OpaqueId {
+    type Error = DomainError;
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl From<OpaqueId> for String {
+    fn from(value: OpaqueId) -> Self {
+        value.0
+    }
+}
+
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
 pub enum DomainError {
     EmptyId,
+    InvalidIdentifier,
     EmptyRequiredField(&'static str),
     InvalidVersionNumber,
     InvalidParent,
@@ -80,13 +118,39 @@ pub enum DomainError {
     /// OWNER_RULING_20261201 ruling 3: the appended reinstatement must carry at
     /// least one provenance reference its retracted predecessor does not have.
     ReinstatementRequiresNewProvenance,
+    /// 6x6 lifecycle state machine violation (e.g., Forgotten -> Active).
+    IllegalLifecycleTransition {
+        from: MemoryLifecycle,
+        to: MemoryLifecycle,
+    },
+    /// Provenance node is not registered in the provenance graph.
+    UnknownProvenance,
+    /// Provenance graph exceeded configured node, edge, or depth bounds.
+    GraphLimitExceeded,
+    /// Claim revision changed substantive proposition identity and cannot share a ClaimRef.
+    ClaimIdentityMismatch,
+    /// Directed relation or supersession graph contains a cycle.
+    CycleDetected,
+    /// Confidence basis-points value exceeded `0..=10_000`.
+    InvalidConfidenceBound,
 }
+
+impl std::fmt::Display for DomainError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for DomainError {}
 
 /// Issuer identity shared by D and I. Validated by the `OpaqueId` convention,
 /// not by an allowlist: whether an issuer is trusted is decided when a record
 /// is validated (`D-OWNER-DECISION-CANONICAL-COMMIT-001` §4.2,
 /// `I-OWNER-DECISION-AUTHORIZATION-DECISION-001` §2.2 requires one shared type).
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd,
+)]
+#[serde(try_from = "String", into = "String")]
 pub struct IssuerId(OpaqueId);
 
 impl IssuerId {
@@ -99,11 +163,40 @@ impl IssuerId {
     }
 }
 
+impl TryFrom<String> for IssuerId {
+    type Error = DomainError;
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl From<IssuerId> for String {
+    fn from(value: IssuerId) -> Self {
+        value.0.into()
+    }
+}
+
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
+#[serde(try_from = "ScopeRefWire")]
 pub struct ScopeRef {
     pub scope_id: OpaqueId,
     pub scope_kind: ScopeKind,
     pub namespace_key: String,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScopeRefWire {
+    scope_id: OpaqueId,
+    scope_kind: ScopeKind,
+    namespace_key: String,
+}
+
+impl TryFrom<ScopeRefWire> for ScopeRef {
+    type Error = DomainError;
+    fn try_from(wire: ScopeRefWire) -> Result<Self, Self::Error> {
+        Self::new(wire.scope_id, wire.scope_kind, wire.namespace_key)
+    }
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
@@ -119,9 +212,33 @@ pub enum ScopeKind {
 }
 
 impl ScopeRef {
+    pub fn new(
+        scope_id: OpaqueId,
+        scope_kind: ScopeKind,
+        namespace_key: impl Into<String>,
+    ) -> Result<Self, DomainError> {
+        let scope = Self {
+            scope_id,
+            scope_kind,
+            namespace_key: namespace_key.into(),
+        };
+        scope.validate()?;
+        Ok(scope)
+    }
+
     pub fn validate(&self) -> Result<(), DomainError> {
-        if self.namespace_key.is_empty() {
+        validate_identifier_str(self.scope_id.as_str())?;
+        if self.namespace_key.trim().is_empty() {
             return Err(DomainError::EmptyRequiredField("namespace_key"));
+        }
+        if self.namespace_key.len() > MAX_IDENTIFIER_BYTES
+            || self.namespace_key.trim() != self.namespace_key
+            || self
+                .namespace_key
+                .chars()
+                .any(|c| c.is_ascii_control() || is_bidi_control(c))
+        {
+            return Err(DomainError::InvalidIdentifier);
         }
         Ok(())
     }
@@ -222,8 +339,26 @@ impl MemoryVersion {
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
+#[serde(try_from = "ActorRefWire")]
 pub struct ActorRef {
     pub actor_id: OpaqueId,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ActorRefWire {
+    actor_id: OpaqueId,
+}
+
+impl TryFrom<ActorRefWire> for ActorRef {
+    type Error = DomainError;
+    fn try_from(wire: ActorRefWire) -> Result<Self, Self::Error> {
+        let actor = Self {
+            actor_id: wire.actor_id,
+        };
+        actor.validate()?;
+        Ok(actor)
+    }
 }
 
 impl ActorRef {
@@ -236,10 +371,7 @@ impl ActorRef {
     /// The field stays public for existing struct-literal callers, so serde can
     /// still carry an empty id here: re-check before trusting an actor.
     pub fn validate(&self) -> Result<(), DomainError> {
-        if self.actor_id.as_str().trim().is_empty() {
-            return Err(DomainError::EmptyId);
-        }
-        Ok(())
+        validate_identifier_str(self.actor_id.as_str())
     }
 }
 
@@ -256,7 +388,84 @@ pub struct TemporalRef {
     pub valid_time: TimeValue,
 }
 
+/// Four-endpoint bitemporal bounds: event validity `[valid_from, valid_to)` and
+/// system ingestion/recording `[recorded_from, recorded_to)`.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
+#[serde(try_from = "BitemporalBoundsWire")]
+pub struct BitemporalBounds {
+    pub valid_from: String,
+    pub valid_to: Option<String>,
+    pub recorded_from: String,
+    pub recorded_to: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BitemporalBoundsWire {
+    valid_from: String,
+    valid_to: Option<String>,
+    recorded_from: String,
+    recorded_to: Option<String>,
+}
+
+impl TryFrom<BitemporalBoundsWire> for BitemporalBounds {
+    type Error = DomainError;
+    fn try_from(wire: BitemporalBoundsWire) -> Result<Self, Self::Error> {
+        let bounds = Self {
+            valid_from: wire.valid_from,
+            valid_to: wire.valid_to,
+            recorded_from: wire.recorded_from,
+            recorded_to: wire.recorded_to,
+        };
+        bounds.validate()?;
+        Ok(bounds)
+    }
+}
+
+impl BitemporalBounds {
+    pub fn validate(&self) -> Result<(), DomainError> {
+        if !is_rfc3339_utc(&self.valid_from) {
+            return Err(DomainError::InvalidCanonicalCommitField("valid_from"));
+        }
+        if let Some(end) = &self.valid_to {
+            if !is_rfc3339_utc(end) || end.as_str() < self.valid_from.as_str() {
+                return Err(DomainError::InvalidCanonicalCommitField("valid_to"));
+            }
+        }
+        if !is_rfc3339_utc(&self.recorded_from) {
+            return Err(DomainError::InvalidCanonicalCommitField("recorded_from"));
+        }
+        if let Some(end) = &self.recorded_to {
+            if !is_rfc3339_utc(end) || end.as_str() < self.recorded_from.as_str() {
+                return Err(DomainError::InvalidCanonicalCommitField("recorded_to"));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Evaluates whether two validated [`BitemporalBounds`] overlap on valid time.
+pub fn evaluate_temporal_overlap(
+    left: &BitemporalBounds,
+    right: &BitemporalBounds,
+) -> Result<bool, DomainError> {
+    left.validate()?;
+    right.validate()?;
+
+    let left_before_right = left
+        .valid_to
+        .as_deref()
+        .is_some_and(|l_end| l_end <= right.valid_from.as_str());
+    let right_before_left = right
+        .valid_to
+        .as_deref()
+        .is_some_and(|r_end| r_end <= left.valid_from.as_str());
+
+    Ok(!left_before_right && !right_before_left)
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
+#[serde(try_from = "EventWire")]
 pub struct Event {
     pub event_id: OpaqueId,
     pub event_kind: String,
@@ -271,7 +480,45 @@ pub struct Event {
     pub retention_class: String,
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EventWire {
+    event_id: OpaqueId,
+    event_kind: String,
+    source_id: OpaqueId,
+    recorded_at: String,
+    scope_refs: Vec<ScopeRef>,
+    occurred_at: Option<TimeValue>,
+    idempotency_key: Option<String>,
+    payload_ref: String,
+    classification: String,
+    schema_version: String,
+    retention_class: String,
+}
+
+impl TryFrom<EventWire> for Event {
+    type Error = DomainError;
+    fn try_from(w: EventWire) -> Result<Self, Self::Error> {
+        let event = Self {
+            event_id: w.event_id,
+            event_kind: w.event_kind,
+            source_id: w.source_id,
+            recorded_at: w.recorded_at,
+            scope_refs: w.scope_refs,
+            occurred_at: w.occurred_at,
+            idempotency_key: w.idempotency_key,
+            payload_ref: w.payload_ref,
+            classification: w.classification,
+            schema_version: w.schema_version,
+            retention_class: w.retention_class,
+        };
+        event.validate()?;
+        Ok(event)
+    }
+}
+
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
+#[serde(try_from = "ClaimWire")]
 pub struct Claim {
     pub claim_id: OpaqueId,
     pub subject_ref: OpaqueId,
@@ -285,6 +532,45 @@ pub struct Claim {
     pub scope_refs: Vec<ScopeRef>,
     pub qualifiers: Vec<String>,
     pub evidence_refs: Vec<OpaqueId>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClaimWire {
+    claim_id: OpaqueId,
+    subject_ref: OpaqueId,
+    predicate: String,
+    object_value: String,
+    polarity: String,
+    epistemic_status: EpistemicStatus,
+    confidence: Option<String>,
+    temporal_ref: Option<TemporalRef>,
+    asserted_at: String,
+    scope_refs: Vec<ScopeRef>,
+    qualifiers: Vec<String>,
+    evidence_refs: Vec<OpaqueId>,
+}
+
+impl TryFrom<ClaimWire> for Claim {
+    type Error = DomainError;
+    fn try_from(w: ClaimWire) -> Result<Self, Self::Error> {
+        let claim = Self {
+            claim_id: w.claim_id,
+            subject_ref: w.subject_ref,
+            predicate: w.predicate,
+            object_value: w.object_value,
+            polarity: w.polarity,
+            epistemic_status: w.epistemic_status,
+            confidence: w.confidence,
+            temporal_ref: w.temporal_ref,
+            asserted_at: w.asserted_at,
+            scope_refs: w.scope_refs,
+            qualifiers: w.qualifiers,
+            evidence_refs: w.evidence_refs,
+        };
+        claim.validate()?;
+        Ok(claim)
+    }
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
@@ -327,14 +613,104 @@ pub struct Relation {
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
+#[serde(try_from = "EvidenceWire")]
 pub struct Evidence {
     pub evidence_id: OpaqueId,
     pub source_ref: OpaqueId,
     pub recorded_at: String,
     pub scope_refs: Vec<ScopeRef>,
+    #[deprecated(note = "use EvidenceLink to bind role per claim/fact target")]
     pub role: EvidenceRole,
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EvidenceWire {
+    evidence_id: OpaqueId,
+    source_ref: OpaqueId,
+    recorded_at: String,
+    scope_refs: Vec<ScopeRef>,
+    role: EvidenceRole,
+}
+
+impl TryFrom<EvidenceWire> for Evidence {
+    type Error = DomainError;
+    #[allow(deprecated)]
+    fn try_from(w: EvidenceWire) -> Result<Self, Self::Error> {
+        let ev = Self {
+            evidence_id: w.evidence_id,
+            source_ref: w.source_ref,
+            recorded_at: w.recorded_at,
+            scope_refs: w.scope_refs,
+            role: w.role,
+        };
+        ev.validate()?;
+        Ok(ev)
+    }
+}
+
+/// Independent relation entity binding one [`EvidenceRef`] to a specific
+/// claim or fact target with its own [`EvidenceRole`] and weight.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
+#[serde(try_from = "EvidenceLinkWire")]
+pub struct EvidenceLink {
+    pub link_id: OpaqueId,
+    pub target_ref: OpaqueId,
+    pub evidence_ref: EvidenceRef,
+    pub role: EvidenceRole,
+    pub weight: ConfidenceBasisPoints,
+    pub recorded_at: String,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EvidenceLinkWire {
+    link_id: OpaqueId,
+    target_ref: OpaqueId,
+    evidence_ref: EvidenceRef,
+    role: EvidenceRole,
+    weight: ConfidenceBasisPoints,
+    recorded_at: String,
+}
+
+impl TryFrom<EvidenceLinkWire> for EvidenceLink {
+    type Error = DomainError;
+    fn try_from(w: EvidenceLinkWire) -> Result<Self, Self::Error> {
+        let link = Self {
+            link_id: w.link_id,
+            target_ref: w.target_ref,
+            evidence_ref: w.evidence_ref,
+            role: w.role,
+            weight: w.weight,
+            recorded_at: w.recorded_at,
+        };
+        link.validate()?;
+        Ok(link)
+    }
+}
+
+impl EvidenceLink {
+    pub fn validate(&self) -> Result<(), DomainError> {
+        validate_identifier_str(self.link_id.as_str())?;
+        validate_identifier_str(self.target_ref.as_str())?;
+        self.evidence_ref.validate()?;
+        if !is_rfc3339_utc(&self.recorded_at) {
+            return Err(DomainError::InvalidCanonicalCommitField("recorded_at"));
+        }
+        Ok(())
+    }
+}
+
+/// Explicit append-only link recording reinstatement of a retracted revision
+/// backed by independent new provenance.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ReinstatementLink {
+    pub retracted_revision_ref: ClaimRevisionRef,
+    pub reinstated_revision_ref: ClaimRevisionRef,
+    pub independent_provenance_ref: ProvenanceRef,
+    pub recorded_at: String,
+}
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
 pub enum EvidenceRole {
     Supports,
@@ -379,6 +755,7 @@ impl Evidence {
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
+#[serde(try_from = "ProvenanceWire")]
 pub struct Provenance {
     pub provenance_id: OpaqueId,
     pub source_refs: Vec<OpaqueId>,
@@ -389,6 +766,39 @@ pub struct Provenance {
     pub parent_provenance_refs: Vec<ProvenanceRef>,
     pub unavailable_reason: Option<String>,
     pub method_version: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProvenanceWire {
+    provenance_id: OpaqueId,
+    source_refs: Vec<OpaqueId>,
+    derivation_kind: String,
+    actor_ref: ActorRef,
+    created_at: String,
+    source_version_refs: Vec<OpaqueId>,
+    parent_provenance_refs: Vec<ProvenanceRef>,
+    unavailable_reason: Option<String>,
+    method_version: Option<String>,
+}
+
+impl TryFrom<ProvenanceWire> for Provenance {
+    type Error = DomainError;
+    fn try_from(w: ProvenanceWire) -> Result<Self, Self::Error> {
+        let prov = Self {
+            provenance_id: w.provenance_id,
+            source_refs: w.source_refs,
+            derivation_kind: w.derivation_kind,
+            actor_ref: w.actor_ref,
+            created_at: w.created_at,
+            source_version_refs: w.source_version_refs,
+            parent_provenance_refs: w.parent_provenance_refs,
+            unavailable_reason: w.unavailable_reason,
+            method_version: w.method_version,
+        };
+        prov.validate()?;
+        Ok(prov)
+    }
 }
 
 impl Provenance {
@@ -441,6 +851,7 @@ pub struct MemorySource {
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
+#[serde(try_from = "MemoryVersionWire")]
 pub struct MemoryVersion {
     pub memory_version_id: OpaqueId,
     pub memory_id: OpaqueId,
@@ -458,12 +869,59 @@ pub struct MemoryVersion {
     pub schema_version: String,
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MemoryVersionWire {
+    memory_version_id: OpaqueId,
+    memory_id: OpaqueId,
+    version_number: u64,
+    parent_version_id: Option<OpaqueId>,
+    created_at: String,
+    author_kind: String,
+    change_reason: String,
+    claims: Vec<Claim>,
+    entity_refs: Vec<OpaqueId>,
+    relation_refs: Vec<OpaqueId>,
+    source_refs: Vec<OpaqueId>,
+    provenance_refs: Vec<OpaqueId>,
+    content_digest: String,
+    schema_version: String,
+}
+
+impl TryFrom<MemoryVersionWire> for MemoryVersion {
+    type Error = DomainError;
+    fn try_from(w: MemoryVersionWire) -> Result<Self, Self::Error> {
+        let version = Self {
+            memory_version_id: w.memory_version_id,
+            memory_id: w.memory_id,
+            version_number: w.version_number,
+            parent_version_id: w.parent_version_id,
+            created_at: w.created_at,
+            author_kind: w.author_kind,
+            change_reason: w.change_reason,
+            claims: w.claims,
+            entity_refs: w.entity_refs,
+            relation_refs: w.relation_refs,
+            source_refs: w.source_refs,
+            provenance_refs: w.provenance_refs,
+            content_digest: w.content_digest,
+            schema_version: w.schema_version,
+        };
+        version.validate()?;
+        Ok(version)
+    }
+}
+
 impl MemoryVersion {
     pub fn validate_successor(&self, current: &MemoryVersion) -> Result<(), DomainError> {
         if self.memory_id != current.memory_id {
             return Err(DomainError::InvalidParent);
         }
-        if self.version_number != current.version_number + 1 {
+        let expected_version = current
+            .version_number
+            .checked_add(1)
+            .ok_or(DomainError::InvalidVersionNumber)?;
+        if self.version_number != expected_version {
             return Err(DomainError::InvalidVersionNumber);
         }
         if self.parent_version_id.as_ref() != Some(&current.memory_version_id) {
@@ -473,20 +931,154 @@ impl MemoryVersion {
     }
 }
 
+/// Canonical memory aggregate.
+///
+/// `lifecycle_state` is private so external callers cannot directly rewrite
+/// `MemoryLifecycle::Forgotten` back to `Active`. Transitions must go through
+/// [`Memory::transition_lifecycle`].
+///
+/// ```compile_fail
+/// use memory_domain::{Memory, MemoryLifecycle, OpaqueId, ScopeKind, ScopeRef};
+/// let scope = ScopeRef {
+///     scope_id: OpaqueId::new("s").unwrap(),
+///     scope_kind: ScopeKind::User,
+///     namespace_key: "user:s".into(),
+/// };
+/// let mut m = Memory::new(
+///     OpaqueId::new("m").unwrap(),
+///     "semantic".into(),
+///     vec![scope],
+///     None,
+///     MemoryLifecycle::Forgotten,
+///     "standard".into(),
+///     "low".into(),
+///     "2026-01-01T00:00:00Z".into(),
+///     "2026-01-01T00:00:00Z".into(),
+/// ).unwrap();
+/// m.lifecycle_state = MemoryLifecycle::Active;
+/// ```
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
+#[serde(try_from = "MemoryWire")]
 pub struct Memory {
     pub memory_id: OpaqueId,
     pub memory_kind: String,
     pub scope_refs: Vec<ScopeRef>,
     pub current_version_id: Option<OpaqueId>,
-    pub lifecycle_state: MemoryLifecycle,
+    lifecycle_state: MemoryLifecycle,
     pub retention_class: String,
     pub sensitivity: String,
     pub created_at: String,
     pub updated_at: String,
 }
 
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MemoryWire {
+    memory_id: OpaqueId,
+    memory_kind: String,
+    scope_refs: Vec<ScopeRef>,
+    current_version_id: Option<OpaqueId>,
+    lifecycle_state: MemoryLifecycle,
+    retention_class: String,
+    sensitivity: String,
+    created_at: String,
+    updated_at: String,
+}
+
+impl TryFrom<MemoryWire> for Memory {
+    type Error = DomainError;
+    fn try_from(w: MemoryWire) -> Result<Self, Self::Error> {
+        Self::new(
+            w.memory_id,
+            w.memory_kind,
+            w.scope_refs,
+            w.current_version_id,
+            w.lifecycle_state,
+            w.retention_class,
+            w.sensitivity,
+            w.created_at,
+            w.updated_at,
+        )
+    }
+}
+
+impl Memory {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        memory_id: OpaqueId,
+        memory_kind: String,
+        scope_refs: Vec<ScopeRef>,
+        current_version_id: Option<OpaqueId>,
+        lifecycle_state: MemoryLifecycle,
+        retention_class: String,
+        sensitivity: String,
+        created_at: String,
+        updated_at: String,
+    ) -> Result<Self, DomainError> {
+        let memory = Self {
+            memory_id,
+            memory_kind,
+            scope_refs,
+            current_version_id,
+            lifecycle_state,
+            retention_class,
+            sensitivity,
+            created_at,
+            updated_at,
+        };
+        memory.validate()?;
+        Ok(memory)
+    }
+
+    /// Constructs a `Memory` without running field validation (used only for
+    /// constructing negative-test fixtures in tests or storage adapters that
+    /// explicitly call `validate()` afterward).
+    #[allow(clippy::too_many_arguments)]
+    pub fn from_parts_unchecked(
+        memory_id: OpaqueId,
+        memory_kind: String,
+        scope_refs: Vec<ScopeRef>,
+        current_version_id: Option<OpaqueId>,
+        lifecycle_state: MemoryLifecycle,
+        retention_class: String,
+        sensitivity: String,
+        created_at: String,
+        updated_at: String,
+    ) -> Self {
+        Self {
+            memory_id,
+            memory_kind,
+            scope_refs,
+            current_version_id,
+            lifecycle_state,
+            retention_class,
+            sensitivity,
+            created_at,
+            updated_at,
+        }
+    }
+
+    pub const fn lifecycle_state(&self) -> MemoryLifecycle {
+        self.lifecycle_state
+    }
+
+    /// Advances the memory lifecycle according to the 6x6 transition matrix.
+    ///
+    /// `Forgotten` is an irreversible absorbing state: any transition out of
+    /// `Forgotten` returns `Err(DomainError::IllegalLifecycleTransition)`.
+    pub fn transition_lifecycle(&mut self, next: MemoryLifecycle) -> Result<(), DomainError> {
+        if !self.lifecycle_state.can_transition_to(next) {
+            return Err(DomainError::IllegalLifecycleTransition {
+                from: self.lifecycle_state,
+                to: next,
+            });
+        }
+        self.lifecycle_state = next;
+        Ok(())
+    }
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum MemoryLifecycle {
     Candidate,
     Consolidated,
@@ -496,6 +1088,40 @@ pub enum MemoryLifecycle {
     Forgotten,
 }
 
+impl MemoryLifecycle {
+    /// 6x6 canonical lifecycle state-machine transition matrix.
+    ///
+    /// `Forgotten` is an irreversible absorbing state (Invariant I-06).
+    pub const fn can_transition_to(self, next: Self) -> bool {
+        match (self, next) {
+            // Reflexive transitions are idempotent no-ops.
+            (Self::Candidate, Self::Candidate)
+            | (Self::Consolidated, Self::Consolidated)
+            | (Self::Active, Self::Active)
+            | (Self::Superseded, Self::Superseded)
+            | (Self::Archived, Self::Archived)
+            | (Self::Forgotten, Self::Forgotten) => true,
+            // Candidate transitions
+            (
+                Self::Candidate,
+                Self::Consolidated | Self::Active | Self::Archived | Self::Forgotten,
+            ) => true,
+            // Consolidated transitions
+            (
+                Self::Consolidated,
+                Self::Active | Self::Superseded | Self::Archived | Self::Forgotten,
+            ) => true,
+            // Active transitions
+            (Self::Active, Self::Superseded | Self::Archived | Self::Forgotten) => true,
+            // Superseded transitions
+            (Self::Superseded, Self::Archived | Self::Forgotten) => true,
+            // Archived transitions (re-activation or irreversible forget)
+            (Self::Archived, Self::Active | Self::Forgotten) => true,
+            // Forgotten is strictly absorbing; all other edges are forbidden.
+            _ => false,
+        }
+    }
+}
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
 pub struct ContextEntry {
     pub entry_id: OpaqueId,
@@ -571,7 +1197,12 @@ pub fn validate_outcome_claim(
     classification: &str,
     evidence_refs: &[OpaqueId],
 ) -> Result<(), DomainError> {
-    if matches!(classification, "planned" | "predicted" | "attempted") && evidence_refs.is_empty() {
+    let normalized = classification.trim().to_ascii_lowercase();
+    if matches!(
+        normalized.as_str(),
+        "planned" | "predicted" | "attempted" | "intent" | "pending_action"
+    ) && evidence_refs.is_empty()
+    {
         return Err(DomainError::MissingOutcomeEvidence);
     }
     Ok(())
@@ -582,25 +1213,50 @@ pub fn validate_outcome_claim(
 use memory_domain::{ClaimRef, FactRef};
 let claim: ClaimRef = FactRef::new("f").unwrap();
 ```"#]
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, PartialEq)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd,
+)]
+#[serde(try_from = "String", into = "String")]
 pub struct ClaimRef(OpaqueId);
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, PartialEq)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd,
+)]
+#[serde(try_from = "String", into = "String")]
 pub struct ClaimRevisionRef(OpaqueId);
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, PartialEq)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd,
+)]
+#[serde(try_from = "String", into = "String")]
 pub struct FactRef(OpaqueId);
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, PartialEq)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd,
+)]
+#[serde(try_from = "String", into = "String")]
 pub struct FactRevisionRef(OpaqueId);
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, PartialEq)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd,
+)]
+#[serde(try_from = "String", into = "String")]
 pub struct EvidenceRef(OpaqueId);
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, PartialEq)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd,
+)]
+#[serde(try_from = "String", into = "String")]
 pub struct ProvenanceRef(OpaqueId);
 macro_rules! ref_ctor { ($($t:ty),*) => {$(
 impl $t {
  pub fn new(v: impl Into<String>) -> Result<Self, DomainError> { Ok(Self(OpaqueId::new(v)?)) }
  pub fn as_str(&self)->&str { self.0.as_str() }
  pub fn validate(&self)->Result<(), DomainError> {
-  if self.0.as_str().is_empty() { Err(DomainError::EmptyId) } else { Ok(()) }
+  validate_identifier_str(self.0.as_str())
  }
+}
+impl TryFrom<String> for $t {
+ type Error = DomainError;
+ fn try_from(v: String) -> Result<Self, Self::Error> { Self::new(v) }
+}
+impl From<$t> for String {
+ fn from(v: $t) -> Self { v.0.into() }
 }
 )*};}
 ref_ctor!(
@@ -612,13 +1268,25 @@ ref_ctor!(
     ProvenanceRef
 );
 
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, PartialEq)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd,
+)]
+#[serde(try_from = "String", into = "String")]
 pub struct EntityRef(OpaqueId);
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, PartialEq)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd,
+)]
+#[serde(try_from = "String", into = "String")]
 pub struct EventRef(OpaqueId);
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, PartialEq)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd,
+)]
+#[serde(try_from = "String", into = "String")]
 pub struct ExternalSourceRef(OpaqueId);
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, PartialEq)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd,
+)]
+#[serde(try_from = "String", into = "String")]
 pub struct MemoryRef(OpaqueId);
 ref_ctor!(EntityRef, EventRef, ExternalSourceRef, MemoryRef);
 
@@ -645,6 +1313,7 @@ let mut r=ClaimRevision::initial(ClaimRevisionRef::new("r").unwrap(),ClaimRef::n
 r.predicate=String::from("mutated");
 ```"#]
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
+#[serde(try_from = "ClaimRevisionWire")]
 pub struct ClaimRevision {
     revision_ref: ClaimRevisionRef,
     claim_ref: ClaimRef,
@@ -661,6 +1330,51 @@ pub struct ClaimRevision {
     asserted_at: String,
     revision_reason: String,
     scope_refs: Vec<ScopeRef>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClaimRevisionWire {
+    revision_ref: ClaimRevisionRef,
+    claim_ref: ClaimRef,
+    parent_revision_ref: Option<ClaimRevisionRef>,
+    subject: String,
+    predicate: String,
+    object: String,
+    polarity: String,
+    qualifiers: Vec<String>,
+    epistemic_status: EpistemicStatus,
+    valid_time: TimeValue,
+    evidence_refs: Vec<EvidenceRef>,
+    provenance_refs: Vec<ProvenanceRef>,
+    asserted_at: String,
+    revision_reason: String,
+    scope_refs: Vec<ScopeRef>,
+}
+
+impl TryFrom<ClaimRevisionWire> for ClaimRevision {
+    type Error = DomainError;
+    fn try_from(w: ClaimRevisionWire) -> Result<Self, Self::Error> {
+        let rev = Self {
+            revision_ref: w.revision_ref,
+            claim_ref: w.claim_ref,
+            parent_revision_ref: w.parent_revision_ref,
+            subject: w.subject,
+            predicate: w.predicate,
+            object: w.object,
+            polarity: w.polarity,
+            qualifiers: w.qualifiers,
+            epistemic_status: w.epistemic_status,
+            valid_time: w.valid_time,
+            evidence_refs: w.evidence_refs,
+            provenance_refs: w.provenance_refs,
+            asserted_at: w.asserted_at,
+            revision_reason: w.revision_reason,
+            scope_refs: w.scope_refs,
+        };
+        rev.validate()?;
+        Ok(rev)
+    }
 }
 impl ClaimRevision {
     #[allow(clippy::too_many_arguments)]
@@ -862,9 +1576,24 @@ impl ClaimRevision {
 
 #[doc = "Confidence or Verified status alone cannot create a Fact; an attested initial revision is required. A `compile_fail` doctest cannot express this: the rule is a returned `Err`, asserted by `fact_rejects_a_revision_that_already_has_a_parent`."]
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
+#[serde(try_from = "FactWire")]
 pub struct Fact {
     fact_ref: FactRef,
     initial_revision: Box<FactRevision>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FactWire {
+    fact_ref: FactRef,
+    initial_revision: Box<FactRevision>,
+}
+
+impl TryFrom<FactWire> for Fact {
+    type Error = DomainError;
+    fn try_from(w: FactWire) -> Result<Self, Self::Error> {
+        Self::new(w.fact_ref, *w.initial_revision)
+    }
 }
 impl Fact {
     pub fn new(fact_ref: FactRef, initial_revision: FactRevision) -> Result<Self, DomainError> {
@@ -895,6 +1624,7 @@ pub enum FactOutcome {
 /// "A FactRevision linked to multiple ClaimRevisions may remain visible only if every disclosed dependency is independently authorized and not suppressed by an applicable Forget decision."
 /// The multi-Claim dependency contract requires a set; validate() rejects an empty set.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq)]
+#[serde(try_from = "FactRevisionWire")]
 pub struct FactRevision {
     fact_ref: FactRef,
     revision_ref: FactRevisionRef,
@@ -911,6 +1641,51 @@ pub struct FactRevision {
     rationale: String,
     canonical_commit_ref: CanonicalCommitRef,
     correction_or_revocation_reason: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FactRevisionWire {
+    fact_ref: FactRef,
+    revision_ref: FactRevisionRef,
+    parent_revision_ref: Option<FactRevisionRef>,
+    claim_revision_refs: Vec<ClaimRevisionRef>,
+    evidence_refs: Vec<EvidenceRef>,
+    provenance_refs: Vec<ProvenanceRef>,
+    scope_ref: ScopeRef,
+    attestor_ref: AttestorRef,
+    authorization_decision_ref: AuthorizationDecisionRef,
+    attestation_method_id: String,
+    attestation_method_version: String,
+    outcome: FactOutcome,
+    rationale: String,
+    canonical_commit_ref: CanonicalCommitRef,
+    correction_or_revocation_reason: Option<String>,
+}
+
+impl TryFrom<FactRevisionWire> for FactRevision {
+    type Error = DomainError;
+    fn try_from(w: FactRevisionWire) -> Result<Self, Self::Error> {
+        let rev = Self {
+            fact_ref: w.fact_ref,
+            revision_ref: w.revision_ref,
+            parent_revision_ref: w.parent_revision_ref,
+            claim_revision_refs: w.claim_revision_refs,
+            evidence_refs: w.evidence_refs,
+            provenance_refs: w.provenance_refs,
+            scope_ref: w.scope_ref,
+            attestor_ref: w.attestor_ref,
+            authorization_decision_ref: w.authorization_decision_ref,
+            attestation_method_id: w.attestation_method_id,
+            attestation_method_version: w.attestation_method_version,
+            outcome: w.outcome,
+            rationale: w.rationale,
+            canonical_commit_ref: w.canonical_commit_ref,
+            correction_or_revocation_reason: w.correction_or_revocation_reason,
+        };
+        rev.validate()?;
+        Ok(rev)
+    }
 }
 impl FactRevision {
     #[allow(clippy::too_many_arguments)]
@@ -1061,11 +1836,19 @@ impl FactRevision {
         if self.provenance_refs.is_empty() {
             return Err(DomainError::MissingFactProvenance);
         }
-        // Presence gate, not authenticity: `Absent` means nobody recorded a decision, which
-        // is exactly what DM2-06 says must not publish. `PendingI`/`Issued` pass because
-        // presence is all this gate can check; proving issuance is `B-P2-XO-01`.
-        if self.authorization_decision_ref.is_absent() {
+        // Publication gate: reject Absent, Pending, Unbound, and non-Approved decisions.
+        if !self.authorization_decision_ref.is_approved() {
             return Err(DomainError::MissingAuthorizationDecision);
+        }
+        // Publication gate: reject Pending attestor placeholder.
+        if self.attestor_ref.is_pending() {
+            return Err(DomainError::MissingAuthorizationDecision);
+        }
+        // Publication gate: reject Pending canonical commit placeholder.
+        if self.canonical_commit_ref.is_pending() {
+            return Err(DomainError::InvalidCanonicalCommitField(
+                "canonical_commit_ref",
+            ));
         }
         self.claim_revision_refs
             .iter()
@@ -1499,13 +2282,13 @@ mod tests {
             vec![evidence.clone()],
             vec![provenance.clone()],
             scope("s"),
-            AttestorRef::pending_i(),
-            AuthorizationDecisionRef::pending_i(),
+            issued_attestor_ref(),
+            approved_authorization_decision_ref(),
             "method".into(),
             "v1".into(),
             FactOutcome::Attested,
             "reason".into(),
-            CanonicalCommitRef::pending_d(),
+            issued_canonical_commit_ref(),
             None,
         )
         .unwrap();
@@ -1525,13 +2308,13 @@ mod tests {
             vec![EvidenceRef::new("e1").unwrap()],
             vec![ProvenanceRef::new("p1").unwrap()],
             scope("s"),
-            AttestorRef::pending_i(),
-            AuthorizationDecisionRef::pending_i(),
+            issued_attestor_ref(),
+            approved_authorization_decision_ref(),
             "method".into(),
             "v1".into(),
             FactOutcome::Attested,
             "initial".into(),
-            CanonicalCommitRef::pending_d(),
+            issued_canonical_commit_ref(),
             None,
         )
         .unwrap();
@@ -1543,13 +2326,13 @@ mod tests {
             vec![EvidenceRef::new("e2").unwrap()],
             vec![ProvenanceRef::new("p2").unwrap()],
             scope("s"),
-            AttestorRef::pending_i(),
-            AuthorizationDecisionRef::pending_i(),
+            issued_attestor_ref(),
+            approved_authorization_decision_ref(),
             "method".into(),
             "v1".into(),
             FactOutcome::Corrected,
             "corrected".into(),
-            CanonicalCommitRef::pending_d(),
+            issued_canonical_commit_ref(),
             Some("correction".into()),
         )
         .unwrap();
@@ -1587,13 +2370,13 @@ mod tests {
             vec![EvidenceRef::new("evidence").unwrap()],
             vec![ProvenanceRef::new("provenance").unwrap()],
             scope("s"),
-            AttestorRef::pending_i(),
-            AuthorizationDecisionRef::pending_i(),
+            issued_attestor_ref(),
+            approved_authorization_decision_ref(),
             "review".into(),
             "1".into(),
             FactOutcome::Attested,
             "attested against claim-r1".into(),
-            CanonicalCommitRef::pending_d(),
+            issued_canonical_commit_ref(),
             None,
         )
         .unwrap();
@@ -2196,6 +2979,37 @@ mod tests {
         .unwrap()
     }
 
+    fn issued_attestor_ref() -> AttestorRef {
+        AttestorRef::from_issued_data(AttestorData {
+            attestation_id: OpaqueId::new("att-test-1").unwrap(),
+            issuer: IssuerId::new(I_DEV_BASELINE_ATTESTOR).unwrap(),
+            subject_digest: OpaqueId::new("a".repeat(64)).unwrap(),
+            issued_at: "2026-01-01T00:00:00Z".into(),
+        })
+        .unwrap()
+    }
+
+    fn approved_authorization_decision_ref() -> AuthorizationDecisionRef {
+        AuthorizationDecisionRef::from_issued_data(AuthorizationDecisionData {
+            decision_id: OpaqueId::new("dec-test-1").unwrap(),
+            issuer: IssuerId::new(I_DEV_BASELINE_ISSUER).unwrap(),
+            subject_digest: OpaqueId::new("b".repeat(64)).unwrap(),
+            issued_at: "2026-01-01T00:00:00Z".into(),
+            decision_kind: AuthorizationDecisionKind::Approved,
+        })
+        .unwrap()
+    }
+
+    fn issued_canonical_commit_ref() -> CanonicalCommitRef {
+        CanonicalCommitRef::from_issued_data(CanonicalCommitData {
+            commit_id: OpaqueId::new("commit-test-1").unwrap(),
+            issuer: IssuerId::new(DEV_BASELINE_ISSUER).unwrap(),
+            subject_digest: OpaqueId::new("c".repeat(64)).unwrap(),
+            issued_at: "2026-01-01T00:00:00Z".into(),
+        })
+        .unwrap()
+    }
+
     fn fact_revision_fixture() -> FactRevision {
         FactRevision::initial(
             FactRef::new("fact-1").unwrap(),
@@ -2204,13 +3018,13 @@ mod tests {
             vec![EvidenceRef::new("evidence-1").unwrap()],
             vec![ProvenanceRef::new("provenance-1").unwrap()],
             scope("s1"),
-            AttestorRef::pending_i(),
-            AuthorizationDecisionRef::pending_i(),
+            issued_attestor_ref(),
+            approved_authorization_decision_ref(),
             "independent_review".into(),
             "1.0".into(),
             FactOutcome::Attested,
             "reviewed exact claim revision".into(),
-            CanonicalCommitRef::pending_d(),
+            issued_canonical_commit_ref(),
             None,
         )
         .unwrap()
@@ -2226,8 +3040,7 @@ mod tests {
     #[test]
     fn claim_ref_rejects_empty_id() {
         assert_eq!(ClaimRef::new(""), Err(DomainError::EmptyId));
-        let decoded: ClaimRef = serde_json::from_str("\"\"").unwrap();
-        assert_eq!(decoded.validate(), Err(DomainError::EmptyId));
+        assert!(serde_json::from_str::<ClaimRef>("\"\"").is_err());
     }
 
     #[test]
@@ -2240,8 +3053,7 @@ mod tests {
     #[test]
     fn claim_revision_ref_rejects_empty_id() {
         assert_eq!(ClaimRevisionRef::new(""), Err(DomainError::EmptyId));
-        let decoded: ClaimRevisionRef = serde_json::from_str("\"\"").unwrap();
-        assert_eq!(decoded.validate(), Err(DomainError::EmptyId));
+        assert!(serde_json::from_str::<ClaimRevisionRef>("\"\"").is_err());
     }
 
     #[test]
@@ -2255,8 +3067,7 @@ mod tests {
     #[test]
     fn fact_ref_rejects_empty_id() {
         assert_eq!(FactRef::new(""), Err(DomainError::EmptyId));
-        let decoded: FactRef = serde_json::from_str("\"\"").unwrap();
-        assert_eq!(decoded.validate(), Err(DomainError::EmptyId));
+        assert!(serde_json::from_str::<FactRef>("\"\"").is_err());
     }
 
     #[test]
@@ -2270,8 +3081,7 @@ mod tests {
     #[test]
     fn fact_revision_ref_rejects_empty_id() {
         assert_eq!(FactRevisionRef::new(""), Err(DomainError::EmptyId));
-        let decoded: FactRevisionRef = serde_json::from_str("\"\"").unwrap();
-        assert_eq!(decoded.validate(), Err(DomainError::EmptyId));
+        assert!(serde_json::from_str::<FactRevisionRef>("\"\"").is_err());
     }
 
     #[test]
@@ -2311,9 +3121,7 @@ mod tests {
             Err(DomainError::EmptyRequiredField("scope_refs"))
         );
 
-        let mut empty_claim_reference = claim_revision_fixture();
-        empty_claim_reference.claim_ref = serde_json::from_str("\"\"").unwrap();
-        assert_eq!(empty_claim_reference.validate(), Err(DomainError::EmptyId));
+        assert!(serde_json::from_str::<ClaimRef>("\"\"").is_err());
 
         let mut empty_subject = claim_revision_fixture();
         empty_subject.subject.clear();
@@ -2322,9 +3130,7 @@ mod tests {
             Err(DomainError::EmptyRequiredField("subject"))
         );
 
-        let mut empty_evidence_ref = claim_revision_fixture();
-        empty_evidence_ref.evidence_refs = vec![serde_json::from_str("\"\"").unwrap()];
-        assert_eq!(empty_evidence_ref.validate(), Err(DomainError::EmptyId));
+        assert!(serde_json::from_str::<EvidenceRef>("\"\"").is_err());
     }
 
     #[test]
@@ -2335,10 +3141,7 @@ mod tests {
             revision.claim_revision_refs(),
             &[ClaimRevisionRef::new("claim-revision-1").unwrap()]
         );
-        assert_eq!(
-            revision.authorization_decision_ref,
-            AuthorizationDecisionRef::pending_i()
-        );
+        assert!(revision.authorization_decision_ref.is_approved());
         assert_eq!(revision.fact_ref().as_str(), "fact-1");
     }
 
@@ -2367,9 +3170,7 @@ mod tests {
             Err(DomainError::EmptyRequiredField("namespace_key"))
         );
 
-        let mut empty_claim_reference = fact_revision_fixture();
-        empty_claim_reference.claim_revision_refs = vec![serde_json::from_str("\"\"").unwrap()];
-        assert_eq!(empty_claim_reference.validate(), Err(DomainError::EmptyId));
+        assert!(serde_json::from_str::<ClaimRevisionRef>("\"\"").is_err());
 
         // An empty authorization ID is no longer representable by this unit placeholder
         // (and there is no string constructor); the public pending value is covered separately.
@@ -2389,19 +3190,44 @@ mod tests {
     }
 
     #[test]
-    fn fact_with_placeholder_attestor_validates_today() {
-        let revision = fact_revision_fixture();
-        assert_eq!(revision.attestor_ref, AttestorRef::pending_i());
+    fn fact_with_placeholder_attestor_authorization_or_commit_is_rejected() {
+        let mut pending_attestor = fact_revision_fixture();
+        pending_attestor.attestor_ref = AttestorRef::pending_i();
         assert_eq!(
-            revision.authorization_decision_ref,
-            AuthorizationDecisionRef::pending_i()
+            pending_attestor.validate(),
+            Err(DomainError::MissingAuthorizationDecision)
         );
+
+        let mut pending_auth = fact_revision_fixture();
+        pending_auth.authorization_decision_ref = AuthorizationDecisionRef::pending_i();
         assert_eq!(
-            revision.canonical_commit_ref,
-            CanonicalCommitRef::pending_d()
+            pending_auth.validate(),
+            Err(DomainError::MissingAuthorizationDecision)
         );
-        // Known temporary compromise: structural validation currently accepts the placeholders.
-        assert!(revision.validate().is_ok());
+
+        let mut denied_auth = fact_revision_fixture();
+        denied_auth.authorization_decision_ref =
+            AuthorizationDecisionRef::from_issued_data(AuthorizationDecisionData {
+                decision_id: OpaqueId::new("dec-denied").unwrap(),
+                issuer: IssuerId::new(I_DEV_BASELINE_ISSUER).unwrap(),
+                subject_digest: OpaqueId::new("d".repeat(64)).unwrap(),
+                issued_at: "2026-01-01T00:00:00Z".into(),
+                decision_kind: AuthorizationDecisionKind::Denied,
+            })
+            .unwrap();
+        assert_eq!(
+            denied_auth.validate(),
+            Err(DomainError::MissingAuthorizationDecision)
+        );
+
+        let mut pending_commit = fact_revision_fixture();
+        pending_commit.canonical_commit_ref = CanonicalCommitRef::pending_d();
+        assert_eq!(
+            pending_commit.validate(),
+            Err(DomainError::InvalidCanonicalCommitField(
+                "canonical_commit_ref"
+            ))
+        );
     }
 
     #[test]

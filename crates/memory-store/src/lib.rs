@@ -800,7 +800,9 @@ mod tests {
                 .get_mut(memory_id.as_str())
                 .ok_or(StorageError::NotFoundOrNotVisible)?;
 
-            memory.lifecycle_state = MemoryLifecycle::Forgotten;
+            memory
+                .transition_lifecycle(MemoryLifecycle::Forgotten)
+                .map_err(|_| StorageError::InvalidSchema)?;
 
             Ok(sequence)
         }
@@ -911,17 +913,17 @@ mod tests {
         }
     }
     fn memory() -> Memory {
-        Memory {
-            memory_id: id("m1"),
-            memory_kind: "semantic".into(),
-            scope_refs: vec![scope()],
-            current_version_id: None,
-            lifecycle_state: MemoryLifecycle::Candidate,
-            retention_class: "default".into(),
-            sensitivity: "normal".into(),
-            created_at: "now".into(),
-            updated_at: "now".into(),
-        }
+        Memory::from_parts_unchecked(
+            id("m1"),
+            "semantic".into(),
+            vec![scope()],
+            None,
+            MemoryLifecycle::Candidate,
+            "default".into(),
+            "normal".into(),
+            "now".into(),
+            "now".into(),
+        )
     }
     fn revision(idv: &str, n: u64, parent: Option<&str>) -> MemoryRevision {
         MemoryRevision {
@@ -1144,7 +1146,9 @@ mod tests {
     fn read_memory_round_trips_memory_and_current_version_pointer() {
         let mut store = MemoryStore::new(FakeStorage::default());
         let mut original = memory();
-        original.lifecycle_state = MemoryLifecycle::Active;
+        original
+            .transition_lifecycle(MemoryLifecycle::Active)
+            .unwrap();
         store.create_memory(original.clone(), &[scope()]).unwrap();
         store
             .write_revision(
@@ -1161,7 +1165,7 @@ mod tests {
 
         let loaded = store.read_memory(&id("m1"), &[scope()]).unwrap().unwrap();
         assert_eq!(loaded.memory_id, original.memory_id);
-        assert_eq!(loaded.lifecycle_state, MemoryLifecycle::Active);
+        assert_eq!(loaded.lifecycle_state(), MemoryLifecycle::Active);
         assert_eq!(loaded.current_version_id, Some(id("v1")));
     }
 
@@ -1231,11 +1235,12 @@ mod tests {
     fn memory_store_reads_lifecycle_metadata_without_a_current_version() {
         let mut store = MemoryStore::new(FakeStorage::default());
         let mut item = memory();
-        item.lifecycle_state = MemoryLifecycle::Archived;
+        item.transition_lifecycle(MemoryLifecycle::Archived)
+            .unwrap();
         store.create_memory(item, &[scope()]).unwrap();
 
         let loaded = store.read_memory(&id("m1"), &[scope()]).unwrap().unwrap();
-        assert_eq!(loaded.lifecycle_state, MemoryLifecycle::Archived);
+        assert_eq!(loaded.lifecycle_state(), MemoryLifecycle::Archived);
         assert_eq!(loaded.current_version_id, None);
     }
 

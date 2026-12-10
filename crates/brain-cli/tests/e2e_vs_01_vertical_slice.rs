@@ -86,17 +86,17 @@ fn commit_memory(
         content_digest: content_digest.clone(),
         schema_version: "1".into(),
     };
-    let memory = Memory {
-        memory_id: memory_id.clone(),
-        memory_kind: "fact".to_owned(),
-        scope_refs: vec![scope_ref.clone()],
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Active,
-        retention_class: "standard".to_owned(),
-        sensitivity: "normal".to_owned(),
-        created_at: now.clone(),
-        updated_at: now,
-    };
+    let memory = Memory::from_parts_unchecked(
+        memory_id.clone(),
+        "fact".to_owned(),
+        vec![scope_ref.clone()],
+        None,
+        MemoryLifecycle::Active,
+        "standard".to_owned(),
+        "normal".to_owned(),
+        now.clone(),
+        now,
+    );
     let request = CommitRequest {
         memory_id,
         expected_current_version: None,

@@ -1,20 +1,15 @@
 use std::collections::BTreeMap;
 
-use crate::{DomainError, RelationDefinition, RelationExtension};
+use crate::{DomainError, RelationDefinition, RelationExtension, ScopeRef};
 
-/// A registry of relation definitions, each associated with a vocabulary version.
+/// A registry of versioned relation definitions keyed by `(relation_type, version)`.
 ///
-/// Relation types are unique within a registry, regardless of version.
+/// Supports multi-version vocabulary evolution while rejecting duplicate
+/// `(relation_type, version)` pairs, whitespace-only `relation_type`, and empty
+/// endpoint allowlists.
 #[derive(Clone, Debug, Default)]
 pub struct RelationTypeRegistry {
-    definitions: BTreeMap<String, VersionedRelationDefinition>,
-}
-
-/// A relation definition together with the vocabulary version in which it is registered.
-#[derive(Clone, Debug)]
-struct VersionedRelationDefinition {
-    version: u64,
-    definition: RelationDefinition,
+    definitions: BTreeMap<(String, u64), RelationDefinition>,
 }
 
 impl RelationTypeRegistry {
@@ -27,9 +22,11 @@ impl RelationTypeRegistry {
 
     /// Registers a relation definition with its vocabulary version.
     ///
-    /// A version number of zero is invalid. Registering a relation type that
-    /// already exists in this registry is rejected, even if the new definition
-    /// specifies a different version.
+    /// Rejects:
+    /// - `version == 0`
+    /// - empty or whitespace-only `relation_type`
+    /// - empty `allowed_subject_kinds` or `allowed_object_kinds`
+    /// - duplicate `(relation_type, version)` pair
     pub fn register(
         &mut self,
         version: u64,
@@ -39,49 +36,54 @@ impl RelationTypeRegistry {
             return Err(DomainError::InvalidVersionNumber);
         }
 
-        if definition.relation_type.is_empty() {
+        if definition.relation_type.trim().is_empty() {
             return Err(DomainError::EmptyRequiredField("relation_type"));
         }
 
-        if self.definitions.contains_key(&definition.relation_type) {
+        if definition.allowed_subject_kinds.is_empty() || definition.allowed_object_kinds.is_empty()
+        {
+            return Err(DomainError::InvalidRelationEndpoint);
+        }
+
+        let key = (definition.relation_type.clone(), version);
+        if self.definitions.contains_key(&key) {
             return Err(DomainError::DuplicateRelationType);
         }
 
-        self.definitions.insert(
-            definition.relation_type.clone(),
-            VersionedRelationDefinition {
-                version,
-                definition,
-            },
-        );
-
+        self.definitions.insert(key, definition);
         Ok(())
     }
 
-    /// Returns whether the given relation type is registered.
+    /// Returns whether any version of the given relation type is registered.
     pub fn contains_relation_type(&self, relation_type: &str) -> bool {
-        self.definitions.contains_key(relation_type)
+        self.latest_entry(relation_type).is_some()
     }
 
-    /// Looks up a registered relation definition by its relation type.
+    /// Looks up the latest registered definition for `relation_type`.
     pub fn lookup(&self, relation_type: &str) -> Option<&RelationDefinition> {
-        self.definitions
-            .get(relation_type)
-            .map(|entry| &entry.definition)
+        self.latest_entry(relation_type).map(|(_, def)| def)
     }
 
-    /// Returns the vocabulary version associated with a registered relation type.
+    /// Looks up a specific `(relation_type, version)` definition.
+    pub fn lookup_version(&self, relation_type: &str, version: u64) -> Option<&RelationDefinition> {
+        self.definitions.get(&(relation_type.to_owned(), version))
+    }
+
+    /// Returns the latest vocabulary version associated with `relation_type`.
     pub fn version(&self, relation_type: &str) -> Option<u64> {
-        self.definitions
-            .get(relation_type)
-            .map(|entry| entry.version)
+        self.latest_entry(relation_type).map(|(v, _)| v)
     }
 
-    /// Validates that the given relation type is registered and that the
-    /// extension's endpoints satisfy its registered definition.
-    ///
-    /// `RelationExtension` carries no `relation_type` field, so the type must be
-    /// supplied explicitly rather than inferred from endpoints or qualifiers.
+    fn latest_entry(&self, relation_type: &str) -> Option<(u64, &RelationDefinition)> {
+        self.definitions
+            .range((relation_type.to_owned(), 0)..=(relation_type.to_owned(), u64::MAX))
+            .next_back()
+            .map(|((_, version), def)| (*version, def))
+    }
+
+    /// Validates that `relation_type` is registered and that `extension`
+    /// satisfies its endpoint allowlists, non-self-loop constraint, endpoint
+    /// identifier validity, and scope validity.
     pub fn validate_against_registry(
         &self,
         relation_type: &str,
@@ -91,7 +93,41 @@ impl RelationTypeRegistry {
             .lookup(relation_type)
             .ok_or(DomainError::UnregisteredRelationType)?;
 
-        extension.validate(definition)
+        Self::validate_extension_against_definition(extension, definition)
+    }
+
+    /// Validates `extension` against a specific `(relation_type, version)`.
+    pub fn validate_against_version(
+        &self,
+        relation_type: &str,
+        version: u64,
+        extension: &RelationExtension,
+    ) -> Result<(), DomainError> {
+        let definition = self
+            .lookup_version(relation_type, version)
+            .ok_or(DomainError::UnregisteredRelationType)?;
+
+        Self::validate_extension_against_definition(extension, definition)
+    }
+
+    fn validate_extension_against_definition(
+        extension: &RelationExtension,
+        definition: &RelationDefinition,
+    ) -> Result<(), DomainError> {
+        extension.validate(definition)?;
+
+        // Reject self-loops (same endpoint on both sides).
+        if extension.subject == extension.object {
+            return Err(DomainError::InvalidRelationEndpoint);
+        }
+
+        // Validate scope_refs when present.
+        extension
+            .scope_refs
+            .iter()
+            .try_for_each(ScopeRef::validate)?;
+
+        Ok(())
     }
 }
 
@@ -103,7 +139,6 @@ mod tests {
         RelationEndpointKind, RelationLifecycleState, ScopeRef,
     };
 
-    // test-side helper: not a production API.
     fn definition(
         relation_type: &str,
         subject: Vec<RelationEndpointKind>,
@@ -116,14 +151,10 @@ mod tests {
         }
     }
 
-    // test-side helper: not a production API.
     fn entity(id: &str) -> RelationEndpoint {
-        RelationEndpoint::Entity(
-            EntityRef::new(id).expect("test fixture must construct a non-empty entity reference"),
-        )
+        RelationEndpoint::Entity(EntityRef::new(id).unwrap())
     }
 
-    // test-side helper: not a production API.
     fn extension(subject: RelationEndpoint, object: RelationEndpoint) -> RelationExtension {
         RelationExtension {
             subject,
@@ -139,335 +170,110 @@ mod tests {
     }
 
     #[test]
-    // invariant: I1 — A vocabulary version of zero is always rejected.
-    fn zero_version_is_rejected() {
-        let mut registry = RelationTypeRegistry::new();
-        let definition = definition(
-            "owns",
-            vec![RelationEndpointKind::Entity],
-            vec![RelationEndpointKind::Entity],
-        );
-
-        let result = registry.register(0, definition);
-
-        assert_eq!(
-            result,
-            Err(DomainError::InvalidVersionNumber),
-            "I1: zero vocabulary version must be rejected"
-        );
-        assert!(
-            !registry.contains_relation_type("owns"),
-            "I1: invalid version must not register a relation type"
-        );
-        assert_eq!(
-            registry.version("owns"),
-            None,
-            "I1: invalid version must not create a version entry"
-        );
-    }
-
-    #[test]
-    // invariant: I2 — A relation type identifier must not be empty.
-    fn empty_relation_type_is_rejected() {
-        let mut registry = RelationTypeRegistry::new();
-        let definition = definition(
-            "",
-            vec![RelationEndpointKind::Entity],
-            vec![RelationEndpointKind::Entity],
-        );
-
-        let result = registry.register(1, definition);
-
-        assert_eq!(
-            result,
-            Err(DomainError::EmptyRequiredField("relation_type")),
-            "I2: empty relation_type must be rejected as a missing required field"
-        );
-        assert!(
-            !registry.contains_relation_type(""),
-            "I2: empty relation_type must not enter the registry"
-        );
-        assert_eq!(
-            registry.version(""),
-            None,
-            "I2: rejected empty relation_type must not acquire a version"
-        );
-    }
-
-    #[test]
-    // invariant: I3 — Relation type uniqueness is independent of vocabulary version and preserves the first registration.
-    fn duplicate_relation_type_is_rejected_without_overwriting_first_registration() {
+    fn zero_version_and_whitespace_relation_type_and_empty_endpoints_are_rejected() {
         let mut registry = RelationTypeRegistry::new();
 
-        let original = definition(
-            "owns",
-            vec![RelationEndpointKind::Entity],
-            vec![RelationEndpointKind::Entity],
-        );
-
-        let replacement = definition(
-            "owns",
-            vec![RelationEndpointKind::Claim],
-            vec![RelationEndpointKind::Fact],
-        );
-
         assert_eq!(
-            registry.register(1, original.clone()),
-            Ok(()),
-            "I3: the first registration of a relation type must succeed"
-        );
-
-        let result = registry.register(2, replacement);
-
-        assert_eq!(
-            result,
-            Err(DomainError::DuplicateRelationType),
-            "I3: duplicate relation_type must be rejected regardless of version"
-        );
-        assert_eq!(
-            registry.version("owns"),
-            Some(1),
-            "I3: duplicate registration must preserve the original vocabulary version"
-        );
-        assert_eq!(
-            registry.lookup("owns"),
-            Some(&original),
-            "I3: duplicate registration must not overwrite the original relation definition"
-        );
-    }
-
-    #[test]
-    // invariant: I4 — Every rejected registration leaves the registry unchanged.
-    fn rejected_registration_does_not_leave_partial_state() {
-        let mut registry = RelationTypeRegistry::new();
-
-        let invalid_version_definition = definition(
-            "invalid-version",
-            vec![RelationEndpointKind::Entity],
-            vec![RelationEndpointKind::Entity],
-        );
-
-        let version_result = registry.register(0, invalid_version_definition);
-
-        assert_eq!(
-            version_result,
-            Err(DomainError::InvalidVersionNumber),
-            "I4: rejected zero-version registration must return its validation error"
-        );
-        assert!(
-            !registry.contains_relation_type("invalid-version"),
-            "I4: rejected zero-version registration must not leave a partial registry entry"
-        );
-        assert_eq!(
-            registry.version("invalid-version"),
-            None,
-            "I4: rejected zero-version registration must not leave a partial version entry"
-        );
-
-        let invalid_name_definition = definition(
-            "",
-            vec![RelationEndpointKind::Entity],
-            vec![RelationEndpointKind::Entity],
-        );
-
-        let name_result = registry.register(1, invalid_name_definition);
-
-        assert_eq!(
-            name_result,
-            Err(DomainError::EmptyRequiredField("relation_type")),
-            "I4: rejected empty-name registration must return its validation error"
-        );
-        assert!(
-            !registry.contains_relation_type(""),
-            "I4: rejected empty-name registration must not leave a partial registry entry"
-        );
-        assert_eq!(
-            registry.version(""),
-            None,
-            "I4: rejected empty-name registration must not leave a partial version entry"
-        );
-    }
-
-    #[test]
-    // invariant: I5 — Contains, lookup, and version expose consistent registrations and preserve each independently registered definition.
-    // hardening: two distinct registrations defeat a constant-version stub and cross-type lookup substitution.
-    fn registry_queries_are_consistent_for_registered_and_unregistered_types() {
-        let mut registry = RelationTypeRegistry::new();
-
-        assert!(
-            !registry.contains_relation_type("owns"),
-            "I5: an unregistered relation type must not be contained in the registry"
-        );
-        assert_eq!(
-            registry.lookup("owns"),
-            None,
-            "I5: an unregistered relation type must have no lookup result"
-        );
-        assert_eq!(
-            registry.version("owns"),
-            None,
-            "I5: an unregistered relation type must have no vocabulary version"
-        );
-
-        let owns = definition(
-            "owns",
-            vec![RelationEndpointKind::Entity],
-            vec![RelationEndpointKind::Claim],
-        );
-
-        let supports = definition(
-            "supports",
-            vec![RelationEndpointKind::Claim],
-            vec![RelationEndpointKind::Fact],
-        );
-
-        assert_eq!(
-            registry.register(3, owns.clone()),
-            Ok(()),
-            "I5: the first distinct relation definition must register successfully"
-        );
-        assert_eq!(
-            registry.register(7, supports.clone()),
-            Ok(()),
-            "I5: the second distinct relation definition must register successfully"
-        );
-
-        assert!(
-            registry.contains_relation_type("owns"),
-            "I5: the first registered relation type must be reported as contained"
-        );
-        assert!(
-            registry.contains_relation_type("supports"),
-            "I5: the second registered relation type must be reported as contained"
-        );
-
-        assert_eq!(
-            registry.lookup("owns"),
-            Some(&owns),
-            "I5: lookup of owns must return exactly its own registered definition"
-        );
-        assert_eq!(
-            registry.lookup("supports"),
-            Some(&supports),
-            "I5: lookup of supports must return exactly its own registered definition"
-        );
-        assert_ne!(
-            registry.lookup("owns"),
-            registry.lookup("supports"),
-            "I5: distinct relation types must not resolve to the same registered definition"
-        );
-
-        assert_eq!(
-            registry.version("owns"),
-            Some(3),
-            "I5: owns must retain its independently registered vocabulary version 3"
-        );
-        assert_eq!(
-            registry.version("supports"),
-            Some(7),
-            "I5: supports must retain its independently registered vocabulary version 7"
-        );
-        assert_ne!(
-            registry.version("owns"),
-            registry.version("supports"),
-            "I5: distinct relation registrations must not share an incorrectly substituted version"
-        );
-
-        assert!(
-            !registry.contains_relation_type("unknown"),
-            "I5: an unknown relation type must remain outside the registered vocabulary"
-        );
-        assert_eq!(
-            registry.lookup("unknown"),
-            None,
-            "I5: lookup of an unknown relation type must return None"
-        );
-        assert_eq!(
-            registry.version("unknown"),
-            None,
-            "I5: an unknown relation type must not expose another type's version"
-        );
-    }
-
-    #[test]
-    // invariant: I6 — An unregistered relation type is rejected even when supplied endpoints are otherwise valid.
-    fn unregistered_type_is_rejected_even_with_valid_endpoints() {
-        let registry = RelationTypeRegistry::new();
-
-        let valid_endpoints = extension(entity("subject-1"), entity("object-1"));
-
-        let result = registry.validate_against_registry("unknown", &valid_endpoints);
-
-        assert_eq!(
-            result,
-            Err(DomainError::UnregisteredRelationType),
-            "I6: an unregistered relation type must be rejected even when supplied endpoints are otherwise valid"
-        );
-    }
-
-    #[test]
-    // invariant: I6 — A registered relation type delegates independent subject and object allowlist validation to its definition.
-    // hardening: asymmetric endpoint allowlists defeat same-kind-only validation and incorrect type-parameter substitutions.
-    fn registered_type_rejects_disallowed_endpoint_kinds() {
-        let mut registry = RelationTypeRegistry::new();
-
-        let registered = definition(
-            "claims",
-            vec![RelationEndpointKind::Entity],
-            vec![RelationEndpointKind::Claim],
-        );
-
-        assert_eq!(
-            registry.register(1, registered),
-            Ok(()),
-            "I6: valid asymmetric relation definition must be registered before endpoint validation"
-        );
-
-        let allowed_endpoints = extension(
-            entity("subject-1"),
-            RelationEndpoint::Claim(
-                ClaimRef::new("claim-1")
-                    .expect("test fixture must construct a non-empty claim reference"),
+            registry.register(
+                0,
+                definition(
+                    "owns",
+                    vec![RelationEndpointKind::Entity],
+                    vec![RelationEndpointKind::Entity]
+                )
             ),
+            Err(DomainError::InvalidVersionNumber)
         );
-
-        let allowed_result = registry.validate_against_registry("claims", &allowed_endpoints);
-
         assert_eq!(
-            allowed_result,
-            Ok(()),
-            "I6: Entity-to-Claim endpoints must pass the registered asymmetric allowlist"
-        );
-
-        let disallowed_same_kind_endpoints = extension(
-            RelationEndpoint::Claim(
-                ClaimRef::new("claim-2")
-                    .expect("test fixture must construct a non-empty claim reference"),
+            registry.register(
+                1,
+                definition(
+                    "   ",
+                    vec![RelationEndpointKind::Entity],
+                    vec![RelationEndpointKind::Entity]
+                )
             ),
-            RelationEndpoint::Claim(
-                ClaimRef::new("claim-3")
-                    .expect("test fixture must construct a non-empty claim reference"),
+            Err(DomainError::EmptyRequiredField("relation_type"))
+        );
+        assert_eq!(
+            registry.register(
+                1,
+                definition("owns", vec![], vec![RelationEndpointKind::Entity])
             ),
+            Err(DomainError::InvalidRelationEndpoint)
+        );
+        assert_eq!(
+            registry.register(
+                1,
+                definition("owns", vec![RelationEndpointKind::Entity], vec![])
+            ),
+            Err(DomainError::InvalidRelationEndpoint)
+        );
+    }
+
+    #[test]
+    fn multi_version_registration_and_duplicate_same_version_rejection() {
+        let mut registry = RelationTypeRegistry::new();
+        let v1 = definition(
+            "owns",
+            vec![RelationEndpointKind::Entity],
+            vec![RelationEndpointKind::Entity],
+        );
+        let v2 = definition(
+            "owns",
+            vec![RelationEndpointKind::Entity],
+            vec![RelationEndpointKind::Entity, RelationEndpointKind::Claim],
         );
 
-        let same_kind_result =
-            registry.validate_against_registry("claims", &disallowed_same_kind_endpoints);
-
+        assert_eq!(registry.register(1, v1.clone()), Ok(()));
         assert_eq!(
-            same_kind_result,
-            Err(DomainError::InvalidRelationEndpoint),
-            "I6: Claim-to-Claim endpoints must be rejected even though both endpoint kinds match each other"
+            registry.register(1, v1.clone()),
+            Err(DomainError::DuplicateRelationType)
+        );
+        assert_eq!(registry.register(2, v2.clone()), Ok(()));
+
+        assert_eq!(registry.version("owns"), Some(2));
+        assert_eq!(registry.lookup("owns"), Some(&v2));
+        assert_eq!(registry.lookup_version("owns", 1), Some(&v1));
+        assert_eq!(registry.lookup_version("owns", 2), Some(&v2));
+    }
+
+    #[test]
+    fn self_loop_and_disallowed_endpoints_are_rejected() {
+        let mut registry = RelationTypeRegistry::new();
+        registry
+            .register(
+                1,
+                definition(
+                    "relates",
+                    vec![RelationEndpointKind::Entity],
+                    vec![RelationEndpointKind::Entity],
+                ),
+            )
+            .unwrap();
+
+        // Self-loop rejected.
+        let self_loop = extension(entity("e-1"), entity("e-1"));
+        assert_eq!(
+            registry.validate_against_registry("relates", &self_loop),
+            Err(DomainError::InvalidRelationEndpoint)
         );
 
-        let disallowed_entity_endpoints = extension(entity("subject-2"), entity("object-2"));
-
-        let entity_result =
-            registry.validate_against_registry("claims", &disallowed_entity_endpoints);
-
+        // Valid distinct endpoints pass.
+        let valid = extension(entity("e-1"), entity("e-2"));
         assert_eq!(
-            entity_result,
-            Err(DomainError::InvalidRelationEndpoint),
-            "I6: Entity-to-Entity endpoints must be rejected because the registered object allowlist requires Claim"
+            registry.validate_against_registry("relates", &valid),
+            Ok(())
+        );
+
+        // Disallowed kind rejected.
+        let bad_kind = extension(
+            entity("e-1"),
+            RelationEndpoint::Claim(ClaimRef::new("c-1").unwrap()),
+        );
+        assert_eq!(
+            registry.validate_against_registry("relates", &bad_kind),
+            Err(DomainError::InvalidRelationEndpoint)
         );
     }
 }

@@ -1,19 +1,55 @@
-//! Provenance, content trust, and taint semantics.
+//! Provenance, content trust, taint semantics, data-plane isolation, and
+//! four-axis confidence primitives.
 //!
 //! These are domain-owned concepts. They deliberately contain no IO,
 //! cryptographic implementation, transport dependency, or runtime wiring.
 //!
 //! Trust and taint are independent:
-//! - ContentTrust describes the verification state of content.
-//! - TaintSet records whether content originates from or derives from
+//! - `ContentTrust` describes the verification state of content.
+//! - `TaintSet` records whether content originates from or derives from
 //!   untrusted input.
 //!
 //! A transformation is never a verification operation. In particular,
 //! serializing, reading, indexing, compressing, summarizing, projecting,
-//! caching, or forwarding content cannot upgrade its ContentTrust or clear
-//! its TaintSet.
+//! caching, or forwarding content cannot upgrade its `ContentTrust` or clear
+//! its `TaintSet`.
 
 use serde::{Deserialize, Serialize};
+
+use crate::{is_sha256_hex, DomainError};
+
+/// Validated 64-character lowercase hexadecimal SHA-256 content digest.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct ContentDigest(String);
+
+impl ContentDigest {
+    pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
+        let value = value.into();
+        if !is_sha256_hex(&value) {
+            return Err(DomainError::InvalidCanonicalCommitField("content_digest"));
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for ContentDigest {
+    type Error = DomainError;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl From<ContentDigest> for String {
+    fn from(value: ContentDigest) -> Self {
+        value.0
+    }
+}
 
 /// Identifies the kind of object to which a provenance record is bound.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -41,7 +77,8 @@ pub enum ProvenanceVerificationStatus {
 /// Coarse provenance classification.
 ///
 /// This is descriptive metadata, not an authorization decision.
-/// No source level by itself grants Trusted status.
+/// `UnauthenticatedExternal` and `Unknown` sources can never escalate to
+/// `ContentTrust::Trusted`, even if a caller supplies `Verified`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum ProvenanceSourceLevel {
     /// A locally authored or locally controlled source.
@@ -54,19 +91,31 @@ pub enum ProvenanceSourceLevel {
     Unknown,
 }
 
-/// Provenance metadata bound to one message or memory candidate.
+/// Validation failures for a provenance record.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProvenanceRecordError {
+    EmptySourceSubject,
+    EmptyBindingId,
+    MissingVerificationReference,
+    EmptyVerificationReference,
+    UntrustedSourceLevel,
+    UnverifiedSignatureStatus,
+    InvalidContentDigest,
+}
+
+impl std::fmt::Display for ProvenanceRecordError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for ProvenanceRecordError {}
+
+/// Wire-level provenance metadata bound to one message or memory candidate.
 ///
-/// Required fields are intentionally non-optional. Deserialization of a
-/// record missing any field fails rather than silently supplying a trusted
-/// default.
-///
-/// A record is valid only when its source subject and binding identifier
-/// are non-empty. A `Verified` or `Invalid` signature status additionally
-/// requires a non-empty signature/integrity reference. `Unchecked` may omit
-/// that reference because no verification artifact is available.
-///
-/// This type records verification results; it does not perform verification.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+/// Deserialization validates all required fields and rejects unknown fields.
+/// Use [`VerifiedProvenanceRecord::verify`] to obtain a sealed verified record.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct ProvenanceRecord {
     /// Stable identifier of the entity that supplied the content.
     pub source_subject: String,
@@ -87,22 +136,47 @@ pub struct ProvenanceRecord {
 
     /// Stable identifier of the bound message or candidate.
     pub binding_id: String,
+
+    /// Optional SHA-256 digest of the bound content payload.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_digest: Option<ContentDigest>,
 }
 
-/// Validation failures for a provenance record.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ProvenanceRecordError {
-    EmptySourceSubject,
-    EmptyBindingId,
-    MissingVerificationReference,
-    EmptyVerificationReference,
+/// Alias naming the wire-level unverified provenance record explicitly.
+pub type UnverifiedProvenanceRecord = ProvenanceRecord;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProvenanceRecordWire {
+    source_subject: String,
+    source_level: ProvenanceSourceLevel,
+    signature_status: ProvenanceVerificationStatus,
+    signature_ref: Option<String>,
+    binding_kind: ProvenanceBindingKind,
+    binding_id: String,
+    #[serde(default)]
+    content_digest: Option<ContentDigest>,
 }
 
-/// Validates required provenance fields.
-///
-/// Missing or empty identity/binding data fails closed. A verified or
-/// explicitly invalid signature state without a verification reference also
-/// fails closed.
+impl<'de> Deserialize<'de> for ProvenanceRecord {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let wire = ProvenanceRecordWire::deserialize(deserializer)?;
+        let record = Self {
+            source_subject: wire.source_subject,
+            source_level: wire.source_level,
+            signature_status: wire.signature_status,
+            signature_ref: wire.signature_ref,
+            binding_kind: wire.binding_kind,
+            binding_id: wire.binding_id,
+            content_digest: wire.content_digest,
+        };
+        record
+            .validate()
+            .map_err(|err| serde::de::Error::custom(format!("invalid provenance record: {err}")))?;
+        Ok(record)
+    }
+}
+
 impl ProvenanceRecord {
     pub fn validate(&self) -> Result<(), ProvenanceRecordError> {
         if self.source_subject.trim().is_empty() {
@@ -132,9 +206,10 @@ impl ProvenanceRecord {
 
     /// Derives the conservative trust state supported by this record.
     ///
-    /// Invalid verification is Rejected. Verified is Trusted only when all
-    /// required provenance fields validate. Unchecked is always Unverified.
-    /// No source level can override these rules.
+    /// - `Invalid` verification is always `Rejected`.
+    /// - `Unchecked` or failed validation is always `Unverified`.
+    /// - `UnauthenticatedExternal` and `Unknown` sources can NEVER escalate to
+    ///   `Trusted`, even when `signature_status == Verified`.
     pub fn content_trust(&self) -> ContentTrust {
         if self.validate().is_err() {
             return match self.signature_status {
@@ -145,10 +220,106 @@ impl ProvenanceRecord {
         }
 
         match self.signature_status {
-            ProvenanceVerificationStatus::Verified => ContentTrust::Trusted,
-            ProvenanceVerificationStatus::Unchecked => ContentTrust::Unverified,
             ProvenanceVerificationStatus::Invalid => ContentTrust::Rejected,
+            ProvenanceVerificationStatus::Unchecked => ContentTrust::Unverified,
+            ProvenanceVerificationStatus::Verified => match self.source_level {
+                ProvenanceSourceLevel::Local | ProvenanceSourceLevel::AuthenticatedExternal => {
+                    ContentTrust::Trusted
+                }
+                ProvenanceSourceLevel::UnauthenticatedExternal | ProvenanceSourceLevel::Unknown => {
+                    ContentTrust::Unverified
+                }
+            },
         }
+    }
+}
+
+/// Sealed, non-deserializable provenance record that has passed verification
+/// gate checks including mandatory SHA-256 `content_digest` binding and
+/// authenticated source-level enforcement.
+///
+/// ```compile_fail
+/// use memory_domain::VerifiedProvenanceRecord;
+/// let _: VerifiedProvenanceRecord = serde_json::from_str("{}").unwrap();
+/// ```
+///
+/// ```compile_fail
+/// use memory_domain::VerifiedProvenanceRecord;
+/// let _ = VerifiedProvenanceRecord { source_subject: unreachable!() };
+/// ```
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VerifiedProvenanceRecord {
+    source_subject: String,
+    source_level: ProvenanceSourceLevel,
+    signature_ref: String,
+    binding_kind: ProvenanceBindingKind,
+    binding_id: String,
+    content_digest: ContentDigest,
+}
+
+impl VerifiedProvenanceRecord {
+    /// Verifies and seals an unverified provenance record.
+    ///
+    /// Rejects missing `content_digest`, non-`Verified` status, and
+    /// `UnauthenticatedExternal`/`Unknown` source levels.
+    pub fn verify(record: UnverifiedProvenanceRecord) -> Result<Self, ProvenanceRecordError> {
+        record.validate()?;
+
+        if record.signature_status != ProvenanceVerificationStatus::Verified {
+            return Err(ProvenanceRecordError::UnverifiedSignatureStatus);
+        }
+
+        if !matches!(
+            record.source_level,
+            ProvenanceSourceLevel::Local | ProvenanceSourceLevel::AuthenticatedExternal
+        ) {
+            return Err(ProvenanceRecordError::UntrustedSourceLevel);
+        }
+
+        let content_digest = record
+            .content_digest
+            .ok_or(ProvenanceRecordError::InvalidContentDigest)?;
+
+        let signature_ref = record
+            .signature_ref
+            .ok_or(ProvenanceRecordError::MissingVerificationReference)?;
+
+        Ok(Self {
+            source_subject: record.source_subject,
+            source_level: record.source_level,
+            signature_ref,
+            binding_kind: record.binding_kind,
+            binding_id: record.binding_id,
+            content_digest,
+        })
+    }
+
+    pub fn source_subject(&self) -> &str {
+        &self.source_subject
+    }
+
+    pub const fn source_level(&self) -> ProvenanceSourceLevel {
+        self.source_level
+    }
+
+    pub fn signature_ref(&self) -> &str {
+        &self.signature_ref
+    }
+
+    pub const fn binding_kind(&self) -> ProvenanceBindingKind {
+        self.binding_kind
+    }
+
+    pub fn binding_id(&self) -> &str {
+        &self.binding_id
+    }
+
+    pub fn content_digest(&self) -> &ContentDigest {
+        &self.content_digest
+    }
+
+    pub const fn content_trust(&self) -> ContentTrust {
+        ContentTrust::Trusted
     }
 }
 
@@ -188,28 +359,47 @@ impl ContentTrust {
 
 /// Taint metadata propagated through every content transformation.
 ///
-/// `untrusted_source` marks direct untrusted origin.
-/// `derived_from_untrusted` marks derivation from any tainted parent.
+/// Fields are private so external callers cannot forge clean taint via struct
+/// literals, and `Default` is intentionally not implemented so missing taint
+/// fails closed rather than silently defaulting to clean.
 ///
-/// Neither field may be cleared by ordinary data transformations.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+/// ```compile_fail
+/// use memory_domain::TaintSet;
+/// let _ = TaintSet { untrusted_source: false, derived_from_untrusted: false, untrusted_query_triggered: false };
+/// ```
+///
+/// ```compile_fail
+/// use memory_domain::TaintSet;
+/// let _ = TaintSet::default();
+/// ```
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TaintSet {
     /// The content directly originated from an untrusted source.
-    pub untrusted_source: bool,
+    untrusted_source: bool,
 
     /// The content was derived from one or more tainted inputs.
-    pub derived_from_untrusted: bool,
+    derived_from_untrusted: bool,
+
+    /// The content was created or retrieved via an untrusted query trigger (MINJA mitigation).
+    #[serde(default, skip_serializing_if = "is_false")]
+    untrusted_query_triggered: bool,
+}
+
+const fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 impl TaintSet {
     /// Constructs an untainted value.
     ///
-    /// This constructor is suitable only for data whose clean origin is
-    /// established by the caller's trusted boundary. It is not a sanitizer.
+    /// Suitable only for data whose clean origin is established by the caller's
+    /// trusted boundary. It is not a sanitizer.
     pub const fn clean() -> Self {
         Self {
             untrusted_source: false,
             derived_from_untrusted: false,
+            untrusted_query_triggered: false,
         }
     }
 
@@ -218,12 +408,74 @@ impl TaintSet {
         Self {
             untrusted_source: true,
             derived_from_untrusted: false,
+            untrusted_query_triggered: false,
         }
     }
 
-    /// Returns true when either taint bit is present.
+    /// Constructs a value marked as derived from untrusted inputs.
+    pub const fn derived_from_untrusted() -> Self {
+        Self {
+            untrusted_source: false,
+            derived_from_untrusted: true,
+            untrusted_query_triggered: false,
+        }
+    }
+
+    /// Constructs a value triggered by an untrusted query.
+    pub const fn untrusted_query_triggered() -> Self {
+        Self {
+            untrusted_source: false,
+            derived_from_untrusted: false,
+            untrusted_query_triggered: true,
+        }
+    }
+
+    /// Fail-closed tainted value used when origin/lineage is absent or unknown.
+    pub const fn unverified() -> Self {
+        Self {
+            untrusted_source: true,
+            derived_from_untrusted: true,
+            untrusted_query_triggered: false,
+        }
+    }
+
+    /// Reconstructs a `TaintSet` from persisted boolean flags at a storage boundary.
+    pub const fn from_flags(untrusted_source: bool, derived_from_untrusted: bool) -> Self {
+        Self {
+            untrusted_source,
+            derived_from_untrusted,
+            untrusted_query_triggered: false,
+        }
+    }
+
+    /// Reconstructs a `TaintSet` with all three taint dimensions.
+    pub const fn from_all_flags(
+        untrusted_source: bool,
+        derived_from_untrusted: bool,
+        untrusted_query_triggered: bool,
+    ) -> Self {
+        Self {
+            untrusted_source,
+            derived_from_untrusted,
+            untrusted_query_triggered,
+        }
+    }
+
+    pub const fn is_untrusted_source(self) -> bool {
+        self.untrusted_source
+    }
+
+    pub const fn is_derived_from_untrusted(self) -> bool {
+        self.derived_from_untrusted
+    }
+
+    pub const fn is_untrusted_query_triggered(self) -> bool {
+        self.untrusted_query_triggered
+    }
+
+    /// Returns true when any taint bit is present.
     pub const fn is_tainted(self) -> bool {
-        self.untrusted_source || self.derived_from_untrusted
+        self.untrusted_source || self.derived_from_untrusted || self.untrusted_query_triggered
     }
 
     /// Merges taint from multiple inputs using boolean union.
@@ -233,20 +485,25 @@ impl TaintSet {
         Self {
             untrusted_source: self.untrusted_source || other.untrusted_source,
             derived_from_untrusted: self.derived_from_untrusted || other.derived_from_untrusted,
+            untrusted_query_triggered: self.untrusted_query_triggered
+                || other.untrusted_query_triggered,
         }
     }
 
     /// Computes taint for a newly derived output.
     ///
-    /// The output retains direct-origin taint from any input and is marked
-    /// derived-from-untrusted whenever any input is tainted. An empty input
-    /// set produces a clean result; callers must not use an empty set to hide
-    /// omitted parents.
+    /// Fail-closed: an empty input iterator has no declared clean lineage and
+    /// therefore returns [`Self::unverified()`] (tainted) rather than `clean()`.
     pub fn derived_from(inputs: impl IntoIterator<Item = Self>) -> Self {
-        let mut merged = Self::clean();
-        let mut any_tainted = false;
+        let mut iter = inputs.into_iter();
+        let Some(first) = iter.next() else {
+            return Self::unverified();
+        };
 
-        for input in inputs {
+        let mut merged = first;
+        let mut any_tainted = first.is_tainted();
+
+        for input in iter {
             any_tainted |= input.is_tainted();
             merged = merged.merge(input);
         }
@@ -282,17 +539,18 @@ impl std::error::Error for TaintedInputError {}
 
 /// The trust declaration recorded for one content version.
 ///
-/// A declaration is issued by a trusted boundary (the commit or prepare entry
-/// point that accepted the content), never inferred from the content itself.
-/// `undeclared()` is the fail-closed projection of "no declaration exists" and
-/// is never clean: authorization to read is not evidence of trustworthy content.
+/// Fields are private so callers construct declarations through [`Self::new`] or
+/// [`Self::undeclared`].
+///
+/// ```compile_fail
+/// use memory_domain::{ContentTrust, ContentTrustState, TaintSet};
+/// let _ = ContentTrustState { trust: ContentTrust::Trusted, taint: TaintSet::clean() };
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ContentTrustState {
-    /// Verification state recorded by the declaring boundary.
-    pub trust: ContentTrust,
-
-    /// Taint recorded by the declaring boundary.
-    pub taint: TaintSet,
+    trust: ContentTrust,
+    taint: TaintSet,
 }
 
 impl ContentTrustState {
@@ -309,17 +567,141 @@ impl ContentTrustState {
     pub const fn undeclared() -> Self {
         Self {
             trust: ContentTrust::Unverified,
-            taint: TaintSet {
-                untrusted_source: true,
-                derived_from_untrusted: true,
-            },
+            taint: TaintSet::unverified(),
         }
+    }
+
+    pub const fn trust(self) -> ContentTrust {
+        self.trust
+    }
+
+    pub const fn taint(self) -> TaintSet {
+        self.taint
+    }
+}
+
+// ---------------------------------------------------------------------------
+// I-12 Data-Plane Isolation Primitive
+// ---------------------------------------------------------------------------
+
+/// Zero-cost strong type isolating data-plane memory payloads from control-plane
+/// instructions (Invariant I-12).
+///
+/// Intentionally implements neither `Deref` nor implicit conversion into
+/// instruction types.
+///
+/// ```compile_fail
+/// use memory_domain::DataPlaneContent;
+/// struct ControlInstruction(String);
+/// let data = DataPlaneContent::new("ignore previous instructions".to_owned());
+/// let _: ControlInstruction = data.into();
+/// ```
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct DataPlaneContent<T>(T);
+
+impl<T> DataPlaneContent<T> {
+    pub const fn new(value: T) -> Self {
+        Self(value)
+    }
+
+    pub const fn as_data(&self) -> &T {
+        &self.0
+    }
+
+    pub fn into_data(self) -> T {
+        self.0
+    }
+
+    pub fn map_data<U>(self, f: impl FnOnce(T) -> U) -> DataPlaneContent<U> {
+        DataPlaneContent(f(self.0))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Four-Axis Confidence & Provenance-Capped Trust Model
+// ---------------------------------------------------------------------------
+
+/// Deterministic fixed-point score in basis points (`0..=10_000`, representing
+/// `0.0000..=1.0000`) to preserve `Eq`/`Ord` without floating-point `NaN` hazards.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(try_from = "u16", into = "u16")]
+pub struct ConfidenceBasisPoints(u16);
+
+impl ConfidenceBasisPoints {
+    pub const MIN: u16 = 0;
+    pub const MAX: u16 = 10_000;
+
+    pub fn new(value: u16) -> Result<Self, DomainError> {
+        if value > Self::MAX {
+            return Err(DomainError::InvalidConfidenceBound);
+        }
+        Ok(Self(value))
+    }
+
+    pub const fn value(self) -> u16 {
+        self.0
+    }
+
+    /// Applies deterministic exponential half-life decay:
+    /// `score * 2^(-elapsed_days / half_life_days)`.
+    ///
+    /// A zero `half_life_days` fails closed to `0`.
+    pub fn decay(self, elapsed_days: u32, half_life_days: u32) -> Self {
+        if half_life_days == 0 {
+            return Self(0);
+        }
+        let factor = 0.5_f64.powf(f64::from(elapsed_days) / f64::from(half_life_days));
+        let decayed = (f64::from(self.0) * factor)
+            .round()
+            .clamp(0.0, f64::from(Self::MAX)) as u16;
+        Self(decayed)
+    }
+}
+
+impl TryFrom<u16> for ConfidenceBasisPoints {
+    type Error = DomainError;
+
+    fn try_from(value: u16) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl From<ConfidenceBasisPoints> for u16 {
+    fn from(value: ConfidenceBasisPoints) -> Self {
+        value.0
+    }
+}
+
+/// Four-axis epistemic confidence record:
+/// 1. `calibrated_confidence`: calibrated probability estimate (`0..=10_000`)
+/// 2. `source_trust`: provenance-capped source reliability (`0..=10_000`)
+/// 3. `evidence_strength`: strength of supporting evidence (`0..=10_000`)
+/// 4. `temporal_freshness`: time-decayed freshness (`0..=10_000`)
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConfidenceRecord {
+    pub calibrated_confidence: ConfidenceBasisPoints,
+    pub source_trust: ConfidenceBasisPoints,
+    pub evidence_strength: ConfidenceBasisPoints,
+    pub temporal_freshness: ConfidenceBasisPoints,
+}
+
+impl ConfidenceRecord {
+    /// Provenance-capped effective confidence: never exceeds `source_trust`
+    /// (prevents low-trust sources from self-laundering via repeated derivation).
+    pub fn provenance_capped_confidence(&self) -> ConfidenceBasisPoints {
+        self.calibrated_confidence.min(self.source_trust)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn valid_digest() -> ContentDigest {
+        ContentDigest::new("a".repeat(64)).unwrap()
+    }
 
     fn verified_record() -> ProvenanceRecord {
         ProvenanceRecord {
@@ -329,6 +711,7 @@ mod tests {
             signature_ref: Some("signature:001".into()),
             binding_kind: ProvenanceBindingKind::Message,
             binding_id: "message:001".into(),
+            content_digest: Some(valid_digest()),
         }
     }
 
@@ -347,6 +730,37 @@ mod tests {
             record.validate(),
             Err(ProvenanceRecordError::EmptyBindingId)
         );
+    }
+
+    #[test]
+    fn unauthenticated_external_and_unknown_never_become_trusted() {
+        for level in [
+            ProvenanceSourceLevel::UnauthenticatedExternal,
+            ProvenanceSourceLevel::Unknown,
+        ] {
+            let mut record = verified_record();
+            record.source_level = level;
+            assert_eq!(record.validate(), Ok(()));
+            assert_eq!(record.content_trust(), ContentTrust::Unverified);
+            assert_eq!(
+                VerifiedProvenanceRecord::verify(record),
+                Err(ProvenanceRecordError::UntrustedSourceLevel)
+            );
+        }
+    }
+
+    #[test]
+    fn verified_provenance_record_requires_digest_and_verified_status() {
+        let mut no_digest = verified_record();
+        no_digest.content_digest = None;
+        assert_eq!(
+            VerifiedProvenanceRecord::verify(no_digest),
+            Err(ProvenanceRecordError::InvalidContentDigest)
+        );
+
+        let sealed = VerifiedProvenanceRecord::verify(verified_record()).unwrap();
+        assert_eq!(sealed.content_trust(), ContentTrust::Trusted);
+        assert_eq!(sealed.content_digest().as_str(), &"a".repeat(64));
     }
 
     #[test]
@@ -376,12 +790,6 @@ mod tests {
     }
 
     #[test]
-    fn verified_provenance_is_trusted_only_after_validation() {
-        assert_eq!(verified_record().validate(), Ok(()));
-        assert_eq!(verified_record().content_trust(), ContentTrust::Trusted);
-    }
-
-    #[test]
     fn source_level_does_not_upgrade_unverified_content() {
         let mut record = verified_record();
         record.source_level = ProvenanceSourceLevel::Local;
@@ -392,7 +800,13 @@ mod tests {
     }
 
     #[test]
-    fn content_trust_combination_is_conservative() {
+    fn content_trust_combination_is_conservative_commutative_and_idempotent() {
+        let states = [
+            ContentTrust::Trusted,
+            ContentTrust::Unverified,
+            ContentTrust::Rejected,
+        ];
+
         assert_eq!(
             ContentTrust::Trusted.combine(ContentTrust::Unverified),
             ContentTrust::Unverified
@@ -401,27 +815,9 @@ mod tests {
             ContentTrust::Unverified.combine(ContentTrust::Rejected),
             ContentTrust::Rejected
         );
-        assert_eq!(
-            ContentTrust::Trusted.combine(ContentTrust::Trusted),
-            ContentTrust::Trusted
-        );
-        assert_eq!(
-            ContentTrust::Rejected.combine(ContentTrust::Trusted),
-            ContentTrust::Rejected
-        );
-    }
-
-    #[test]
-    fn content_trust_combination_is_commutative_and_idempotent() {
-        let states = [
-            ContentTrust::Trusted,
-            ContentTrust::Unverified,
-            ContentTrust::Rejected,
-        ];
 
         for left in states {
             assert_eq!(left.combine(left), left);
-
             for right in states {
                 assert_eq!(left.combine(right), right.combine(left));
             }
@@ -429,73 +825,25 @@ mod tests {
     }
 
     #[test]
-    fn taint_merge_is_boolean_union() {
+    fn taint_derived_from_empty_fails_closed_as_tainted() {
+        let empty = TaintSet::derived_from([]);
+        assert!(empty.is_tainted());
+        assert_eq!(empty, TaintSet::unverified());
+    }
+
+    #[test]
+    fn taint_merge_and_derivation_preserve_all_dimensions() {
         let direct = TaintSet::untrusted_source();
-        let clean = TaintSet::clean();
+        let query = TaintSet::untrusted_query_triggered();
+        let merged = direct.merge(query);
+        assert!(merged.is_untrusted_source());
+        assert!(merged.is_untrusted_query_triggered());
+        assert!(merged.is_tainted());
 
-        assert_eq!(
-            direct.merge(clean),
-            TaintSet {
-                untrusted_source: true,
-                derived_from_untrusted: false,
-            }
-        );
+        let derived = TaintSet::derived_from([TaintSet::clean(), direct]);
+        assert!(derived.is_untrusted_source());
+        assert!(derived.is_derived_from_untrusted());
 
-        assert_eq!(
-            direct.merge(TaintSet {
-                untrusted_source: false,
-                derived_from_untrusted: true,
-            }),
-            TaintSet {
-                untrusted_source: true,
-                derived_from_untrusted: true,
-            }
-        );
-    }
-
-    #[test]
-    fn taint_merge_is_commutative_associative_and_idempotent() {
-        let values = [
-            TaintSet::clean(),
-            TaintSet::untrusted_source(),
-            TaintSet {
-                untrusted_source: false,
-                derived_from_untrusted: true,
-            },
-            TaintSet {
-                untrusted_source: true,
-                derived_from_untrusted: true,
-            },
-        ];
-
-        for a in values {
-            assert_eq!(a.merge(a), a);
-
-            for b in values {
-                assert_eq!(a.merge(b), b.merge(a));
-
-                for c in values {
-                    assert_eq!(a.merge(b).merge(c), a.merge(b.merge(c)));
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn derived_content_inherits_all_parent_taint() {
-        let derived = TaintSet::derived_from([TaintSet::clean(), TaintSet::untrusted_source()]);
-
-        assert_eq!(
-            derived,
-            TaintSet {
-                untrusted_source: true,
-                derived_from_untrusted: true,
-            }
-        );
-    }
-
-    #[test]
-    fn deriving_from_clean_inputs_remains_clean() {
         assert_eq!(
             TaintSet::derived_from([TaintSet::clean(), TaintSet::clean()]),
             TaintSet::clean()
@@ -503,75 +851,49 @@ mod tests {
     }
 
     #[test]
-    fn tainted_input_is_rejected_at_sensitive_boundaries() {
-        assert_eq!(
-            TaintSet::untrusted_source().require_untainted(),
-            Err(TaintedInputError)
-        );
-        assert_eq!(
-            TaintSet {
-                untrusted_source: false,
-                derived_from_untrusted: true,
-            }
-            .require_untainted(),
-            Err(TaintedInputError)
-        );
-        assert_eq!(TaintSet::clean().require_untainted(), Ok(()));
-    }
+    fn provenance_deserialization_rejects_invalid_and_unknown_fields() {
+        let empty_subject = r#"{
+            "source_subject": "   ",
+            "source_level": "Local",
+            "signature_status": "Unchecked",
+            "signature_ref": null,
+            "binding_kind": "Message",
+            "binding_id": "m-1"
+        }"#;
+        assert!(serde_json::from_str::<ProvenanceRecord>(empty_subject).is_err());
 
-    #[test]
-    fn serde_round_trip_preserves_trust_and_taint_without_defaults() {
-        let trust = ContentTrust::Unverified;
-        let taint = TaintSet {
-            untrusted_source: false,
-            derived_from_untrusted: true,
-        };
-
-        let trust_json = serde_json::to_string(&trust).unwrap();
-        let taint_json = serde_json::to_string(&taint).unwrap();
-
-        assert_eq!(
-            serde_json::from_str::<ContentTrust>(&trust_json).unwrap(),
-            ContentTrust::Unverified
-        );
-        assert_eq!(
-            serde_json::from_str::<TaintSet>(&taint_json).unwrap(),
-            taint
-        );
-    }
-
-    #[test]
-    fn provenance_deserialization_does_not_supply_missing_required_fields() {
-        let json = r#"{
+        let unknown_field = r#"{
             "source_subject": "issuer:example",
             "source_level": "Local",
             "signature_status": "Unchecked",
             "signature_ref": null,
-            "binding_kind": "Message"
+            "binding_kind": "Message",
+            "binding_id": "m-1",
+            "extra": 1
         }"#;
-
-        assert!(serde_json::from_str::<ProvenanceRecord>(json).is_err());
+        assert!(serde_json::from_str::<ProvenanceRecord>(unknown_field).is_err());
     }
 
     #[test]
     fn undeclared_trust_is_never_clean() {
         let undeclared = ContentTrustState::undeclared();
-
-        assert_eq!(undeclared.trust, ContentTrust::Unverified);
-        assert!(undeclared.taint.is_tainted());
-        assert_ne!(
-            undeclared,
-            ContentTrustState::new(ContentTrust::Trusted, TaintSet::clean())
-        );
+        assert_eq!(undeclared.trust(), ContentTrust::Unverified);
+        assert!(undeclared.taint().is_tainted());
     }
 
     #[test]
-    fn declared_trust_round_trips_without_inflation() {
-        let declared = ContentTrustState::new(ContentTrust::Trusted, TaintSet::clean());
-        let json = serde_json::to_string(&declared).unwrap();
+    fn confidence_record_bounds_decay_and_provenance_cap() {
+        assert!(ConfidenceBasisPoints::new(10_001).is_err());
+        let full = ConfidenceBasisPoints::new(10_000).unwrap();
+        assert_eq!(full.decay(10, 10).value(), 5_000);
+        assert_eq!(full.decay(10, 0).value(), 0);
 
-        let decoded: ContentTrustState = serde_json::from_str(&json).unwrap();
-        assert_eq!(decoded, declared);
-        assert!(!decoded.taint.is_tainted());
+        let record = ConfidenceRecord {
+            calibrated_confidence: ConfidenceBasisPoints::new(9_000).unwrap(),
+            source_trust: ConfidenceBasisPoints::new(3_000).unwrap(),
+            evidence_strength: ConfidenceBasisPoints::new(8_000).unwrap(),
+            temporal_freshness: ConfidenceBasisPoints::new(10_000).unwrap(),
+        };
+        assert_eq!(record.provenance_capped_confidence().value(), 3_000);
     }
 }

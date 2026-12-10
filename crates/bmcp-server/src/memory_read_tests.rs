@@ -287,8 +287,8 @@ fn rt17_end_to_end_taint_survives_search_read_derive_context_edit_and_delivery()
     let derived = raw_candidate
         .derive_rendered_content("compressed summary".into())
         .unwrap();
-    assert!(derived.taint.untrusted_source);
-    assert!(derived.taint.derived_from_untrusted);
+    assert!(derived.taint.is_untrusted_source());
+    assert!(derived.taint.is_derived_from_untrusted());
 
     let identity = ContextIdentity {
         context_id: OpaqueId::new("ctx-rt17").unwrap(),
@@ -306,8 +306,8 @@ fn rt17_end_to_end_taint_survives_search_read_derive_context_edit_and_delivery()
         max_rendered_bytes: 4096,
     };
     let snapshot = build_context(identity, 1, budget.clone(), vec![derived]).unwrap();
-    assert!(snapshot.entries[0].taint.untrusted_source);
-    assert!(snapshot.entries[0].taint.derived_from_untrusted);
+    assert!(snapshot.entries[0].taint.is_untrusted_source());
+    assert!(snapshot.entries[0].taint.is_derived_from_untrusted());
 
     let mut attempted_clean_update = snapshot.entries[0].clone();
     attempted_clean_update.taint = TaintSet::clean();
@@ -325,8 +325,8 @@ fn rt17_end_to_end_taint_survives_search_read_derive_context_edit_and_delivery()
         &budget,
     )
     .unwrap();
-    assert!(changed.entries[0].taint.untrusted_source);
-    assert!(changed.entries[0].taint.derived_from_untrusted);
+    assert!(changed.entries[0].taint.is_untrusted_source());
+    assert!(changed.entries[0].taint.is_derived_from_untrusted());
 
     let initial_payload = DeliveryPayload::from_snapshot(&snapshot).unwrap();
     let payload = DeliveryPayload::from_snapshot(&changed).unwrap();
@@ -337,6 +337,6 @@ fn rt17_end_to_end_taint_survives_search_read_derive_context_edit_and_delivery()
     let delivered_payload = adapter.applied_snapshot("sess-rt17").unwrap();
     let delivered: memory_context::ContextSnapshot =
         serde_json::from_str(delivered_payload.content()).unwrap();
-    assert!(delivered.entries[0].taint.untrusted_source);
-    assert!(delivered.entries[0].taint.derived_from_untrusted);
+    assert!(delivered.entries[0].taint.is_untrusted_source());
+    assert!(delivered.entries[0].taint.is_derived_from_untrusted());
 }

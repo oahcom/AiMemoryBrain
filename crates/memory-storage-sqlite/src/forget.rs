@@ -165,10 +165,12 @@ impl SqliteMemoryStorage {
             .ok_or(StorageError::NotFoundOrNotVisible)?;
 
         let mut memory = Self::decode::<memory_domain::Memory>(&memory_json)?;
-        if memory.lifecycle_state == MemoryLifecycle::Forgotten {
+        if memory.lifecycle_state() == MemoryLifecycle::Forgotten {
             return Ok(());
         }
-        memory.lifecycle_state = MemoryLifecycle::Forgotten;
+        memory
+            .transition_lifecycle(MemoryLifecycle::Forgotten)
+            .map_err(|_| StorageError::InvalidSchema)?;
         let updated_memory_json = Self::encode(&memory)?;
 
         connection
@@ -621,7 +623,7 @@ impl SqliteMemoryStorage {
             let Ok(memory) = Self::decode::<memory_domain::Memory>(&memory_json) else {
                 return empty;
             };
-            if memory.lifecycle_state == MemoryLifecycle::Forgotten {
+            if memory.lifecycle_state() == MemoryLifecycle::Forgotten {
                 continue;
             }
             if Self::scope_allowed(&scope_json, scope).is_err() {
@@ -688,7 +690,9 @@ impl SqliteMemoryStorage {
         memory_json: &str,
     ) -> Result<(), StorageError> {
         let mut memory = Self::decode::<memory_domain::Memory>(memory_json)?;
-        memory.lifecycle_state = MemoryLifecycle::Forgotten;
+        memory
+            .transition_lifecycle(MemoryLifecycle::Forgotten)
+            .map_err(|_| StorageError::InvalidSchema)?;
         let updated = Self::encode(&memory)?;
 
         connection
@@ -800,7 +804,7 @@ impl SqliteMemoryStorage {
             version.relation_refs.clear();
             version.source_refs.clear();
             version.provenance_refs.clear();
-            version.change_reason.clear();
+            version.change_reason = "[tombstoned]".to_owned();
             let tombstoned = Self::encode(&version)?;
 
             connection

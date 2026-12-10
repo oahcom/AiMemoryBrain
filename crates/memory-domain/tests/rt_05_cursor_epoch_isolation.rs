@@ -85,16 +85,40 @@ fn staging_dir() -> &'static PathBuf {
         sources.sort();
 
         // Exactly one `memory_domain` rlib may be on the search path, otherwise
-        // rustc reports ambiguous candidates.
-        let own = sources
+        // rustc reports ambiguous candidates. Pick the most recently built rlib
+        // so shared CARGO_TARGET_DIR across worktrees always tests the current build.
+        let manifest_dir = env!("CARGO_MANIFEST_DIR");
+        let domain_rlibs: Vec<&PathBuf> = sources
             .iter()
-            .rev()
-            .find(|path| {
+            .filter(|path| {
                 path.file_name()
                     .and_then(|name| name.to_str())
                     .is_some_and(|name| {
                         name.starts_with("libmemory_domain-") && name.ends_with(".rlib")
                     })
+            })
+            .collect();
+        let matching_worktree: Vec<&PathBuf> = domain_rlibs
+            .iter()
+            .copied()
+            .filter(|path| {
+                let depfile = path.with_extension("d");
+                std::fs::read_to_string(&depfile)
+                    .map(|content| content.contains(manifest_dir))
+                    .unwrap_or(false)
+            })
+            .collect();
+        let candidates = if matching_worktree.is_empty() {
+            domain_rlibs
+        } else {
+            matching_worktree
+        };
+        let own = candidates
+            .into_iter()
+            .max_by_key(|path| {
+                std::fs::metadata(path)
+                    .and_then(|meta| meta.modified())
+                    .ok()
             })
             .cloned();
 
@@ -107,7 +131,20 @@ fn staging_dir() -> &'static PathBuf {
             if is_own && Some(&source) != own.as_ref() {
                 continue;
             }
-            let _ = std::fs::copy(&source, dir.join(name));
+            let dest = dir.join(name);
+            if dest.exists() {
+                continue;
+            }
+            #[cfg(unix)]
+            {
+                if std::os::unix::fs::symlink(&source, &dest).is_err() {
+                    let _ = std::fs::copy(&source, &dest);
+                }
+            }
+            #[cfg(not(unix))]
+            {
+                let _ = std::fs::copy(&source, &dest);
+            }
         }
 
         dir
@@ -226,7 +263,13 @@ fn same_domain_operations_remain_available() {
     accepts(
         "use memory_domain::CanonicalCommitCursor;\n\
          pub fn check(x: CanonicalCommitCursor, y: CanonicalCommitCursor) -> bool {\n\
-             x.value() == y.value() && x < y && x == y\n\
+             x.value() == y.value() && x.cmp_same_partition(y).is_lt() && x == y\n\
+         }\n",
+    );
+    rejects(
+        "use memory_domain::CanonicalCommitCursor;\n\
+         pub fn check(x: CanonicalCommitCursor, y: CanonicalCommitCursor) -> bool {\n\
+             x < y\n\
          }\n",
     );
 }

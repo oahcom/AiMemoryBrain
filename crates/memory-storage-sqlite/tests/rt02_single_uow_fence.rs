@@ -82,17 +82,17 @@ fn seed(store: &mut SqliteMemoryStorage, memory_id: &str, token: &str) {
 
     store
         .create_memory(
-            Memory {
-                memory_id: memory_id.clone(),
-                memory_kind: "knowledge".to_owned(),
-                scope_refs: scopes.to_vec(),
-                current_version_id: None,
-                lifecycle_state: MemoryLifecycle::Active,
-                retention_class: "default".to_owned(),
-                sensitivity: "normal".to_owned(),
-                created_at: "now".to_owned(),
-                updated_at: "now".to_owned(),
-            },
+            Memory::from_parts_unchecked(
+                memory_id.clone(),
+                "knowledge".to_owned(),
+                scopes.to_vec(),
+                None,
+                MemoryLifecycle::Active,
+                "default".to_owned(),
+                "normal".to_owned(),
+                "now".to_owned(),
+                "now".to_owned(),
+            ),
             &scopes,
         )
         .expect("create memory");
@@ -432,17 +432,17 @@ fn authoritative_d_fence_gates_writes_rebuild_and_erasure() {
 fn rt02_d_fence_advanced_in_same_tx_fails_closed() {
     let mut store = SqliteMemoryStorage::in_memory().expect("in-memory storage");
     let scope = scope();
-    let memory = Memory {
-        memory_id: id("m1"),
-        memory_kind: "note".into(),
-        scope_refs: vec![scope.clone()],
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Active,
-        retention_class: "standard".into(),
-        sensitivity: "normal".into(),
-        created_at: "2026-12-02T00:00:00Z".into(),
-        updated_at: "2026-12-02T00:00:00Z".into(),
-    };
+    let memory = Memory::from_parts_unchecked(
+        id("m1"),
+        "note".into(),
+        vec![scope.clone()],
+        None,
+        MemoryLifecycle::Active,
+        "standard".into(),
+        "normal".into(),
+        "2026-12-02T00:00:00Z".into(),
+        "2026-12-02T00:00:00Z".into(),
+    );
     store
         .create_memory(memory, std::slice::from_ref(&scope))
         .expect("seed memory");

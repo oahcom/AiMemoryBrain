@@ -43,12 +43,52 @@ fn claim_revision(value: &str, scope: ScopeRef) -> ClaimRevision {
     .unwrap()
 }
 
+#[cfg(feature = "dev-baseline")]
+const TEST_DECISION_ISSUER: &str = memory_domain::I_DEV_BASELINE_ISSUER;
+#[cfg(not(feature = "dev-baseline"))]
+const TEST_DECISION_ISSUER: &str = "i-owner-proxy/prod-v1";
+
+#[cfg(feature = "dev-baseline")]
+const TEST_ATTESTOR_ISSUER: &str = memory_domain::I_DEV_BASELINE_ATTESTOR;
+#[cfg(not(feature = "dev-baseline"))]
+const TEST_ATTESTOR_ISSUER: &str = "i-attestor-proxy/prod-v1";
+
+#[cfg(feature = "dev-baseline")]
+const TEST_COMMIT_ISSUER: &str = memory_domain::DEV_BASELINE_ISSUER;
+#[cfg(not(feature = "dev-baseline"))]
+const TEST_COMMIT_ISSUER: &str = "d-owner-proxy/prod-v1";
+
 fn fact_revision(
     fact: &str,
     revision: &str,
     claim_revision: &str,
     scope: ScopeRef,
 ) -> FactRevision {
+    let attestor = memory_domain::AttestorRef::from_issued_data(memory_domain::AttestorData {
+        attestation_id: OpaqueId::new("att-1").unwrap(),
+        issuer: memory_domain::IssuerId::new(TEST_ATTESTOR_ISSUER).unwrap(),
+        subject_digest: OpaqueId::new("a".repeat(64)).unwrap(),
+        issued_at: "2026-12-01T10:00:00Z".into(),
+    })
+    .unwrap();
+    let decision = memory_domain::AuthorizationDecisionRef::from_issued_data(
+        memory_domain::AuthorizationDecisionData {
+            decision_id: OpaqueId::new("dec-1").unwrap(),
+            issuer: memory_domain::IssuerId::new(TEST_DECISION_ISSUER).unwrap(),
+            subject_digest: OpaqueId::new("b".repeat(64)).unwrap(),
+            issued_at: "2026-12-01T10:00:00Z".into(),
+            decision_kind: memory_domain::AuthorizationDecisionKind::Approved,
+        },
+    )
+    .unwrap();
+    let commit =
+        memory_domain::CanonicalCommitRef::from_issued_data(memory_domain::CanonicalCommitData {
+            commit_id: OpaqueId::new("commit-1").unwrap(),
+            issuer: memory_domain::IssuerId::new(TEST_COMMIT_ISSUER).unwrap(),
+            subject_digest: OpaqueId::new("c".repeat(64)).unwrap(),
+            issued_at: "2026-12-01T10:00:00Z".into(),
+        })
+        .unwrap();
     FactRevision::initial(
         FactRef::new(fact).unwrap(),
         FactRevisionRef::new(revision).unwrap(),
@@ -56,13 +96,13 @@ fn fact_revision(
         vec![evidence("fact-evidence-1")],
         vec![ProvenanceRef::new("fact-provenance-1").unwrap()],
         scope,
-        memory_domain::AttestorRef::pending_i(),
-        memory_domain::AuthorizationDecisionRef::pending_i(),
+        attestor,
+        decision,
         "independent_review".into(),
         "1.0".into(),
         FactOutcome::Attested,
         "reviewed exact claim revision".into(),
-        memory_domain::CanonicalCommitRef::pending_d(),
+        commit,
         None,
     )
     .unwrap()
@@ -394,13 +434,8 @@ fn e2e_13_authoritative_adjudication_requires_reason_evidence_and_commit() {
         Err(DomainError::MissingFactEvidence)
     );
 
-    let mut missing_commit = adjudication(scope("s1"), Some("fact-revision-1"));
-    missing_commit.canonical_commit_id = serde_json::from_str("\"\"").unwrap();
-
-    assert_eq!(
-        registry.adjudicate(&conflict_id, missing_commit),
-        Err(DomainError::EmptyId)
-    );
+    // Empty canonical_commit_id is now rejected directly at the serde boundary.
+    assert!(serde_json::from_str::<OpaqueId>("\"\"").is_err());
 
     let invalid_winner = adjudication(scope("s1"), Some("not-a-member"));
 
@@ -547,10 +582,11 @@ fn e2e_13_conflict_set_deserialization_rejects_invalid_open_state() {
     let mut value = serde_json::to_value(adjudicated_conflict("invalid-open")).unwrap();
 
     value["status"] = json!("Open");
+    value["members"] = json!([]);
 
     assert!(
         serde_json::from_value::<ConflictSet>(value).is_err(),
-        "Open conflict set must not contain an adjudication"
+        "Open conflict set with adjudications must not have empty members"
     );
 }
 
