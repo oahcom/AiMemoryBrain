@@ -135,17 +135,17 @@ fn seed(fx: &mut Fixture, memory_id: &str, token: &str) -> (OpaqueId, OpaqueId) 
 
     fx.store
         .create_memory(
-            Memory {
-                memory_id: memory_id.clone(),
-                memory_kind: "knowledge".into(),
-                scope_refs: scopes.to_vec(),
-                current_version_id: None,
-                lifecycle_state: MemoryLifecycle::Active,
-                retention_class: "default".into(),
-                sensitivity: "normal".into(),
-                created_at: "now".into(),
-                updated_at: "now".into(),
-            },
+            Memory::from_parts_unchecked(
+                memory_id.clone(),
+                "knowledge".into(),
+                scopes.to_vec(),
+                None,
+                MemoryLifecycle::Active,
+                "default".into(),
+                "normal".into(),
+                "now".into(),
+                "now".into(),
+            ),
             &scopes,
         )
         .expect("create memory");

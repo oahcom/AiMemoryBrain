@@ -364,7 +364,7 @@ impl ActivationPolicyEngine {
         candidate: CanonicalCommitCursor,
         frontier: CanonicalCommitCursor,
     ) -> bool {
-        candidate > frontier
+        candidate.cmp_same_partition(frontier).is_gt()
     }
 
     fn fail_closed_reason(
@@ -453,7 +453,10 @@ impl ActivationPolicyEngine {
                 // a zero candidate cursor is accepted.
             }
             CommitCursorAuthority::RequireCommittedWithinSnapshot { snapshot_cursor } => {
-                if snapshot_cursor < gate.required_commit_cursor {
+                if snapshot_cursor
+                    .cmp_same_partition(gate.required_commit_cursor)
+                    .is_lt()
+                {
                     return Some(ActivationReasonCode::CommitCursorLag);
                 }
 

@@ -1076,17 +1076,17 @@ fn run_compile(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         .validate()
         .map_err(|error| format!("invalid derivative version: {error:?}"))?;
 
-    let memory = Memory {
-        memory_id: input.memory.memory_id.clone(),
-        memory_kind: input.memory.memory_kind,
-        scope_refs: input.event.scope_refs.clone(),
-        current_version_id: None,
-        lifecycle_state: input.memory.lifecycle_state.clone(),
-        retention_class: input.memory.retention_class,
-        sensitivity: input.memory.sensitivity,
-        created_at: input.memory.created_at,
-        updated_at: input.memory.updated_at,
-    };
+    let memory = Memory::from_parts_unchecked(
+        input.memory.memory_id.clone(),
+        input.memory.memory_kind,
+        input.event.scope_refs.clone(),
+        None,
+        input.memory.lifecycle_state.clone(),
+        input.memory.retention_class,
+        input.memory.sensitivity,
+        input.memory.created_at,
+        input.memory.updated_at,
+    );
     memory
         .validate()
         .map_err(|error| format!("invalid memory: {error:?}"))?;
@@ -2122,11 +2122,8 @@ fn candidate_from_revision(
         evidence_refs: claim.evidence_refs.clone(),
         epistemic_qualifiers: claim.qualifiers.clone(),
         taint: trust.map_or(
-            memory_domain::TaintSet {
-                untrusted_source: true,
-                derived_from_untrusted: true,
-            },
-            |declared| declared.taint,
+            memory_domain::TaintSet::from_flags(true, true),
+            |declared| declared.taint(),
         ),
     })
 }
@@ -2272,8 +2269,8 @@ fn collect_lexical_candidates_until(
                 continue;
             }
 
-            if memory.lifecycle_state != MemoryLifecycle::Active
-                && memory.lifecycle_state != MemoryLifecycle::Consolidated
+            if memory.lifecycle_state() != MemoryLifecycle::Active
+                && memory.lifecycle_state() != MemoryLifecycle::Consolidated
             {
                 continue;
             }
@@ -2339,7 +2336,7 @@ fn collect_lexical_candidates_until(
 
             let candidate = candidate_from_revision(
                 &current,
-                &memory.lifecycle_state,
+                &memory.lifecycle_state(),
                 format!("lexical recall matched {matched_tokens} query term(s)"),
                 trust,
             )?;
@@ -3188,17 +3185,17 @@ mod tests {
         let memory_id = test_id(memory_name);
         let version_id = test_id(&format!("version-{memory_name}"));
 
-        let memory = Memory {
-            memory_id: memory_id.clone(),
-            memory_kind: "knowledge".into(),
-            scope_refs: scopes.to_vec(),
-            current_version_id: None,
-            lifecycle_state: MemoryLifecycle::Active,
-            retention_class: "default".into(),
-            sensitivity: "normal".into(),
-            created_at: "2026-12-01T00:00:00Z".into(),
-            updated_at: "2026-12-01T00:00:00Z".into(),
-        };
+        let memory = Memory::from_parts_unchecked(
+            memory_id.clone(),
+            "knowledge".into(),
+            scopes.to_vec(),
+            None,
+            MemoryLifecycle::Active,
+            "default".into(),
+            "normal".into(),
+            "2026-12-01T00:00:00Z".into(),
+            "2026-12-01T00:00:00Z".into(),
+        );
 
         let claim = Claim {
             claim_id: test_id(entry_name),

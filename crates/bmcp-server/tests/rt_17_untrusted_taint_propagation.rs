@@ -105,8 +105,8 @@ fn taint_envelope(kind: &str, taint: TaintSet) -> Vec<u8> {
         "path": kind,
         "content": format!("{kind} output"),
         "taint": {
-            "untrusted_source": taint.untrusted_source,
-            "derived_from_untrusted": taint.derived_from_untrusted,
+            "untrusted_source": taint.is_untrusted_source(),
+            "derived_from_untrusted": taint.is_derived_from_untrusted(),
         }
     })
     .to_string()
@@ -148,8 +148,8 @@ fn rt17_search_path_keeps_each_candidates_taint() {
         })
         .collect();
 
-    assert!(taints[0].untrusted_source && !taints[0].derived_from_untrusted);
-    assert!(!taints[1].untrusted_source && taints[1].derived_from_untrusted);
+    assert!(taints[0].is_untrusted_source() && !taints[0].is_derived_from_untrusted());
+    assert!(!taints[1].is_untrusted_source() && taints[1].is_derived_from_untrusted());
     assert!(!taints[2].is_tainted(), "a clean candidate must stay clean");
     assert_eq!(
         taints.iter().filter(|taint| taint.is_tainted()).count(),
@@ -171,7 +171,7 @@ fn rt17_read_path_keeps_content_taint_and_content() {
         serde_json::from_value(parsed["taint"].clone()).expect("taint object must re-read");
 
     assert_eq!(parsed["content"], "raw untrusted text");
-    assert!(taint.untrusted_source && taint.derived_from_untrusted);
+    assert!(taint.is_untrusted_source() && taint.is_derived_from_untrusted());
     assert_eq!(roundtrip_taint("read", taint), taint);
 }
 
@@ -181,9 +181,12 @@ fn rt17_compression_path_derivation_retains_taint() {
     // input must yield BOTH bits: direct origin plus derivation.
     let output = TaintSet::derived_from([TaintSet::untrusted_source()]);
 
-    assert!(output.untrusted_source, "direct origin must be retained");
     assert!(
-        output.derived_from_untrusted,
+        output.is_untrusted_source(),
+        "direct origin must be retained"
+    );
+    assert!(
+        output.is_derived_from_untrusted(),
         "compression output must be marked derived"
     );
     assert_eq!(roundtrip_taint("compression", output), output);
@@ -202,7 +205,7 @@ fn rt17_projection_path_derivation_retains_taint() {
         output.is_tainted(),
         "a tainted parent must taint the projection"
     );
-    assert!(output.derived_from_untrusted);
+    assert!(output.is_derived_from_untrusted());
     assert_eq!(roundtrip_taint("projection", output), output);
 }
 
@@ -213,8 +216,8 @@ fn rt17_empty_taint_is_never_inflated() {
     assert!(!clean.is_tainted());
     assert_eq!(
         TaintSet::derived_from([]),
-        clean,
-        "no inputs derives nothing"
+        TaintSet::unverified(),
+        "empty derivation fails closed to unverified taint"
     );
     assert_eq!(
         TaintSet::derived_from([clean]),
@@ -338,17 +341,17 @@ fn seed_version(
     let scope = trust_scope();
     storage
         .create_memory(
-            Memory {
-                memory_id: trust_id(memory),
-                memory_kind: "rt17-trust".to_owned(),
-                scope_refs: vec![scope.clone()],
-                current_version_id: None,
-                lifecycle_state: MemoryLifecycle::Active,
-                retention_class: "test".to_owned(),
-                sensitivity: "test".to_owned(),
-                created_at: "2026-12-04T00:00:00Z".to_owned(),
-                updated_at: "2026-12-04T00:00:00Z".to_owned(),
-            },
+            Memory::from_parts_unchecked(
+                trust_id(memory),
+                "rt17-trust".to_owned(),
+                vec![scope.clone()],
+                None,
+                MemoryLifecycle::Active,
+                "test".to_owned(),
+                "test".to_owned(),
+                "2026-12-04T00:00:00Z".to_owned(),
+                "2026-12-04T00:00:00Z".to_owned(),
+            ),
             std::slice::from_ref(&scope),
         )
         .expect("create trust-scoped memory");
@@ -432,14 +435,14 @@ fn call_tool(
 }
 
 fn taint_from_json(value: &Value) -> TaintSet {
-    TaintSet {
-        untrusted_source: value["untrusted_source"]
+    TaintSet::from_flags(
+        value["untrusted_source"]
             .as_bool()
             .expect("taint bit should be boolean"),
-        derived_from_untrusted: value["derived_from_untrusted"]
+        value["derived_from_untrusted"]
             .as_bool()
             .expect("taint bit should be boolean"),
-    }
+    )
 }
 
 fn candidate_with_taint(
@@ -582,10 +585,7 @@ fn undeclared_rows_stay_conservative_in_the_adapter() {
     assert_eq!(read["trust"], "Unverified");
     assert_eq!(
         taint_from_json(&read["taint"]),
-        TaintSet {
-            untrusted_source: true,
-            derived_from_untrusted: true,
-        }
+        TaintSet::from_flags(true, true)
     );
 
     remove_trust_files(&path);

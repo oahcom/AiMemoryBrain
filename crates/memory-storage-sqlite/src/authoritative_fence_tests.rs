@@ -52,17 +52,17 @@ fn memory() -> Memory {
 }
 
 fn memory_with_id(memory_id: &str) -> Memory {
-    Memory {
-        memory_id: id(memory_id),
-        memory_kind: "knowledge".into(),
-        scope_refs: vec![scope()],
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Candidate,
-        retention_class: "default".into(),
-        sensitivity: "normal".into(),
-        created_at: "now".into(),
-        updated_at: "now".into(),
-    }
+    Memory::from_parts_unchecked(
+        id(memory_id),
+        "knowledge".into(),
+        vec![scope()],
+        None,
+        MemoryLifecycle::Candidate,
+        "default".into(),
+        "normal".into(),
+        "now".into(),
+        "now".into(),
+    )
 }
 
 fn version_for(memory_id: &str, idv: &str, n: u64, parent: Option<&str>) -> MemoryVersion {
@@ -534,17 +534,17 @@ mod moved_cli_primitive_tests {
         if version_number == 1 {
             storage
                 .create_memory(
-                    Memory {
-                        memory_id: memory_id.clone(),
-                        memory_kind: "note".into(),
-                        scope_refs: vec![s.clone()],
-                        current_version_id: None,
-                        lifecycle_state: MemoryLifecycle::Candidate,
-                        retention_class: "standard".into(),
-                        sensitivity: "normal".into(),
-                        created_at: "now".into(),
-                        updated_at: "now".into(),
-                    },
+                    Memory::from_parts_unchecked(
+                        memory_id.clone(),
+                        "note".into(),
+                        vec![s.clone()],
+                        None,
+                        MemoryLifecycle::Candidate,
+                        "standard".into(),
+                        "normal".into(),
+                        "now".into(),
+                        "now".into(),
+                    ),
                     std::slice::from_ref(s),
                 )
                 .expect("create memory");

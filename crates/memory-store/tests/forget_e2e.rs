@@ -20,17 +20,17 @@ fn scope() -> ScopeRef {
 }
 
 fn memory(memory_id: &str, s: &ScopeRef) -> Memory {
-    Memory {
-        memory_id: id(memory_id),
-        memory_kind: "semantic".into(),
-        scope_refs: vec![s.clone()],
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Active,
-        retention_class: "default".into(),
-        sensitivity: "normal".into(),
-        created_at: "2026-11-22T00:00:00Z".into(),
-        updated_at: "2026-11-22T00:00:00Z".into(),
-    }
+    Memory::from_parts_unchecked(
+        id(memory_id),
+        "semantic".into(),
+        vec![s.clone()],
+        None,
+        MemoryLifecycle::Active,
+        "default".into(),
+        "normal".into(),
+        "2026-11-22T00:00:00Z".into(),
+        "2026-11-22T00:00:00Z".into(),
+    )
 }
 
 fn revision(

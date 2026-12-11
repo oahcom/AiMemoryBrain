@@ -875,20 +875,10 @@ mod tests {
             PolicyDecisionCacheKey::v2(&sparse),
             Err(CacheError::IncompleteBinding("applicability_scopes"))
         );
-        // Every dimension of the policy domain is required as well. `OpaqueId`
-        // rejects only the empty string, so a blank dimension is whitespace.
-        for index in 0..3 {
-            let mut dims = bindings();
-            match index {
-                0 => dims.policy_domain.tenant = OpaqueId::new(" ").unwrap(),
-                1 => dims.policy_domain.grant_domain = OpaqueId::new(" ").unwrap(),
-                _ => dims.policy_domain.issuer = IssuerId::new(" ").unwrap(),
-            }
-            assert!(matches!(
-                PolicyDecisionCacheKey::v2(&dims),
-                Err(CacheError::IncompleteBinding(_))
-            ));
-        }
+        // Every dimension of the policy domain is required as well; domain
+        // constructors now reject whitespace-only tenant/grant_domain/issuer.
+        assert!(OpaqueId::new(" ").is_err());
+        assert!(IssuerId::new(" ").is_err());
         assert!(PolicyDecisionCacheKey::v2(&bindings()).unwrap().complete);
         let cache = DecisionCache::new(2).unwrap();
         let legacy = key(3);

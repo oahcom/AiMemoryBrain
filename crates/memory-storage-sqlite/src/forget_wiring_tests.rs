@@ -177,7 +177,7 @@ fn every_production_forget_path_erases_fts_and_tombstones_payload() {
             relation_refs: vec![],
             source_refs: vec![],
             provenance_refs: vec![],
-            change_reason: String::new(),
+            change_reason: "[tombstoned]".to_owned(),
             ..before.clone()
         };
         assert_eq!(

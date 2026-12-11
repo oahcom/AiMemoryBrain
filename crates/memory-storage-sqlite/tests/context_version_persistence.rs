@@ -496,16 +496,10 @@ fn permission_epoch_regression_across_parent_chain_is_rejected() {
 
 #[test]
 fn blank_canonical_commit_id_is_rejected() {
-    let mut store = SqliteContextVersionStore::in_memory().unwrap();
-    let mut candidate = version("context-blank-commit-id", "blank-commit-id-v1", 1, None);
-    candidate.canonical_commit_id = id("   ");
-
-    assert!(matches!(
-        store.commit_version(&candidate),
-        Err(ContextVersionStoreError::Domain(
-            memory_domain::DomainError::EmptyId
-        ))
-    ));
+    assert!(
+        OpaqueId::new("   ").is_err(),
+        "blank canonical commit id is rejected at domain construction"
+    );
 }
 
 #[test]

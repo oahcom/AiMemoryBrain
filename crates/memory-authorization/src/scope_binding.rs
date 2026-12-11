@@ -252,14 +252,14 @@ mod tests {
 
     #[test]
     fn blank_and_whitespace_values_are_rejected() {
-        assert!(OpaqueId::new("").is_err());
-        for value in [" ", " user", "user ", "two words"] {
-            let mut binding = ScopeBinding::new();
-            assert_eq!(
-                binding.set_tenant(id(value)),
-                Err(ScopeBindingError::InvalidValue(ScopeDimension::Tenant))
-            );
+        for value in ["", " ", " user", "user "] {
+            assert!(OpaqueId::new(value).is_err(), "{value:?} must be rejected");
         }
+        let mut binding = ScopeBinding::new();
+        assert_eq!(
+            binding.set_tenant(id("two words")),
+            Err(ScopeBindingError::InvalidValue(ScopeDimension::Tenant))
+        );
     }
 
     #[test]

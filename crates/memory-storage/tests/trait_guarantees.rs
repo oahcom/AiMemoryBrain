@@ -277,17 +277,17 @@ fn test_scope() -> Vec<ScopeRef> {
 }
 
 fn test_memory(memory_id: &str, scope: &[ScopeRef]) -> Memory {
-    Memory {
-        memory_id: id(memory_id),
-        memory_kind: "fact".to_owned(),
-        scope_refs: scope.to_vec(),
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Candidate,
-        retention_class: "standard".to_owned(),
-        sensitivity: "normal".to_owned(),
-        created_at: "now".to_owned(),
-        updated_at: "now".to_owned(),
-    }
+    Memory::from_parts_unchecked(
+        id(memory_id),
+        "fact".to_owned(),
+        scope.to_vec(),
+        None,
+        MemoryLifecycle::Candidate,
+        "standard".to_owned(),
+        "normal".to_owned(),
+        "now".to_owned(),
+        "now".to_owned(),
+    )
 }
 
 fn test_version(
@@ -639,7 +639,9 @@ impl MemoryStorage for InMemoryStorage {
         self.forgotten.insert(key.clone());
 
         if let Some(memory) = self.memories.get_mut(&key) {
-            memory.lifecycle_state = MemoryLifecycle::Forgotten;
+            memory
+                .transition_lifecycle(MemoryLifecycle::Forgotten)
+                .map_err(|_| StorageError::InvalidSchema)?;
         }
 
         self.forget_fences.insert(key, fence);

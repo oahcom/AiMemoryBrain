@@ -6,7 +6,7 @@ license = "UNLICENSED"
 publish = false
 
 [dependencies]
-memory-domain = { path = "../memory-domain" }
+memory-domain = { path = "../memory-domain", features = ["dev-baseline"] }
 
 [features]
 default = []

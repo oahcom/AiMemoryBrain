@@ -321,13 +321,9 @@ fn empty_scope_is_rejected_before_any_output_is_written() {
     let stderr = String::from_utf8_lossy(&result.stderr);
 
     assert!(
-        stderr.contains("event-store accept failed:"),
-        "stderr must identify the EventStore rejection:\n{stderr}"
-    );
-
-    assert!(
-        stderr.contains("ScopeMismatch"),
-        "empty scope should be rejected by EventStore scope validation:\n{stderr}"
+        stderr.contains("EmptyRequiredField(\"scope_refs\")")
+            || (stderr.contains("event-store accept failed:") && stderr.contains("ScopeMismatch")),
+        "stderr must identify empty scope rejection:\n{stderr}"
     );
 
     assert!(

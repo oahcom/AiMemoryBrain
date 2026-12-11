@@ -5,14 +5,17 @@
 //! authority on its own. Only the durable `canonical_commits` row owned by the
 //! compiler's `AdmissionStore` can make a candidate validate.
 //!
-//! Dev-baseline scope: the issuer allowlist contains exactly one literal and no
-//! cryptography is performed. See §7 of the decision for the production
-//! replacement path.
+//! Dev-baseline issuer literals are gated behind `#[cfg(any(test, feature = "dev-baseline"))]`.
 
 use crate::{DomainError, OpaqueId};
 
+pub(crate) const DEV_BASELINE_ISSUER_LITERAL: &str = "d-owner-proxy/dev-baseline-v1";
+
 /// The single issuer identity admitted by the dev baseline (§2.2).
-pub const DEV_BASELINE_ISSUER: &str = "d-owner-proxy/dev-baseline-v1";
+///
+/// Only exported in test builds or when the `dev-baseline` feature is enabled.
+#[cfg(any(test, feature = "dev-baseline"))]
+pub const DEV_BASELINE_ISSUER: &str = DEV_BASELINE_ISSUER_LITERAL;
 
 /// Version tag of the subject encoding (§2.1). Changing the encoding requires a
 /// new tag; the tag is part of the digested bytes.
@@ -149,14 +152,19 @@ impl<'de> serde::Deserialize<'de> for CanonicalCommitRef {
     }
 }
 
-/// §2.2 field validation. Rejects empty IDs, an issuer outside the dev-baseline
-/// allowlist, a digest that is not exactly 64 lowercase hex characters, and a
-/// timestamp that is not RFC 3339 UTC.
+/// §2.2 field validation. Rejects empty IDs, disallowed issuers, a digest that
+/// is not exactly 64 lowercase hex characters, and a timestamp that is not
+/// strict RFC 3339 UTC.
 fn validate_commit_data(data: &CanonicalCommitData) -> Result<(), DomainError> {
     if data.commit_id.as_str().trim().is_empty() {
         return Err(DomainError::EmptyId);
     }
-    if data.issuer.as_str() != DEV_BASELINE_ISSUER {
+    #[cfg(any(test, feature = "dev-baseline"))]
+    if data.issuer.as_str() != DEV_BASELINE_ISSUER_LITERAL {
+        return Err(DomainError::InvalidCanonicalCommitField("issuer"));
+    }
+    #[cfg(not(any(test, feature = "dev-baseline")))]
+    if data.issuer.as_str() == DEV_BASELINE_ISSUER_LITERAL {
         return Err(DomainError::InvalidCanonicalCommitField("issuer"));
     }
     if !is_sha256_hex(data.subject_digest.as_str()) {
@@ -178,8 +186,11 @@ pub fn is_sha256_hex(value: &str) -> bool {
 
 /// Strict `YYYY-MM-DDTHH:MM:SS[.fraction]Z` check, no clock and no offsets.
 ///
-/// The dev baseline issues UTC `Z` timestamps only; a numeric offset is not
-/// accepted because validation must not depend on a time-zone database.
+/// Enforces:
+/// - year in `0001..=9999` (rejects year `0000`),
+/// - leap second `60` only at `23:59:60`,
+/// - optional fractional seconds of `1+` ASCII digits (`"." 1*DIGIT`),
+/// - UTC `Z` suffix only.
 pub fn is_rfc3339_utc(value: &str) -> bool {
     let bytes = value.as_bytes();
     if bytes.len() < 20 {
@@ -216,27 +227,28 @@ pub fn is_rfc3339_utc(value: &str) -> bool {
     let fraction_ok = if bytes.len() == 20 {
         true
     } else {
-        // `SS.<1+ digits>Z`
-        bytes[19] == b'.'
-            && bytes.len() >= 22
-            && bytes[20..bytes.len() - 1]
-                .iter()
-                .all(|b| b.is_ascii_digit())
+        // `SS.<1+ digits>Z` (RFC 3339 secfrac = "." 1*DIGIT)
+        let frac = &bytes[20..bytes.len() - 1];
+        bytes[19] == b'.' && !frac.is_empty() && frac.iter().all(|b| b.is_ascii_digit())
     };
+    let second_ok = second <= 59 || (second == 60 && hour == 23 && minute == 59);
     fraction_ok
+        && (1..=9999).contains(&year)
         && (1..=12).contains(&month)
         && day >= 1
         && day <= days_in_month(year, month)
         && hour <= 23
         && minute <= 59
-        && second <= 60
+        && second_ok
 }
 
 fn days_in_month(year: u32, month: u32) -> u32 {
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
-        2 if year.is_multiple_of(4) && !year.is_multiple_of(100) || year.is_multiple_of(400) => 29,
+        2 if (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400) => {
+            29
+        }
         2 => 28,
         _ => 0,
     }
@@ -387,21 +399,22 @@ mod tests {
         let again = CanonicalCommitSubjectV1::from_parts("fact", "s1", "r1", b"payload").unwrap();
         assert_eq!(first, again);
 
-        // Concatenation ambiguity is impossible: shifting a byte between
-        // adjacent fields changes the bytes.
         let shifted = CanonicalCommitSubjectV1::from_parts("fact", "s1r", "1", b"payload").unwrap();
         assert_ne!(first.as_bytes(), shifted.as_bytes());
 
-        // The version tag leads the encoding.
         assert!(first
             .as_bytes()
             .starts_with(&(CANONICAL_COMMIT_SUBJECT_VERSION.len() as u64).to_be_bytes()));
     }
 
     #[test]
-    fn timestamp_check_accepts_utc_and_rejects_offsets() {
+    fn timestamp_check_accepts_utc_and_rejects_offsets_and_invalid_bounds() {
         assert!(is_rfc3339_utc("2026-11-22T00:00:00Z"));
         assert!(is_rfc3339_utc("2024-02-29T23:59:60.123Z"));
+        assert!(is_rfc3339_utc("2026-11-22T00:00:00.123456789Z"));
+        assert!(is_rfc3339_utc("2026-11-22T00:00:00.1234567890Z"));
+        assert!(!is_rfc3339_utc("0000-01-01T00:00:00Z"));
+        assert!(!is_rfc3339_utc("2026-12-09T12:34:60Z"));
         assert!(!is_rfc3339_utc("2023-02-29T00:00:00Z"));
         assert!(!is_rfc3339_utc("2026-11-22T00:00:00+00:00"));
         assert!(!is_rfc3339_utc("2026-11-22T24:00:00Z"));

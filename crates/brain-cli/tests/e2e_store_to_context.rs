@@ -47,18 +47,17 @@ fn sqlite_store_read_current_builds_context_from_persisted_revision() {
     let version_id = id("memory-version-e2e");
     let source_id = id("source-e2e");
 
-    let memory = Memory {
-        memory_id: memory_id.clone(),
-        memory_kind: "semantic".into(),
-        scope_refs: scope_refs.clone(),
-        current_version_id: None,
-        // Context planning admits Active and Consolidated memories.
-        lifecycle_state: MemoryLifecycle::Active,
-        retention_class: "default".into(),
-        sensitivity: "normal".into(),
-        created_at: "2026-11-21T00:00:00Z".into(),
-        updated_at: "2026-11-21T00:00:00Z".into(),
-    };
+    let memory = Memory::from_parts_unchecked(
+        memory_id.clone(),
+        "semantic".into(),
+        scope_refs.clone(),
+        None,
+        MemoryLifecycle::Active,
+        "default".into(),
+        "normal".into(),
+        "2026-11-21T00:00:00Z".into(),
+        "2026-11-21T00:00:00Z".into(),
+    );
 
     let claim = Claim {
         claim_id: id("claim-e2e"),

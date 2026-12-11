@@ -52,17 +52,17 @@ fn scope() -> ScopeRef {
 }
 
 fn memory(memory_id: &str, scope: &ScopeRef) -> Memory {
-    Memory {
-        memory_id: id(memory_id),
-        memory_kind: "note".into(),
-        scope_refs: vec![scope.clone()],
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Active,
-        retention_class: "standard".into(),
-        sensitivity: "normal".into(),
-        created_at: "2026-12-02T00:00:00Z".into(),
-        updated_at: "2026-12-02T00:00:00Z".into(),
-    }
+    Memory::from_parts_unchecked(
+        id(memory_id),
+        "note".into(),
+        vec![scope.clone()],
+        None,
+        MemoryLifecycle::Active,
+        "standard".into(),
+        "normal".into(),
+        "2026-12-02T00:00:00Z".into(),
+        "2026-12-02T00:00:00Z".into(),
+    )
 }
 
 fn fence(memory_id: &str) -> AuthoritativeCanonicalFence {

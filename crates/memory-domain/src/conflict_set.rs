@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 
@@ -8,7 +8,10 @@ use crate::{
 };
 
 /// Stable identity of a conflict set.
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq, Hash)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash,
+)]
+#[serde(try_from = "String", into = "String")]
 pub struct ConflictSetId(OpaqueId);
 
 impl ConflictSetId {
@@ -25,8 +28,24 @@ impl ConflictSetId {
     }
 }
 
+impl TryFrom<String> for ConflictSetId {
+    type Error = DomainError;
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl From<ConflictSetId> for String {
+    fn from(value: ConflictSetId) -> Self {
+        value.0.as_str().to_owned()
+    }
+}
+
 /// Stable identity of an E-side candidate proposition.
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq, Hash)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash,
+)]
+#[serde(try_from = "String", into = "String")]
 pub struct CandidatePropositionId(OpaqueId);
 
 impl CandidatePropositionId {
@@ -43,8 +62,24 @@ impl CandidatePropositionId {
     }
 }
 
+impl TryFrom<String> for CandidatePropositionId {
+    type Error = DomainError;
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl From<CandidatePropositionId> for String {
+    fn from(value: CandidatePropositionId) -> Self {
+        value.0.as_str().to_owned()
+    }
+}
+
 /// Stable identity of a typed cross-object supersession relation.
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq, Hash)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash,
+)]
+#[serde(try_from = "String", into = "String")]
 pub struct SupersedesId(OpaqueId);
 
 impl SupersedesId {
@@ -58,6 +93,19 @@ impl SupersedesId {
 
     pub fn validate(&self) -> Result<(), DomainError> {
         validate_id(&self.0)
+    }
+}
+
+impl TryFrom<String> for SupersedesId {
+    type Error = DomainError;
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl From<SupersedesId> for String {
+    fn from(value: SupersedesId) -> Self {
+        value.0.as_str().to_owned()
     }
 }
 
@@ -453,7 +501,7 @@ impl ConflictSet {
 
         match &self.status {
             ConflictSetStatus::Open => {
-                if !self.adjudications.is_empty() || self.closed_at.is_some() {
+                if self.closed_at.is_some() {
                     return Err(DomainError::InvalidMergeState);
                 }
             }
@@ -462,7 +510,7 @@ impl ConflictSet {
                     return Err(DomainError::MissingFactEvidence);
                 }
 
-                if self.adjudications.len() != 1 || self.closed_at.is_some() {
+                if self.adjudications.is_empty() || self.closed_at.is_some() {
                     return Err(DomainError::InvalidMergeState);
                 }
             }
@@ -471,7 +519,7 @@ impl ConflictSet {
                     return Err(DomainError::MissingFactEvidence);
                 }
 
-                if self.adjudications.len() != 1 || self.closed_at.is_none() {
+                if self.adjudications.is_empty() || self.closed_at.is_none() {
                     return Err(DomainError::InvalidMergeState);
                 }
             }
@@ -551,6 +599,19 @@ impl ConflictSet {
         Ok(())
     }
 
+    /// Reopens an `Adjudicated` conflict set for multi-round AGM belief
+    /// revision when new competing evidence arrives.
+    ///
+    /// Closed conflict sets cannot be reopened.
+    pub fn reopen(&mut self) -> Result<(), DomainError> {
+        self.validate()?;
+        if self.status != ConflictSetStatus::Adjudicated {
+            return Err(DomainError::InvalidMergeState);
+        }
+        self.status = ConflictSetStatus::Open;
+        Ok(())
+    }
+
     /// Closes an already adjudicated conflict set.
     ///
     /// Closing an Open set is prohibited: the domain requires an explicit
@@ -618,7 +679,7 @@ impl ConflictSet {
 /// lifecycle validation to the aggregate.
 #[derive(Clone, Debug, Default)]
 pub struct ConflictSetRegistry {
-    conflict_sets: HashMap<ConflictSetId, ConflictSet>,
+    conflict_sets: BTreeMap<ConflictSetId, ConflictSet>,
 }
 
 impl ConflictSetRegistry {
@@ -836,5 +897,70 @@ impl TypedSupersedes {
 
     pub fn evidence_refs(&self) -> &[EvidenceRef] {
         &self.evidence_refs
+    }
+}
+
+/// Deterministic multi-hop cycle-checked graph of [`TypedSupersedes`] relations.
+///
+/// Rejects any `TypedSupersedes` edge that would form a direct or multi-hop
+/// cycle (`A -> B -> C -> A`) using an explicit-stack iterative reachability
+/// check (zero recursion).
+#[derive(Clone, Debug, Default)]
+pub struct TypedSupersedesGraph {
+    edges_by_predecessor: BTreeMap<FactRevisionRef, BTreeSet<FactRevisionRef>>,
+    relations: BTreeMap<SupersedesId, TypedSupersedes>,
+}
+
+impl TypedSupersedesGraph {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn add(&mut self, relation: TypedSupersedes) -> Result<(), DomainError> {
+        relation.validate()?;
+
+        if self.relations.contains_key(relation.supersedes_id()) {
+            return Err(DomainError::InvalidParent);
+        }
+
+        if self.can_reach(relation.successor(), relation.predecessor()) {
+            return Err(DomainError::CycleDetected);
+        }
+
+        self.edges_by_predecessor
+            .entry(relation.predecessor().clone())
+            .or_default()
+            .insert(relation.successor().clone());
+        self.relations
+            .insert(relation.supersedes_id().clone(), relation);
+        Ok(())
+    }
+
+    fn can_reach(&self, start: &FactRevisionRef, target: &FactRevisionRef) -> bool {
+        let mut visited: BTreeSet<&FactRevisionRef> = BTreeSet::new();
+        let mut stack: Vec<&FactRevisionRef> = vec![start];
+
+        while let Some(current) = stack.pop() {
+            if current == target {
+                return true;
+            }
+            if !visited.insert(current) {
+                continue;
+            }
+            if let Some(nexts) = self.edges_by_predecessor.get(current) {
+                for next in nexts {
+                    stack.push(next);
+                }
+            }
+        }
+        false
+    }
+
+    pub fn len(&self) -> usize {
+        self.relations.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.relations.is_empty()
     }
 }

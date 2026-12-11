@@ -31,17 +31,17 @@ fn scope() -> ScopeRef {
 }
 
 fn memory() -> Memory {
-    Memory {
-        memory_id: id("rt01-memory"),
-        memory_kind: "note".to_owned(),
-        scope_refs: vec![scope()],
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Active,
-        retention_class: "default".to_owned(),
-        sensitivity: "normal".to_owned(),
-        created_at: "2026-12-04T00:00:00Z".to_owned(),
-        updated_at: "2026-12-04T00:00:00Z".to_owned(),
-    }
+    Memory::from_parts_unchecked(
+        id("rt01-memory"),
+        "note".to_owned(),
+        vec![scope()],
+        None,
+        MemoryLifecycle::Active,
+        "default".to_owned(),
+        "normal".to_owned(),
+        "2026-12-04T00:00:00Z".to_owned(),
+        "2026-12-04T00:00:00Z".to_owned(),
+    )
 }
 
 fn draft() -> EventAcceptanceDraft {
@@ -568,7 +568,7 @@ fn all_seven_ports_share_one_active_write_tx_and_roll_back_together() {
         let staged_memory: Memory =
             serde_json::from_str::<Memory>(&staged_memory_json).expect("decode staged memory JSON");
         assert_eq!(
-            staged_memory.lifecycle_state,
+            staged_memory.lifecycle_state(),
             MemoryLifecycle::Forgotten,
             "staged memory mutation must be Forgotten"
         );
@@ -656,7 +656,7 @@ fn all_seven_ports_share_one_active_write_tx_and_roll_back_together() {
         )
         .expect("read seeded memory");
     let stored_memory: Memory = serde_json::from_str(&memory_json).expect("decode seeded memory");
-    assert_eq!(stored_memory.lifecycle_state, MemoryLifecycle::Active);
+    assert_eq!(stored_memory.lifecycle_state(), MemoryLifecycle::Active);
 
     assert_eq!(
         conn.query_row("SELECT COUNT(*) FROM gid_participants", [], |row| row

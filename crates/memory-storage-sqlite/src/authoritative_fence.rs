@@ -249,7 +249,9 @@ impl super::SqliteMemoryStorage {
 
         if fence.target_kind == CanonicalFenceTargetKind::Memory {
             let mut memory: Memory = Self::decode(&memory_json)?;
-            memory.lifecycle_state = MemoryLifecycle::Forgotten;
+            memory
+                .transition_lifecycle(MemoryLifecycle::Forgotten)
+                .map_err(|_| StorageError::InvalidSchema)?;
             let memory_json = Self::encode(&memory)?;
 
             tx.connection()

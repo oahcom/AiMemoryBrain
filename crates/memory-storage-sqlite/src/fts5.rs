@@ -375,7 +375,7 @@ impl SqliteMemoryStorage {
 
             let memory: Memory = Self::decode(&memory_json)?;
 
-            if memory.lifecycle_state == MemoryLifecycle::Forgotten
+            if memory.lifecycle_state() == MemoryLifecycle::Forgotten
                 || authority.is_fenced(
                     &self.connection,
                     CanonicalFenceTargetKind::Memory,
@@ -616,7 +616,7 @@ pub fn upsert_fts5_entry_in_tx(
 
     let memory: Memory = SqliteMemoryStorage::decode(&memory_json)?;
 
-    if memory.lifecycle_state == MemoryLifecycle::Forgotten {
+    if memory.lifecycle_state() == MemoryLifecycle::Forgotten {
         return Err(StorageError::Forgotten);
     }
 
@@ -880,7 +880,7 @@ pub fn rebuild_fts5_index_with_authority_in_tx(
 
             let memory: Memory = SqliteMemoryStorage::decode(&memory_json)?;
 
-            if memory.lifecycle_state == MemoryLifecycle::Forgotten
+            if memory.lifecycle_state() == MemoryLifecycle::Forgotten
                 || authority.is_fenced(connection, CanonicalFenceTargetKind::Memory, &id)?
             {
                 continue;
@@ -1025,7 +1025,7 @@ pub fn erase_and_reindex_in_tx(
         let forgotten = match memory_json {
             Some(json) => {
                 let memory: Memory = SqliteMemoryStorage::decode(&json)?;
-                memory.lifecycle_state == MemoryLifecycle::Forgotten
+                memory.lifecycle_state() == MemoryLifecycle::Forgotten
             }
             None => false,
         };
@@ -1142,17 +1142,17 @@ mod tests {
         content: &str,
         scopes: &[ScopeRef],
     ) -> Result<(), StorageError> {
-        let memory = Memory {
-            memory_id: id(mem_id),
-            memory_kind: "note".into(),
-            scope_refs: scopes.to_vec(),
-            current_version_id: None,
-            lifecycle_state: MemoryLifecycle::Active,
-            retention_class: "standard".into(),
-            sensitivity: "normal".into(),
-            created_at: "2026-12-01T00:00:00Z".into(),
-            updated_at: "2026-12-01T00:00:00Z".into(),
-        };
+        let memory = Memory::from_parts_unchecked(
+            id(mem_id),
+            "note".into(),
+            scopes.to_vec(),
+            None,
+            MemoryLifecycle::Active,
+            "standard".into(),
+            "normal".into(),
+            "2026-12-01T00:00:00Z".into(),
+            "2026-12-01T00:00:00Z".into(),
+        );
         let _ = db.create_memory(memory, scopes);
         db.upsert_fts5_entry(mem_id, &format!("v-{mem_id}"), content, scopes)
     }

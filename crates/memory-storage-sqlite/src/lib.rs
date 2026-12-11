@@ -383,9 +383,9 @@ impl SqliteMemoryStorage {
                 params![
                     version_id.as_str(),
                     memory_id.as_str(),
-                    Self::trust_label(trust.trust),
-                    i64::from(trust.taint.untrusted_source as u8),
-                    i64::from(trust.taint.derived_from_untrusted as u8),
+                    Self::trust_label(trust.trust()),
+                    i64::from(trust.taint().is_untrusted_source() as u8),
+                    i64::from(trust.taint().is_derived_from_untrusted() as u8),
                     declared_by
                 ],
             )
@@ -1070,13 +1070,10 @@ impl MemoryStorage for SqliteMemoryStorage {
             Err(error) => return Err(error),
         }
 
-        Ok(Some(ContentTrustState {
-            trust: Self::trust_from_label(&trust)?,
-            taint: TaintSet {
-                untrusted_source: untrusted_source != 0,
-                derived_from_untrusted: derived_from_untrusted != 0,
-            },
-        }))
+        Ok(Some(ContentTrustState::new(
+            Self::trust_from_label(&trust)?,
+            TaintSet::from_flags(untrusted_source != 0, derived_from_untrusted != 0),
+        )))
     }
 
     fn publish_prepared(
@@ -1562,17 +1559,17 @@ mod tests {
         }
     }
     fn memory() -> Memory {
-        Memory {
-            memory_id: id("m1"),
-            memory_kind: "knowledge".into(),
-            scope_refs: vec![scope()],
-            current_version_id: None,
-            lifecycle_state: MemoryLifecycle::Candidate,
-            retention_class: "default".into(),
-            sensitivity: "normal".into(),
-            created_at: "now".into(),
-            updated_at: "now".into(),
-        }
+        Memory::from_parts_unchecked(
+            id("m1"),
+            "knowledge".into(),
+            vec![scope()],
+            None,
+            MemoryLifecycle::Candidate,
+            "default".into(),
+            "normal".into(),
+            "now".into(),
+            "now".into(),
+        )
     }
     #[test]
     fn read_memory_reduces_scope_refs_to_the_callers_scopes() {
@@ -4565,7 +4562,7 @@ mod tests {
             .unwrap();
 
         let stored: Memory = SqliteMemoryStorage::decode(&memory_json).unwrap();
-        assert_eq!(stored.lifecycle_state, MemoryLifecycle::Forgotten);
+        assert_eq!(stored.lifecycle_state(), MemoryLifecycle::Forgotten);
     }
 
     #[test]

@@ -1,6 +1,51 @@
 //! Tool call, tool result, and their inseparable pairing.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
+
+/// Maximum JSON nesting depth allowed for tool arguments and outputs.
+pub const MAX_TOOL_JSON_DEPTH: usize = 32;
+
+/// Maximum serialized UTF-8 byte length allowed for tool arguments and outputs (256 KiB).
+pub const MAX_TOOL_JSON_BYTES: usize = 256 * 1024;
+
+fn validate_json_bounds(value: &serde_json::Value) -> Result<(), ToolExchangeError> {
+    // Explicit-stack iterative depth check (no recursion).
+    let mut stack: Vec<(&serde_json::Value, usize)> = vec![(value, 1)];
+    while let Some((current, depth)) = stack.pop() {
+        if depth > MAX_TOOL_JSON_DEPTH {
+            return Err(ToolExchangeError::JsonDepthExceeded {
+                max_depth: MAX_TOOL_JSON_DEPTH,
+            });
+        }
+        match current {
+            serde_json::Value::Array(items) => {
+                for item in items {
+                    stack.push((item, depth + 1));
+                }
+            }
+            serde_json::Value::Object(map) => {
+                for val in map.values() {
+                    stack.push((val, depth + 1));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let encoded_len = serde_json::to_vec(value)
+        .map(|bytes| bytes.len())
+        .unwrap_or(usize::MAX);
+    if encoded_len > MAX_TOOL_JSON_BYTES {
+        return Err(ToolExchangeError::JsonPayloadTooLarge {
+            actual_bytes: encoded_len,
+            max_bytes: MAX_TOOL_JSON_BYTES,
+        });
+    }
+
+    Ok(())
+}
 
 /// One tool invocation requested by the assistant.
 ///
@@ -13,6 +58,7 @@ pub struct ToolCall {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ToolCallRepr {
     call_id: String,
     tool_name: String,
@@ -27,12 +73,13 @@ impl<'de> Deserialize<'de> for ToolCall {
         let repr = ToolCallRepr::deserialize(deserializer)?;
 
         ToolCall::new(repr.call_id, repr.tool_name, repr.arguments)
-            .map_err(|error| serde::de::Error::custom(format!("{error:?}")))
+            .map_err(|error| serde::de::Error::custom(format!("{error}")))
     }
 }
 
 impl ToolCall {
-    /// Builds a tool call. Empty or whitespace-only identifiers are rejected.
+    /// Builds a tool call. Empty/whitespace identifiers and unbounded JSON
+    /// payloads are rejected.
     pub fn new(
         call_id: String,
         tool_name: String,
@@ -45,6 +92,8 @@ impl ToolCall {
         if tool_name.trim().is_empty() {
             return Err(ToolExchangeError::EmptyToolName);
         }
+
+        validate_json_bounds(&arguments)?;
 
         Ok(Self {
             call_id,
@@ -77,6 +126,7 @@ pub struct ToolResult {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ToolResultRepr {
     call_id: String,
     output: serde_json::Value,
@@ -90,16 +140,19 @@ impl<'de> Deserialize<'de> for ToolResult {
         let repr = ToolResultRepr::deserialize(deserializer)?;
 
         ToolResult::new(repr.call_id, repr.output)
-            .map_err(|error| serde::de::Error::custom(format!("{error:?}")))
+            .map_err(|error| serde::de::Error::custom(format!("{error}")))
     }
 }
 
 impl ToolResult {
-    /// Builds a tool result. Empty or whitespace-only identifiers are rejected.
+    /// Builds a tool result. Empty/whitespace identifiers and unbounded JSON
+    /// payloads are rejected.
     pub fn new(call_id: String, output: serde_json::Value) -> Result<Self, ToolExchangeError> {
         if call_id.trim().is_empty() {
             return Err(ToolExchangeError::EmptyCallId);
         }
+
+        validate_json_bounds(&output)?;
 
         Ok(Self { call_id, output })
     }
@@ -129,12 +182,49 @@ pub enum ToolExchangeError {
         /// Identifier carried by the result.
         actual: String,
     },
+    /// A duplicate `call_id` was observed across exchanges.
+    DuplicateCallId(String),
+    /// A JSON payload exceeded [`MAX_TOOL_JSON_DEPTH`].
+    JsonDepthExceeded { max_depth: usize },
+    /// A JSON payload exceeded [`MAX_TOOL_JSON_BYTES`].
+    JsonPayloadTooLarge {
+        actual_bytes: usize,
+        max_bytes: usize,
+    },
 }
 
+impl std::fmt::Display for ToolExchangeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::EmptyCallId => f.write_str("tool call_id must not be empty"),
+            Self::EmptyToolName => f.write_str("tool_name must not be empty"),
+            Self::CallIdMismatch { expected, actual } => {
+                write!(
+                    f,
+                    "tool result call_id mismatch: expected '{expected}', got '{actual}'"
+                )
+            }
+            Self::DuplicateCallId(id) => write!(f, "duplicate tool call_id '{id}'"),
+            Self::JsonDepthExceeded { max_depth } => {
+                write!(
+                    f,
+                    "tool JSON payload exceeds maximum nesting depth of {max_depth}"
+                )
+            }
+            Self::JsonPayloadTooLarge {
+                actual_bytes,
+                max_bytes,
+            } => write!(
+                f,
+                "tool JSON payload of {actual_bytes} bytes exceeds maximum of {max_bytes} bytes"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for ToolExchangeError {}
+
 /// A call and its result, validated as one indivisible unit.
-///
-/// This is the only representation of tool traffic that an assistant message
-/// may hold, so a turn can never carry half an exchange.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ToolExchange {
     call: ToolCall,
@@ -161,6 +251,18 @@ impl ToolExchange {
         Ok(())
     }
 
+    /// Rejects duplicate `call_id` values across a slice of tool exchanges.
+    pub fn validate_unique_call_ids(exchanges: &[ToolExchange]) -> Result<(), ToolExchangeError> {
+        let mut seen = BTreeSet::new();
+        for exchange in exchanges {
+            let id = exchange.call().call_id();
+            if !seen.insert(id) {
+                return Err(ToolExchangeError::DuplicateCallId(id.to_owned()));
+            }
+        }
+        Ok(())
+    }
+
     /// Returns the call half of the pair.
     pub fn call(&self) -> &ToolCall {
         &self.call
@@ -174,6 +276,7 @@ impl ToolExchange {
 
 /// Unvalidated transport shape used only by the deserializer.
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ToolExchangeRepr {
     call: ToolCall,
     result: ToolResult,
@@ -194,6 +297,46 @@ impl<'de> Deserialize<'de> for ToolExchange {
     {
         let repr = ToolExchangeRepr::deserialize(deserializer)?;
 
-        ToolExchange::try_from(repr).map_err(|error| serde::de::Error::custom(format!("{error:?}")))
+        ToolExchange::try_from(repr).map_err(|error| serde::de::Error::custom(format!("{error}")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_excessive_json_nesting_depth() {
+        let mut deep = serde_json::json!(1);
+        for _ in 0..=MAX_TOOL_JSON_DEPTH {
+            deep = serde_json::json!([deep]);
+        }
+        assert_eq!(
+            ToolCall::new("c-1".into(), "search".into(), deep.clone()),
+            Err(ToolExchangeError::JsonDepthExceeded {
+                max_depth: MAX_TOOL_JSON_DEPTH
+            })
+        );
+        assert_eq!(
+            ToolResult::new("c-1".into(), deep),
+            Err(ToolExchangeError::JsonDepthExceeded {
+                max_depth: MAX_TOOL_JSON_DEPTH
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_duplicate_call_ids_and_unknown_fields() {
+        let c1 = ToolCall::new("dup".into(), "t".into(), serde_json::json!({})).unwrap();
+        let r1 = ToolResult::new("dup".into(), serde_json::json!({})).unwrap();
+        let e1 = ToolExchange::new(c1.clone(), r1.clone()).unwrap();
+        let e2 = ToolExchange::new(c1, r1).unwrap();
+        assert_eq!(
+            ToolExchange::validate_unique_call_ids(&[e1, e2]),
+            Err(ToolExchangeError::DuplicateCallId("dup".into()))
+        );
+
+        let extra_json = r#"{"call_id":"c-1","tool_name":"t","arguments":{},"extra":1}"#;
+        assert!(serde_json::from_str::<ToolCall>(extra_json).is_err());
     }
 }

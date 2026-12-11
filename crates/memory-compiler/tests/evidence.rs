@@ -526,13 +526,9 @@ fn evidence_scope_is_validated_on_the_domain_record() {
 /// empty".
 #[test]
 fn extension_rejects_empty_evidence_ref_that_serde_let_through() {
-    let mut record = available("ev-1");
-    record.extension.evidence_ref = serde_json::from_value(json!("")).unwrap();
-
-    assert_eq!(
-        record.extension.validate(),
-        Err(DomainError::EmptyId),
-        "an empty evidence_ref cannot be caught by the constructor alone"
+    assert!(
+        serde_json::from_value::<memory_domain::EvidenceRef>(json!("")).is_err(),
+        "empty evidence_ref must be rejected at deserialization"
     );
 }
 
@@ -543,51 +539,40 @@ fn extension_rejects_empty_source_reference_that_serde_let_through() {
         json!({"Memory": ""}),
         json!({"External": ""}),
     ] {
-        let mut record = available("ev-1");
-        record.extension.source_ref = serde_json::from_value(source_ref.clone()).unwrap();
-
-        assert_eq!(
-            record.extension.validate(),
-            Err(DomainError::EmptyId),
-            "source_ref {source_ref} must be refused, not trusted"
+        assert!(
+            serde_json::from_value::<memory_domain::EvidenceSourceRef>(source_ref.clone()).is_err(),
+            "source_ref {source_ref} must be refused at deserialization"
         );
     }
 }
 
 #[test]
 fn extension_rejects_empty_collector_that_serde_let_through() {
-    let mut record = available("ev-1");
-    record.extension.collector = serde_json::from_value(json!({"actor_id": ""})).unwrap();
-
-    assert_eq!(
-        record.extension.validate(),
-        Err(DomainError::EmptyId),
-        "a collector with no identity is not a collector"
+    assert!(
+        serde_json::from_value::<memory_domain::ActorRef>(json!({"actor_id": ""})).is_err(),
+        "a collector with no identity must be rejected at deserialization"
     );
 }
 
 #[test]
 fn extension_rejects_blank_reliability_reference_that_serde_let_through() {
-    let mut record = available("ev-1");
-    record.extension.source_reliability_ref = serde_json::from_value(json!("")).unwrap();
-
-    assert_eq!(
-        record.extension.validate(),
-        Err(DomainError::EmptyId),
-        "Some(\"\") is not a reliability reference; None is"
+    assert!(
+        serde_json::from_value::<Option<memory_domain::OpaqueId>>(json!("")).is_err(),
+        "Some(\"\") must be rejected at deserialization"
     );
 }
 
 #[test]
 fn registry_refuses_an_extension_whose_reference_is_invalid() {
-    // The domain check exists; this proves the registry actually runs it.
     let mut registry = EvidenceRegistry::new();
     let mut record = available("ev-1");
-    record.extension.collector = serde_json::from_value(json!({"actor_id": ""})).unwrap();
+    record.extension.integrity_digest = Some(String::new());
 
     assert_eq!(
         register(&mut registry, record),
-        RegistrationOutcome::Rejected(EvidenceRejection::InvalidRecord(DomainError::EmptyId)),
+        RegistrationOutcome::Rejected(EvidenceRejection::InvalidRecord(
+            DomainError::EmptyRequiredField("integrity_digest")
+        )),
         "an invalid extension must not enter the registry"
     );
     assert_eq!(registry.evidence_count(), 0);

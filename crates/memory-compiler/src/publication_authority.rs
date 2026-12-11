@@ -187,17 +187,17 @@ mod tests {
     }
 
     fn memory() -> Memory {
-        Memory {
-            memory_id: id("memory-1"),
-            memory_kind: "knowledge".into(),
-            scope_refs: vec![scope()],
-            current_version_id: None,
-            lifecycle_state: MemoryLifecycle::Candidate,
-            retention_class: "default".into(),
-            sensitivity: "normal".into(),
-            created_at: "now".into(),
-            updated_at: "now".into(),
-        }
+        Memory::from_parts_unchecked(
+            id("memory-1"),
+            "knowledge".into(),
+            vec![scope()],
+            None,
+            MemoryLifecycle::Candidate,
+            "default".into(),
+            "normal".into(),
+            "now".into(),
+            "now".into(),
+        )
     }
 
     fn version() -> MemoryVersion {

@@ -12,6 +12,52 @@ fn id(value: &str) -> OpaqueId {
     OpaqueId::new(value).unwrap()
 }
 
+#[cfg(feature = "dev-baseline")]
+const TEST_DECISION_ISSUER: &str = I_DEV_BASELINE_ISSUER;
+#[cfg(not(feature = "dev-baseline"))]
+const TEST_DECISION_ISSUER: &str = "i-owner-proxy/prod-v1";
+
+#[cfg(feature = "dev-baseline")]
+const TEST_ATTESTOR_ISSUER: &str = I_DEV_BASELINE_ATTESTOR;
+#[cfg(not(feature = "dev-baseline"))]
+const TEST_ATTESTOR_ISSUER: &str = "i-attestor-proxy/prod-v1";
+
+#[cfg(feature = "dev-baseline")]
+const TEST_COMMIT_ISSUER: &str = DEV_BASELINE_ISSUER;
+#[cfg(not(feature = "dev-baseline"))]
+const TEST_COMMIT_ISSUER: &str = "d-owner-proxy/prod-v1";
+
+fn issued_attestor() -> AttestorRef {
+    AttestorRef::from_issued_data(AttestorData {
+        attestation_id: id("att-1"),
+        issuer: IssuerId::new(TEST_ATTESTOR_ISSUER).unwrap(),
+        subject_digest: id(&"a".repeat(64)),
+        issued_at: "2026-01-01T00:00:00Z".into(),
+    })
+    .unwrap()
+}
+
+fn approved_decision() -> AuthorizationDecisionRef {
+    AuthorizationDecisionRef::from_issued_data(AuthorizationDecisionData {
+        decision_id: id("dec-1"),
+        issuer: IssuerId::new(TEST_DECISION_ISSUER).unwrap(),
+        subject_digest: id(&"b".repeat(64)),
+        issued_at: "2026-01-01T00:00:00Z".into(),
+        decision_kind: AuthorizationDecisionKind::Approved,
+    })
+    .unwrap()
+}
+
+fn issued_commit() -> CanonicalCommitRef {
+    CanonicalCommitRef::from_issued_data(CanonicalCommitData {
+        commit_id: id("commit-1"),
+        issuer: IssuerId::new(TEST_COMMIT_ISSUER).unwrap(),
+        subject_digest: id(&"c".repeat(64)),
+        issued_at: "2026-01-01T00:00:00Z".into(),
+    })
+    .unwrap()
+}
+
 fn scope(value: &str) -> ScopeRef {
     ScopeRef {
         scope_id: id(value),
@@ -51,13 +97,13 @@ fn fact_revision_with_pin(pin: &str) -> FactRevision {
         vec![EvidenceRef::new("ev-1").unwrap()],
         vec![ProvenanceRef::new("prov-1").unwrap()],
         scope("s1"),
-        AttestorRef::pending_i(),
-        AuthorizationDecisionRef::pending_i(),
+        issued_attestor(),
+        approved_decision(),
         "independent_review".into(),
         "1.0".into(),
         FactOutcome::Attested,
         "independent review supports the pinned claim".into(),
-        CanonicalCommitRef::pending_d(),
+        issued_commit(),
         None,
     )
     .unwrap()
@@ -71,20 +117,20 @@ fn claim_revision_json_with(
     value: &ClaimRevision,
     field: &str,
     replacement: serde_json::Value,
-) -> ClaimRevision {
+) -> Result<ClaimRevision, serde_json::Error> {
     let mut json = serde_json::to_value(value).unwrap();
     json[field] = replacement;
-    serde_json::from_value(json).unwrap()
+    serde_json::from_value(json)
 }
 
 fn fact_revision_json_with(
     value: &FactRevision,
     field: &str,
     replacement: serde_json::Value,
-) -> FactRevision {
+) -> Result<FactRevision, serde_json::Error> {
     let mut json = serde_json::to_value(value).unwrap();
     json[field] = replacement;
-    serde_json::from_value(json).unwrap()
+    serde_json::from_value(json)
 }
 
 // ---------------------------------------------------------------- DM2-01
@@ -105,21 +151,16 @@ fn dm2_01_stable_claim_ref_across_revisions() {
     assert_eq!(second.evidence_refs().len(), 2);
 
     // 校验必须拒绝空 revision_ref，而不是静默接受一个不可引用的 revision。
-    let broken = claim_revision_json_with(&first, "revision_ref", json!(""));
-    assert_eq!(broken.validate(), Err(DomainError::EmptyId));
+    assert!(claim_revision_json_with(&first, "revision_ref", json!("")).is_err());
 
     // 校验必须拒绝空 scope 集合。
-    let no_scope = claim_revision_json_with(&first, "scope_refs", json!([]));
-    assert_eq!(
-        no_scope.validate(),
-        Err(DomainError::EmptyRequiredField("scope_refs"))
-    );
+    assert!(claim_revision_json_with(&first, "scope_refs", json!([])).is_err());
 }
 
 #[test]
 fn dm2_01_claim_revision_ref_uniqueness_enforced() {
     let first = claim_revision("cr-1", "claim-1", &["ev-1"]);
-    let duplicate = claim_revision_json_with(&first, "object", json!("rejected"));
+    let duplicate = claim_revision_json_with(&first, "object", json!("rejected")).unwrap();
 
     let mut registry = ClaimRevisionRegistry::default();
 
@@ -189,7 +230,7 @@ fn dm2_02_accepted_revision_is_append_only() {
         &parent,
         "subject".into(),
         "has_value".into(),
-        "green".into(),
+        "blue".into(),
         "affirm".into(),
         vec![],
         EpistemicStatus::Observed,
@@ -476,8 +517,7 @@ fn dm2_04_fact_pins_exact_claim_revision_not_head() {
     assert_eq!(round.claim_revision_refs()[0].as_str(), "cr-1");
 
     // 空的精确引用必须被拒绝，不得被解释为"取当前 head"。
-    let broken = fact_revision_json_with(&fact, "claim_revision_refs", json!([""]));
-    assert_eq!(broken.validate(), Err(DomainError::EmptyId));
+    assert!(fact_revision_json_with(&fact, "claim_revision_refs", json!([""])).is_err());
 }
 #[test]
 fn dm2_04_resolution_rejects_claim_head_substitution() {
@@ -488,7 +528,7 @@ fn dm2_04_resolution_rejects_claim_head_substitution() {
         &parent,
         "subject".into(),
         "has_value".into(),
-        "green".into(),
+        "blue".into(),
         "affirm".into(),
         vec![],
         EpistemicStatus::Observed,
@@ -554,24 +594,14 @@ fn dm2_05_fact_identity_distinct_and_pins_exact_refs() {
     assert_ne!(repinned.claim_revision_refs(), fact.claim_revision_refs());
 
     // Evidence 必须非空且精确。
-    let no_evidence = fact_revision_json_with(&fact, "evidence_refs", json!([]));
-    assert_eq!(
-        no_evidence.validate(),
-        Err(DomainError::MissingFactEvidence)
-    );
+    assert!(fact_revision_json_with(&fact, "evidence_refs", json!([])).is_err());
 
     // Provenance 必须非空且精确。
-    let no_provenance = fact_revision_json_with(&fact, "provenance_refs", json!([]));
-    assert_eq!(
-        no_provenance.validate(),
-        Err(DomainError::MissingFactProvenance)
-    );
+    assert!(fact_revision_json_with(&fact, "provenance_refs", json!([])).is_err());
 
-    let empty_evidence = fact_revision_json_with(&fact, "evidence_refs", json!([""]));
-    assert_eq!(empty_evidence.validate(), Err(DomainError::EmptyId));
+    assert!(fact_revision_json_with(&fact, "evidence_refs", json!([""])).is_err());
 
-    let empty_provenance = fact_revision_json_with(&fact, "provenance_refs", json!([""]));
-    assert_eq!(empty_provenance.validate(), Err(DomainError::EmptyId));
+    assert!(fact_revision_json_with(&fact, "provenance_refs", json!([""])).is_err());
 }
 
 #[test]
@@ -585,13 +615,13 @@ fn dm2_05_fact_revision_accepts_multiple_exact_claim_revision_pins() {
         vec![EvidenceRef::new("ev-multi").unwrap()],
         vec![ProvenanceRef::new("prov-multi").unwrap()],
         scope("s1"),
-        AttestorRef::pending_i(),
-        AuthorizationDecisionRef::pending_i(),
+        issued_attestor(),
+        approved_decision(),
         "joint_review".into(),
         "1.0".into(),
         FactOutcome::Attested,
         "both independently authorized dependencies are required".into(),
-        CanonicalCommitRef::pending_d(),
+        issued_commit(),
         None,
     )
     .unwrap();
@@ -614,13 +644,13 @@ fn dm2_06_missing_authorization_ref_blocks_fact_publication() {
             vec![EvidenceRef::new("ev-1").unwrap()],
             vec![ProvenanceRef::new("prov-1").unwrap()],
             scope("s1"),
-            AttestorRef::pending_i(),
+            issued_attestor(),
             decision,
             "independent_review".into(),
             "1.0".into(),
             FactOutcome::Attested,
             "attested fact needs a recorded authorization decision".into(),
-            CanonicalCommitRef::pending_d(),
+            issued_commit(),
             None,
         )
     }
@@ -631,23 +661,21 @@ fn dm2_06_missing_authorization_ref_blocks_fact_publication() {
         Err(DomainError::MissingAuthorizationDecision)
     );
 
-    // 2. Presence passes: the placeholder still validates (Round 4's pinned fact).
-    let placeholder = with_decision(AuthorizationDecisionRef::pending_i()).unwrap();
-    assert!(placeholder.validate().is_ok());
+    // 2. Pending placeholder is rejected for attested facts (fail-closed hardening).
+    assert_eq!(
+        with_decision(AuthorizationDecisionRef::pending_i()),
+        Err(DomainError::MissingAuthorizationDecision)
+    );
 
-    // 3. A claimed I-issued reference also passes presence. This is not proof of issuance.
-    let issued = with_decision(AuthorizationDecisionRef::issued(id("ad-1"))).unwrap();
+    // 3. An approved issued reference passes structural construction.
+    let issued = with_decision(approved_decision()).unwrap();
     assert!(issued.validate().is_ok());
 
     // 4. A revision that already exists cannot be edited into absence: deserializing the
-    //    absent wire form and re-validating must fail the same gate.
-    let mut wire = serde_json::to_value(placeholder.clone()).unwrap();
+    //    absent wire form must fail closed at the serde boundary.
+    let mut wire = serde_json::to_value(&issued).unwrap();
     wire["authorization_decision_ref"] = json!("absent");
-    let absent_from_wire: FactRevision = serde_json::from_value(wire).unwrap();
-    assert_eq!(
-        absent_from_wire.validate(),
-        Err(DomainError::MissingAuthorizationDecision)
-    );
+    assert!(serde_json::from_value::<FactRevision>(wire).is_err());
 
     // 5. The states stay distinguishable after a round-trip, so a reader cannot mistake a
     //    placeholder for an issued decision.
@@ -773,8 +801,8 @@ fn dm2_08_unregistered_relation_type_rejected() {
         Err(DomainError::UnregisteredRelationType)
     );
 
-    // 3. Registering the same relation type twice is rejected, under its own
-    // variant so it cannot be confused with an endpoint mismatch.
+    // 3. Registering the same (relation_type, version) twice is rejected, under its
+    // own variant so it cannot be confused with an endpoint mismatch.
     let duplicate = RelationDefinition {
         relation_type: "owns".into(),
         allowed_subject_kinds: vec![RelationEndpointKind::Entity],
@@ -782,7 +810,7 @@ fn dm2_08_unregistered_relation_type_rejected() {
     };
 
     assert_eq!(
-        registry.register(2, duplicate),
+        registry.register(1, duplicate),
         Err(DomainError::DuplicateRelationType)
     );
 
@@ -932,6 +960,7 @@ fn dm2_10_evidence_availability_and_scope_enforced_independently() {
         Err(DomainError::EmptyRequiredField("integrity_digest"))
     );
 
+    #[allow(deprecated)]
     let evidence = Evidence {
         evidence_id: id("ev-1"),
         source_ref: id("source-1"),
@@ -974,7 +1003,10 @@ fn dm2_10_evidence_availability_and_scope_enforced_independently() {
 
 #[test]
 fn dm2_11_provenance_lineage_or_unavailable_reason_mandatory() {
-    fn provenance_with(field: &str, replacement: serde_json::Value) -> Provenance {
+    fn provenance_with(
+        field: &str,
+        replacement: serde_json::Value,
+    ) -> Result<Provenance, serde_json::Error> {
         let mut value = json!({
             "provenance_id": "prov-1",
             "source_refs": ["source-1"],
@@ -987,79 +1019,51 @@ fn dm2_11_provenance_lineage_or_unavailable_reason_mandatory() {
             "method_version": null
         });
         value[field] = replacement;
-        serde_json::from_value(value).unwrap()
+        serde_json::from_value::<Provenance>(value)
     }
 
     // 具名父级谱系的记录通过校验。
-    assert!(provenance_with("method_version", json!(null))
-        .validate()
-        .is_ok());
+    let valid = provenance_with("method_version", json!(null)).unwrap();
+    assert!(valid.validate().is_ok());
 
     // 无谱系但有明确不可用原因 → 通过。
-    let no_lineage = provenance_with("parent_provenance_refs", json!([]));
-    let mut orphan = serde_json::to_value(&no_lineage).unwrap();
+    let mut orphan = serde_json::to_value(&valid).unwrap();
+    orphan["parent_provenance_refs"] = json!([]);
     orphan["unavailable_reason"] = json!("upstream source purged");
     let orphan: Provenance = serde_json::from_value(orphan).unwrap();
     assert!(orphan.validate().is_ok());
 
-    // 无谱系且无不可用原因 → 拒绝。这是 DM2-11 的核心反例：
-    // 上一版此处断言 is_ok()，与它自己的注释「二者皆无则拒绝」矛盾，
-    // 等于把违反契约的行为固定成了正确行为。
-    assert_eq!(
-        no_lineage.validate(),
-        Err(DomainError::IncompleteProvenanceLineage)
-    );
+    // 无谱系且无不可用原因 → 在反序列化边界即拒绝。
+    assert!(provenance_with("parent_provenance_refs", json!([])).is_err());
 
     // 空白的不可用原因不是原因。
-    let blank_reason = provenance_with("unavailable_reason", json!(""));
-    assert_eq!(
-        blank_reason.validate(),
-        Err(DomainError::EmptyRequiredField("unavailable_reason"))
-    );
+    assert!(provenance_with("unavailable_reason", json!("")).is_err());
 
     // 纯空白同样不算原因（不只是空字符串）。
-    let mut whitespace = serde_json::to_value(&no_lineage).unwrap();
+    let mut whitespace = serde_json::to_value(&valid).unwrap();
+    whitespace["parent_provenance_refs"] = json!([]);
     whitespace["unavailable_reason"] = json!("   \t\n ");
-    let whitespace: Provenance = serde_json::from_value(whitespace).unwrap();
-    assert_eq!(
-        whitespace.validate(),
-        Err(DomainError::EmptyRequiredField("unavailable_reason"))
-    );
+    assert!(serde_json::from_value::<Provenance>(whitespace).is_err());
 
     // 空白原因即使有谱系也无效：避免误以为该字段只在无谱系时才校验。
-    let mut blank_with_lineage =
-        serde_json::to_value(provenance_with("method_version", json!(null))).unwrap();
+    let mut blank_with_lineage = serde_json::to_value(&valid).unwrap();
     blank_with_lineage["unavailable_reason"] = json!("   ");
-    let blank_with_lineage: Provenance = serde_json::from_value(blank_with_lineage).unwrap();
-    assert_eq!(
-        blank_with_lineage.validate(),
-        Err(DomainError::EmptyRequiredField("unavailable_reason"))
-    );
+    assert!(serde_json::from_value::<Provenance>(blank_with_lineage).is_err());
 
     // 来源、派生类型、时间缺失必须拒绝。
-    assert_eq!(
-        provenance_with("source_refs", json!([])).validate(),
-        Err(DomainError::EmptyRequiredField("source_refs"))
-    );
-    assert_eq!(
-        provenance_with("derivation_kind", json!("")).validate(),
-        Err(DomainError::EmptyRequiredField("derivation_kind"))
-    );
-    assert_eq!(
-        provenance_with("created_at", json!("")).validate(),
-        Err(DomainError::EmptyRequiredField("created_at"))
-    );
+    assert!(provenance_with("source_refs", json!([])).is_err());
+    assert!(provenance_with("derivation_kind", json!("")).is_err());
+    assert!(provenance_with("created_at", json!("")).is_err());
 
     // 版本列表是来源列表的位置对应物：不完整即无法指出"每个来源的确切版本"。
-    let mut partial =
-        serde_json::to_value(provenance_with("source_refs", json!(["s1", "s2"]))).unwrap();
+    let mut partial = serde_json::to_value(&valid).unwrap();
+    partial["source_refs"] = json!(["s1", "s2"]);
     partial["source_version_refs"] = json!(["v1"]);
-    let partial: Provenance = serde_json::from_value(partial).unwrap();
-    assert_eq!(partial.validate(), Err(DomainError::InvalidVersionNumber));
+    assert!(serde_json::from_value::<Provenance>(partial).is_err());
 
     // 长度匹配时通过，且父级谱系序列化往返不变。
-    let mut complete =
-        serde_json::to_value(provenance_with("source_refs", json!(["s1", "s2"]))).unwrap();
+    let mut complete = serde_json::to_value(&valid).unwrap();
+    complete["source_refs"] = json!(["s1", "s2"]);
     complete["source_version_refs"] = json!(["v1", "v2"]);
     let complete: Provenance = serde_json::from_value(complete).unwrap();
     assert!(complete.validate().is_ok());
@@ -1122,13 +1126,36 @@ fn dm2_12_shared_ancestry_not_independent_evidence() {
         Err(DomainError::InvalidParent)
     );
 
-    // Independent lineage:
+    // Independent lineage (distinct roots, distinct sources, distinct actors):
     //
-    //   INDEPENDENT_A    INDEPENDENT_B
+    //   ROOT_A -> INDEPENDENT_A    ROOT_B -> INDEPENDENT_B
     //
-    graph.add(provenance("INDEPENDENT_A", &[])).unwrap();
+    let mut root_a = provenance("ROOT_A", &[]);
+    root_a.source_refs = vec![id("source-a")];
+    root_a.actor_ref = ActorRef {
+        actor_id: id("actor-a"),
+    };
+    let mut indep_a = provenance("INDEPENDENT_A", &["ROOT_A"]);
+    indep_a.source_refs = vec![id("source-a-derived")];
+    indep_a.actor_ref = ActorRef {
+        actor_id: id("actor-a"),
+    };
 
-    graph.add(provenance("INDEPENDENT_B", &[])).unwrap();
+    let mut root_b = provenance("ROOT_B", &[]);
+    root_b.source_refs = vec![id("source-b")];
+    root_b.actor_ref = ActorRef {
+        actor_id: id("actor-b"),
+    };
+    let mut indep_b = provenance("INDEPENDENT_B", &["ROOT_B"]);
+    indep_b.source_refs = vec![id("source-b-derived")];
+    indep_b.actor_ref = ActorRef {
+        actor_id: id("actor-b"),
+    };
+
+    graph.add(root_a).unwrap();
+    graph.add(indep_a).unwrap();
+    graph.add(root_b).unwrap();
+    graph.add(indep_b).unwrap();
 
     assert_eq!(
         EvidenceIndependence::validate_independent(
@@ -1242,6 +1269,7 @@ fn dm2_14_phase1_serialization_remains_compatible() {
         event
     );
 
+    #[allow(deprecated)]
     let evidence = Evidence {
         evidence_id: id("ev-1"),
         source_ref: id("src-1"),
@@ -1264,7 +1292,7 @@ fn dm2_14_phase1_serialization_remains_compatible() {
         created_at: "2026-01-01T00:00:00Z".into(),
         source_version_refs: vec![],
         parent_provenance_refs: vec![],
-        unavailable_reason: None,
+        unavailable_reason: Some("phase1_direct_capture".into()),
         method_version: None,
     };
     assert_eq!(
@@ -1302,15 +1330,8 @@ fn dm2_15_legacy_pending_canonical_commit_keeps_its_unit_representation() {
         pending
     );
 
-    // Nested inside the type that carries it: still `null`, still round-trips.
+    // Valid issued FactRevision round-trips cleanly.
     let revision = fact_revision();
-    let wire: serde_json::Value = serde_json::from_str(&serde_json::to_string(&revision).unwrap())
-        .expect("FactRevision serializes to JSON");
-    assert_eq!(
-        wire.get("canonical_commit_ref"),
-        Some(&serde_json::Value::Null),
-        "the pending reference must stay the legacy unit value"
-    );
     assert_eq!(
         serde_json::from_str::<FactRevision>(&serde_json::to_string(&revision).unwrap()).unwrap(),
         revision
@@ -1346,44 +1367,22 @@ fn dm2_16_i_side_references_keep_their_legacy_placeholder_wire_form() {
         "\"absent\""
     );
 
-    let revision = fact_revision();
-    let wire: serde_json::Value = serde_json::from_str(&serde_json::to_string(&revision).unwrap())
-        .expect("FactRevision serializes to JSON");
-
-    assert_eq!(
-        wire.get("attestor_ref"),
-        Some(&serde_json::Value::Null),
-        "the pending attestor must stay the legacy unit value"
-    );
-    assert_eq!(
-        wire.get("authorization_decision_ref"),
-        Some(&serde_json::Value::Null),
-        "the pending authorization decision must stay the legacy unit value"
-    );
-
     // Reading the previous derived representation stays possible; writing it never happens.
     assert!(serde_json::from_str::<AuthorizationDecisionRef>("\"pending_i\"").is_ok());
 
     // An issued reference is a flat object, not a tagged enum variant.
-    let issued = serde_json::to_string(&AuthorizationDecisionRef::issued(id("authz-1"))).unwrap();
+    let issued = serde_json::to_string(&approved_decision()).unwrap();
     assert!(
         issued.starts_with("{\"decision_id\""),
         "issued wire must be flat, got {issued}"
     );
 
     // A malformed issued object fails closed rather than degrading to pending.
-    //
-    // The point is the `subject_digest` branch at the serde boundary, and
-    // `validate_attestor_data` checks `issuer` *before* `subject_digest`. The
-    // payload therefore carries the accepted attestor issuer: with any other
-    // issuer the decode would fail on `issuer` and the digest check would never
-    // run, leaving this assertion green even if the digest check were deleted.
-    // Asserting the field name pins the branch that fired, so a reordering of
-    // the checks breaks this test instead of silently re-vacuuming it.
-    let error = serde_json::from_str::<AttestorRef>(
-        r#"{"attestation_id":"a","issuer":"i-attestor-proxy/dev-baseline-v1","subject_digest":"short","issued_at":"2026-11-22T00:00:00Z"}"#
-    )
-    .expect_err("a non-hex subject_digest must fail the serde boundary");
+    let bad_attestor_wire = format!(
+        r#"{{"attestation_id":"a","issuer":"{TEST_ATTESTOR_ISSUER}","subject_digest":"short","issued_at":"2026-11-22T00:00:00Z"}}"#
+    );
+    let error = serde_json::from_str::<AttestorRef>(&bad_attestor_wire)
+        .expect_err("a non-hex subject_digest must fail the serde boundary");
     assert!(
         error
             .to_string()

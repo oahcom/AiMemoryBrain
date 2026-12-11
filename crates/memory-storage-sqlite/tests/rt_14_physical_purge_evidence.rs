@@ -123,17 +123,17 @@ fn seed(store: &mut SqliteMemoryStorage) {
 
     store
         .create_memory(
-            Memory {
-                memory_id: memory_id.clone(),
-                memory_kind: "knowledge".into(),
-                scope_refs: scopes.to_vec(),
-                current_version_id: None,
-                lifecycle_state: MemoryLifecycle::Active,
-                retention_class: "default".into(),
-                sensitivity: "normal".into(),
-                created_at: "2026-12-04T00:00:00Z".into(),
-                updated_at: "2026-12-04T00:00:00Z".into(),
-            },
+            Memory::from_parts_unchecked(
+                memory_id.clone(),
+                "knowledge".into(),
+                scopes.to_vec(),
+                None,
+                MemoryLifecycle::Active,
+                "default".into(),
+                "normal".into(),
+                "2026-12-04T00:00:00Z".into(),
+                "2026-12-04T00:00:00Z".into(),
+            ),
             &scopes,
         )
         .expect("create memory");

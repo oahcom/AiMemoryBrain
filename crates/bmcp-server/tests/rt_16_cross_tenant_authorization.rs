@@ -521,17 +521,17 @@ fn sqlite_seed_tenant_record(
 
     storage
         .create_memory(
-            Memory {
-                memory_id: memory_id.clone(),
-                memory_kind: "tenant-isolation-test".to_owned(),
-                scope_refs: vec![scope.clone()],
-                current_version_id: None,
-                lifecycle_state: MemoryLifecycle::Active,
-                retention_class: "test".to_owned(),
-                sensitivity: "test".to_owned(),
-                created_at: "2026-12-03T00:00:00Z".to_owned(),
-                updated_at: "2026-12-03T00:00:00Z".to_owned(),
-            },
+            Memory::from_parts_unchecked(
+                memory_id.clone(),
+                "tenant-isolation-test".to_owned(),
+                vec![scope.clone()],
+                None,
+                MemoryLifecycle::Active,
+                "test".to_owned(),
+                "test".to_owned(),
+                "2026-12-03T00:00:00Z".to_owned(),
+                "2026-12-03T00:00:00Z".to_owned(),
+            ),
             std::slice::from_ref(&scope),
         )
         .expect("create tenant-scoped memory");

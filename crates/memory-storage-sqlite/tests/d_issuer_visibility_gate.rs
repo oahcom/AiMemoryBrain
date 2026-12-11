@@ -22,17 +22,17 @@ fn scope(value: &str) -> ScopeRef {
 }
 
 fn memory() -> Memory {
-    Memory {
-        memory_id: id("m1"),
-        memory_kind: "knowledge".into(),
-        scope_refs: vec![scope("s1")],
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Candidate,
-        retention_class: "default".into(),
-        sensitivity: "normal".into(),
-        created_at: "now".into(),
-        updated_at: "now".into(),
-    }
+    Memory::from_parts_unchecked(
+        id("m1"),
+        "knowledge".into(),
+        vec![scope("s1")],
+        None,
+        MemoryLifecycle::Candidate,
+        "default".into(),
+        "normal".into(),
+        "now".into(),
+        "now".into(),
+    )
 }
 
 fn version_for(memory_id: &str, idv: &str, n: u64, parent: Option<&str>) -> MemoryVersion {

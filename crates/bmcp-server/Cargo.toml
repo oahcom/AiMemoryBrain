@@ -7,7 +7,7 @@ publish = false
 
 [dependencies]
 bmcp-protocol = { path = "../bmcp-protocol" }
-memory-domain = { path = "../memory-domain" }
+memory-domain = { path = "../memory-domain", features = ["dev-baseline"] }
 memory-storage-sqlite = { path = "../memory-storage-sqlite" }
 memory-store = { path = "../memory-store" }
 sha2 = "0.10"
