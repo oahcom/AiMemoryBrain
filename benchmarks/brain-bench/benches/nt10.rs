@@ -1,30 +1,56 @@
 //! NT-10 offline concurrency and calibration benchmark.
 //!
-//! This benchmark intentionally distinguishes:
-//! - measurable behavior;
-//! - behavior that can only be approximated;
-//! - behavior that cannot be expressed through the current public APIs.
-//!
-//! Unsupported scenarios are not reported as successful measurements.
+//! This benchmark exercises production storage and context APIs offline:
+//! - NT-10.1: Concurrent Forget + Read
+//! - NT-10.2: Concurrent Forget + Index
+//! - NT-10.3: Multi-tenant scan
+//! - NT-10.4: Oversized Scope
+//! - NT-10.5: Long Read Transaction + WAL Growth (`with_read_snapshot` + real `-wal` sizing)
+//! - NT-10.6: T1 Online Forget Latency
+//! - NT-10.7: T2 Physical Cleanup Latency (`forget_t2` L3 SQLite/WAL/SHM canary purge only; not L4/key-destruction)
+//! - NT-10.8: Power-loss / Crash Recovery (controlled child-process SIGKILL + `reconcile_recovery`)
+//! - NT-10.9: Idempotent Retry
+//! - OD-03 / #2184 Significance Analysis (`SIGNIFICANCE_SAMPLE_COUNT = 1000` with 95% CI and Cohen's d)
 
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{black_box, criterion_group, Criterion};
 
-use memory_domain::OpaqueId;
-use memory_storage::StorageError;
-use memory_storage_sqlite::fts5::{Fts5ConsistencyMode, Fts5SearchRequest};
+use memory_context::conversation::RotationLimits;
+use memory_context::orthogonal::cache_policy::{
+    apply_cache_policy_turns, CachePolicy, ConversationLayoutAction,
+};
+use memory_domain::conversation::{
+    AssistantMessage, AssistantSegment, ConversationTurn, UserMessage,
+};
+use memory_domain::{Memory, MemoryLifecycle, MemoryVersion, OpaqueId};
+use memory_storage::{CommitRequest, MemoryStorage, StorageError};
+use memory_storage_sqlite::authority::SqliteDAuthority;
+use memory_storage_sqlite::fts5::{
+    upsert_fts5_entry_in_tx, Fts5ConsistencyMode, Fts5SearchRequest,
+};
+use memory_storage_sqlite::{RecoveryProfile, SqliteMemoryStorage};
 
 mod calibration;
 
 use calibration::{
-    assess_stability, benchmark_scope, capture, measure, measure_operation, next_id,
-    scope_for_tenant, tenant_scopes, write_fixture, EnvironmentFingerprint, ScenarioOutcome,
-    StabilityVerdict, TemporaryDatabase, CONCURRENT_READ_COUNT, FIXED_DIGEST, HUGE_SCOPE_COUNT,
-    TENANT_COUNT,
+    analyze_significance, assess_stability, benchmark_scope, capture, collect_significance_samples,
+    enforce_not_unstable, enforce_stability, measure, measure_operation, measure_operation_samples,
+    next_id, scope_for_tenant, summarize_confidence_interval, tenant_scopes, wal_file_len,
+    write_fixture, write_fixture_with_canary, EnvironmentFingerprint, ScenarioOutcome,
+    StabilityVerdict, TemporaryDatabase, CONCURRENT_READ_COUNT, FIXED_DIGEST, FIXED_TIMESTAMP,
+    HUGE_SCOPE_COUNT, MINIMUM_REPETITIONS, SIGNIFICANCE_SAMPLE_COUNT, TENANT_COUNT,
 };
 
-use std::time::Duration;
+use std::cell::RefCell;
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Command, Stdio};
+use std::sync::{Arc, Barrier, Once};
+use std::time::{Duration, Instant};
 
-use std::sync::Once;
+const CRASH_HELPER_ENV: &str = "AIMB_NT10_8_CRASH_DB";
+const CRASH_READY_SIGNAL: &str = "NT10_8_CRASH_CHILD_READY";
+const CRASH_MEMORY_ID: &str = "nt10-8-crash-memory";
+const CRASH_UNCOMMITTED_TOKEN: &str = "nt10_8_uncommitted_wal_payload";
+const NT10_5_WAL_WRITE_BURST: usize = 8;
 
 static ENVIRONMENT_REPORTED: Once = Once::new();
 
@@ -56,8 +82,6 @@ fn concurrent_forget_read() -> ScenarioOutcome {
 
         let barrier = brain_bench_barrier();
 
-        // Each worker owns independent copies because both closures are `move`
-        // closures and both operations need the same logical ID and scope.
         let reader_id = id.clone();
         let reader_scope = scope.clone();
 
@@ -107,7 +131,6 @@ fn concurrent_forget_read() -> ScenarioOutcome {
             .join()
             .map_err(|_| "forget thread panicked".to_owned())??;
 
-        // A read after Forget has completed must not resurrect the revision.
         let verification_store = database.open_store()?;
 
         let result = verification_store
@@ -125,7 +148,7 @@ fn concurrent_forget_read() -> ScenarioOutcome {
     })
 }
 
-fn brain_bench_barrier() -> std::sync::Arc<std::sync::Barrier> {
+fn brain_bench_barrier() -> Arc<Barrier> {
     calibration::concurrency_barrier()
 }
 
@@ -154,8 +177,6 @@ fn concurrent_forget_index() -> ScenarioOutcome {
             .map_err(|error| format!("initial index failed: {error:?}"))?;
         drop(setup_storage);
 
-        // Forget and FTS5 indexing use independent SQLite connections and
-        // rendezvous immediately before their operations begin.
         let forget_store = database.open_store()?;
         let index_storage = database.open_storage()?;
         let barrier = brain_bench_barrier();
@@ -200,8 +221,6 @@ fn concurrent_forget_index() -> ScenarioOutcome {
             .join()
             .map_err(|_| "index worker panicked".to_owned())??;
 
-        // Regardless of which worker won the race, indexing after Forget
-        // has completed must be rejected.
         let mut verification_storage = database.open_storage()?;
         let final_index_result = verification_storage.upsert_fts5_entry(
             memory_id.as_str(),
@@ -295,29 +314,105 @@ fn oversized_scope() -> ScenarioOutcome {
 // NT-10.5 Long Read Transaction + WAL Growth
 // -----------------------------------------------------------------------------
 
-fn long_read_transaction_wal() -> ScenarioOutcome {
-    // SqliteMemoryStorage exposes neither a read transaction handle nor
-    // its private Connection.
-    //
-    // The benchmark cannot retain a production read transaction while
-    // concurrently writing and measuring WAL growth through the current
-    // public storage API.
-    //
-    // Adding an independent raw SQLite connection would measure a separate
-    // transaction path, not the production MemoryStore read path.
-    //
-    // Missing API:
-    // - public read transaction / snapshot handle;
-    // - observable WAL size or checkpoint metrics.
-    //
-    // SqliteUnitOfWork::ActiveWriteTx is a write transaction handle and does
-    // not supply the missing production read snapshot API.
-    //
-    // Do not substitute an unrelated raw SQLite transaction.
+fn long_read_transaction_wal_once() -> Result<Duration, String> {
+    let database = TemporaryDatabase::new("long-read-wal");
+    let scope = benchmark_scope();
 
-    ScenarioOutcome::unsupported(
+    let mut setup_store = database.open_store()?;
+    let seed_id = write_fixture(&mut setup_store, &next_id("wal-seed"), &scope)?;
+    drop(setup_store);
+
+    let reader_storage = database.open_read_only_storage()?;
+    let mut writer_store = database.open_store()?;
+
+    let snapshot_acquired = Arc::new(Barrier::new(2));
+    let writes_completed = Arc::new(Barrier::new(2));
+
+    let reader_acquired = snapshot_acquired.clone();
+    let reader_done = writes_completed.clone();
+    let reader_seed_id = seed_id.clone();
+    let reader_scope = scope.clone();
+
+    let post_snapshot_name = next_id("wal-post-snapshot");
+    let post_snapshot_id = OpaqueId::new(&post_snapshot_name)
+        .map_err(|error| format!("invalid post-snapshot id: {error:?}"))?;
+    let reader_post_id = post_snapshot_id.clone();
+
+    let reader = std::thread::spawn(move || {
+        reader_storage
+            .with_read_snapshot(|snapshot| {
+                let before_visible = snapshot
+                    .read_current(&reader_seed_id, std::slice::from_ref(&reader_scope))
+                    .map_err(|error| format!("snapshot initial read failed: {error:?}"))?;
+                if before_visible.is_none() {
+                    return Err("seeded memory missing in initial read snapshot".to_owned());
+                }
+
+                // Signal writer that the WAL read mark is pinned.
+                reader_acquired.wait();
+                // Keep snapshot open while writer commits WAL frames.
+                reader_done.wait();
+
+                // Snapshot isolation check: writes committed after snapshot
+                // acquisition must remain invisible inside the held snapshot.
+                let leaked = snapshot
+                    .read_current(&reader_post_id, std::slice::from_ref(&reader_scope))
+                    .map_err(|error| format!("snapshot isolation read failed: {error:?}"))?;
+                if leaked.is_some() {
+                    return Err(
+                        "post-snapshot write leaked into held read snapshot".to_owned()
+                    );
+                }
+                Ok(())
+            })
+            .map_err(|error| format!("with_read_snapshot failed: {error:?}"))?
+    });
+
+    // Wait until the reader has acquired its production WAL read snapshot.
+    snapshot_acquired.wait();
+
+    let wal_before = wal_file_len(database.path());
+    let started = Instant::now();
+
+    write_fixture(&mut writer_store, &post_snapshot_name, &scope)?;
+    for idx in 1..NT10_5_WAL_WRITE_BURST {
+        let name = next_id(&format!("wal-burst-{idx}"));
+        write_fixture(&mut writer_store, &name, &scope)?;
+    }
+
+    let wal_during = wal_file_len(database.path());
+    let elapsed = started.elapsed();
+
+    // Release the held read snapshot.
+    writes_completed.wait();
+
+    reader
+        .join()
+        .map_err(|_| "long-read snapshot thread panicked".to_owned())??;
+
+    if wal_during <= wal_before {
+        return Err(format!(
+            "expected WAL growth under held read snapshot (wal_before={wal_before}, wal_during={wal_during})"
+        ));
+    }
+
+    // Confirm post-snapshot write is visible once a fresh read begins.
+    let post_visible = writer_store
+        .read_current(&post_snapshot_id, std::slice::from_ref(&scope))
+        .map_err(|error| format!("post-release read failed: {error:?}"))?;
+    if post_visible.is_none() {
+        return Err("committed post-snapshot write not visible after snapshot release".to_owned());
+    }
+
+    black_box(wal_during);
+    Ok(elapsed)
+}
+
+fn long_read_transaction_wal() -> ScenarioOutcome {
+    measure_operation_samples(
         "nt10/long_read_transaction_wal",
-        "SqliteMemoryStorage does not expose a read transaction handle, connection accessor, or WAL/checkpoint metrics",
+        MINIMUM_REPETITIONS * 2,
+        long_read_transaction_wal_once,
     )
 }
 
@@ -333,7 +428,7 @@ fn t1_online_forget_latency() -> ScenarioOutcome {
         let memory_id = write_fixture(&mut store, &next_id("t1"), &scope)?;
 
         // Fixture creation and database setup are complete before timing.
-        let started = std::time::Instant::now();
+        let started = Instant::now();
         store
             .forget_memory(&memory_id, FIXED_DIGEST, std::slice::from_ref(&scope))
             .map_err(|error| format!("T1 Forget failed: {error:?}"))?;
@@ -343,48 +438,271 @@ fn t1_online_forget_latency() -> ScenarioOutcome {
 }
 
 // -----------------------------------------------------------------------------
-// NT-10.7 T2 Physical Cleanup Latency
+// NT-10.7 T2 Physical Cleanup Latency (L3 SQLite/WAL/SHM canary purge only)
 // -----------------------------------------------------------------------------
 
-fn t2_physical_cleanup_latency() -> ScenarioOutcome {
-    // The current public API implements logical Forget visibility and
-    // index erasure/reindex operations.
-    //
-    // It does not expose:
-    // - a physical deletion job;
-    // - a cleanup completion receipt;
-    // - a physical reclamation watermark;
-    // - a supported VACUUM scheduling interface.
-    //
-    // Measuring file deletion in TemporaryDatabase::drop would measure
-    // benchmark fixture teardown, not production T2 cleanup.
+fn t2_physical_cleanup_once() -> Result<Duration, String> {
+    let database = TemporaryDatabase::new("t2-cleanup");
+    let scope = benchmark_scope();
+    let memory_name = next_id("t2-canary");
+    let canary = format!("CANARY-NT10-7-{memory_name}-9f4e2a");
 
-    ScenarioOutcome::unsupported(
+    let mut storage = database.open_storage()?;
+    let memory_id = write_fixture_with_canary(&mut storage, &memory_name, &scope, &canary)?;
+
+    let hits_before = storage
+        .canary_hits(canary.as_bytes())
+        .map_err(|error| format!("pre-T1 canary_hits failed: {error:?}"))?;
+    if hits_before == 0 {
+        return Err("seeded canary was not persisted on disk before forget_t1".to_owned());
+    }
+
+    storage
+        .forget_t1(&memory_id, FIXED_DIGEST, std::slice::from_ref(&scope))
+        .map_err(|error| format!("forget_t1 failed before T2 measurement: {error:?}"))?;
+
+    // Measure pure T2 L3 SQLite/WAL/SHM physical reclaim + canary verification.
+    let started = Instant::now();
+    let outcome = storage
+        .forget_t2(&memory_id, canary.as_bytes())
+        .map_err(|error| format!("forget_t2 failed: {error:?}"))?;
+    let elapsed = started.elapsed();
+
+    if outcome.cleanup_state != "done" {
+        return Err(format!(
+            "forget_t2 did not reach done state: {outcome:?}"
+        ));
+    }
+    if outcome.canary_hits != 0 {
+        return Err(format!(
+            "forget_t2 reported non-zero L3 canary hits: {outcome:?}"
+        ));
+    }
+
+    // Independent post-check across main DB, -wal, and -shm sidecars.
+    let hits_after = storage
+        .canary_hits(canary.as_bytes())
+        .map_err(|error| format!("post-T2 canary_hits failed: {error:?}"))?;
+    if hits_after != 0 {
+        return Err(format!(
+            "L3 SQLite/WAL/SHM canary residue remained after forget_t2: hits={hits_after}"
+        ));
+    }
+
+    black_box(outcome);
+    Ok(elapsed)
+}
+
+fn t2_physical_cleanup_latency() -> ScenarioOutcome {
+    measure_operation_samples(
         "nt10/t2_physical_cleanup_latency",
-        "No production physical-cleanup job, completion receipt, or reclamation watermark is exposed",
+        MINIMUM_REPETITIONS * 2,
+        t2_physical_cleanup_once,
     )
 }
 
 // -----------------------------------------------------------------------------
-// NT-10.8 Power-loss / Crash Recovery
+// NT-10.8 Power-loss / Crash Recovery (controlled child-process SIGKILL)
 // -----------------------------------------------------------------------------
 
-fn crash_recovery() -> ScenarioOutcome {
-    // RecoveryProfile / RecoveryReport / reconcile_recovery exist,
-    // but the public API digest does not provide a crash-injection
-    // harness or a way to interrupt an in-flight production transaction.
-    //
-    // Reopening a normally closed SQLite database is not a crash-recovery
-    // experiment and must not be reported as one.
-    //
-    // Missing API:
-    // - controlled crash / abrupt process termination injection;
-    // - recovery fixture with an interrupted transaction;
-    // - durable recovery evidence for the interrupted operation.
+fn run_crash_child(db_path: &str) -> ! {
+    let scope = benchmark_scope();
+    let mut storage = match SqliteMemoryStorage::open(db_path) {
+        Ok(storage) => storage,
+        Err(error) => {
+            eprintln!("crash child failed to open SQLite DB: {error:?}");
+            std::process::exit(11);
+        }
+    };
 
-    ScenarioOutcome::unsupported(
+    let mem_id = OpaqueId::new(CRASH_MEMORY_ID).expect("valid crash memory id");
+    let memory = Memory::from_parts_unchecked(
+        mem_id.clone(),
+        "fact".to_owned(),
+        vec![scope.clone()],
+        None,
+        MemoryLifecycle::Active,
+        "standard".to_owned(),
+        "normal".to_owned(),
+        FIXED_TIMESTAMP.to_owned(),
+        FIXED_TIMESTAMP.to_owned(),
+    );
+
+    if let Err(error) = storage.create_memory(memory, std::slice::from_ref(&scope)) {
+        eprintln!("crash child create_memory failed: {error:?}");
+        std::process::exit(12);
+    }
+
+    let mut previous_version: Option<OpaqueId> = None;
+    for version_number in 1..=3u64 {
+        let vid = OpaqueId::new(format!("crash-v{version_number}")).expect("valid version id");
+        let version = MemoryVersion {
+            memory_version_id: vid.clone(),
+            memory_id: mem_id.clone(),
+            version_number,
+            parent_version_id: previous_version.clone(),
+            created_at: FIXED_TIMESTAMP.to_owned(),
+            author_kind: "benchmark-crash-child".to_owned(),
+            change_reason: format!("committed-v{version_number}"),
+            claims: Vec::new(),
+            entity_refs: Vec::new(),
+            relation_refs: Vec::new(),
+            source_refs: Vec::new(),
+            provenance_refs: Vec::new(),
+            content_digest: FIXED_DIGEST.to_owned(),
+            schema_version: "1".to_owned(),
+        };
+
+        if let Err(error) = storage.commit_version(
+            CommitRequest {
+                memory_id: mem_id.clone(),
+                expected_current_version: previous_version.clone(),
+                new_version: version,
+                idempotency_key: format!("crash-commit-{version_number}"),
+                request_digest: FIXED_DIGEST.to_owned(),
+            },
+            std::slice::from_ref(&scope),
+        ) {
+            eprintln!("crash child commit_version {version_number} failed: {error:?}");
+            std::process::exit(13);
+        }
+        previous_version = Some(vid);
+    }
+
+    // Open an uncommitted production ActiveWriteTx and stage a dirty WAL write.
+    let mut tx = match storage.begin_write() {
+        Ok(tx) => tx,
+        Err(error) => {
+            eprintln!("crash child begin_write failed: {error:?}");
+            std::process::exit(14);
+        }
+    };
+
+    if let Err(error) = upsert_fts5_entry_in_tx(
+        &mut tx,
+        &SqliteDAuthority,
+        CRASH_MEMORY_ID,
+        "crash-v4-uncommitted",
+        CRASH_UNCOMMITTED_TOKEN,
+        std::slice::from_ref(&scope),
+    ) {
+        eprintln!("crash child uncommitted upsert_fts5_entry_in_tx failed: {error:?}");
+        std::process::exit(15);
+    }
+
+    // Notify parent that committed sequences 1..=3 are durable and an
+    // uncommitted ActiveWriteTx is held open for abrupt SIGKILL termination.
+    let mut stdout = std::io::stdout();
+    let _ = writeln!(stdout, "{CRASH_READY_SIGNAL}");
+    let _ = stdout.flush();
+
+    // Hold the uncommitted transaction open until the parent sends SIGKILL.
+    // Bounded sleep prevents orphan processes if the parent terminates unexpectedly.
+    std::thread::sleep(Duration::from_secs(10));
+    drop(tx);
+    std::process::exit(16);
+}
+
+fn crash_recovery_once() -> Result<Duration, String> {
+    let database = TemporaryDatabase::new("crash-recovery");
+    let exe = std::env::current_exe()
+        .map_err(|error| format!("failed to locate current benchmark executable: {error}"))?;
+
+    let mut child = Command::new(exe)
+        .env(CRASH_HELPER_ENV, database.path())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("failed to spawn crash child: {error}"))?;
+
+    let child_stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| "crash child stdout pipe unavailable".to_owned())?;
+    let mut reader = BufReader::new(child_stdout);
+    let mut ready_line = String::new();
+    reader
+        .read_line(&mut ready_line)
+        .map_err(|error| format!("failed reading crash child readiness signal: {error}"))?;
+
+    if ready_line.trim() != CRASH_READY_SIGNAL {
+        let _ = child.kill();
+        let output = child.wait_with_output().ok();
+        let stderr = output
+            .as_ref()
+            .map(|out| String::from_utf8_lossy(&out.stderr).into_owned())
+            .unwrap_or_default();
+        return Err(format!(
+            "crash child did not emit readiness signal (got {:?}, stderr={stderr})",
+            ready_line.trim()
+        ));
+    }
+
+    // Abrupt OS-level process kill (SIGKILL on Unix / TerminateProcess on Windows)
+    // while an uncommitted ActiveWriteTx is open on the SQLite WAL.
+    child
+        .kill()
+        .map_err(|error| format!("failed to kill crash child: {error}"))?;
+    let _ = child.wait();
+
+    // Measure SQLite WAL recovery + production reconcile_recovery.
+    let started = Instant::now();
+    let mut recovered = database.open_storage()?;
+    let report = recovered
+        .reconcile_recovery(&[1, 2, 3], RecoveryProfile::strict_local())
+        .map_err(|error| format!("reconcile_recovery failed after crash: {error:?}"))?;
+    let elapsed = started.elapsed();
+
+    if !report.integrity_ok || !report.profile_satisfied {
+        return Err(format!(
+            "crash recovery failed integrity/profile checks: {report:?}"
+        ));
+    }
+    if report.has_commit_log_gap || !report.lost_committed_sequences.is_empty() {
+        return Err(format!(
+            "crash recovery detected commit_log loss or gap: {report:?}"
+        ));
+    }
+    if report.recovered_sequences != vec![1, 2, 3] || report.unresolved_prepared_count != 0 {
+        return Err(format!(
+            "unexpected crash recovery sequences or prepared state: {report:?}"
+        ));
+    }
+
+    // Verify the interrupted uncommitted WAL write was rolled back cleanly.
+    let leaked_uncommitted = recovered
+        .fts5_indexed_match_count(CRASH_UNCOMMITTED_TOKEN)
+        .map_err(|error| format!("post-crash FTS5 verification failed: {error:?}"))?;
+    if leaked_uncommitted != 0 {
+        return Err(format!(
+            "uncommitted write survived SIGKILL crash: matches={leaked_uncommitted}"
+        ));
+    }
+
+    let scope = benchmark_scope();
+    let mem_id =
+        OpaqueId::new(CRASH_MEMORY_ID).map_err(|error| format!("invalid crash id: {error:?}"))?;
+    let current = recovered
+        .read_current(&mem_id, std::slice::from_ref(&scope))
+        .map_err(|error| format!("post-crash read_current failed: {error:?}"))?;
+    match current {
+        Some(version) if version.version_number == 3 => {}
+        other => {
+            return Err(format!(
+                "expected durable version 3 after crash recovery, got {other:?}"
+            ));
+        }
+    }
+
+    black_box(report);
+    Ok(elapsed)
+}
+
+fn crash_recovery() -> ScenarioOutcome {
+    measure_operation_samples(
         "nt10/crash_recovery",
-        "No supported crash-injection harness or interrupted-transaction recovery fixture is available",
+        MINIMUM_REPETITIONS,
+        crash_recovery_once,
     )
 }
 
@@ -420,6 +738,106 @@ fn idempotent_retry() -> ScenarioOutcome {
 }
 
 // -----------------------------------------------------------------------------
+// OD-03 CachePolicy::Balanced Significance Comparison (N = SIGNIFICANCE_SAMPLE_COUNT)
+// -----------------------------------------------------------------------------
+
+fn sample_turns_for_od03() -> Vec<ConversationTurn> {
+    (0..12usize)
+        .map(|index| {
+            ConversationTurn::new(
+                UserMessage::new(format!("OD-03 calibration user turn {index}")),
+                AssistantMessage::new(vec![AssistantSegment::Text(format!(
+                    "OD-03 calibration assistant reply {index}"
+                ))]),
+            )
+        })
+        .collect()
+}
+
+fn bench_od03_cache_policy_significance(c: &mut Criterion) {
+    report_environment_once();
+
+    let turns = sample_turns_for_od03();
+    let limits = RotationLimits { max_turns: 6 };
+
+    let balanced_samples = collect_significance_samples(|| {
+        let outcome = apply_cache_policy_turns(CachePolicy::Balanced, turns.clone(), &limits);
+        if outcome.policy != CachePolicy::Balanced
+            || outcome.action != ConversationLayoutAction::PrefixPreservingWindow
+        {
+            return Err(format!(
+                "unexpected Balanced cache policy outcome: {outcome:?}"
+            ));
+        }
+        black_box(outcome);
+        Ok(())
+    })
+    .unwrap_or_else(|error| {
+        eprintln!("OD-03 Balanced significance sampling failed: {error}");
+        std::process::exit(1);
+    });
+
+    let high_cache_samples = collect_significance_samples(|| {
+        let outcome = apply_cache_policy_turns(CachePolicy::HighCache, turns.clone(), &limits);
+        if outcome.policy != CachePolicy::HighCache
+            || outcome.action != ConversationLayoutAction::TailRotationOnly
+        {
+            return Err(format!(
+                "unexpected HighCache policy outcome: {outcome:?}"
+            ));
+        }
+        black_box(outcome);
+        Ok(())
+    })
+    .unwrap_or_else(|error| {
+        eprintln!("OD-03 HighCache significance sampling failed: {error}");
+        std::process::exit(1);
+    });
+
+    let report = analyze_significance(
+        &balanced_samples,
+        &high_cache_samples,
+        SIGNIFICANCE_SAMPLE_COUNT,
+    )
+    .unwrap_or_else(|error| {
+        eprintln!("OD-03 significance analysis failed: {error}");
+        std::process::exit(1);
+    });
+
+    if !report.meets_significance_sample_count {
+        eprintln!(
+            "OD-03 significance analysis did not meet SIGNIFICANCE_SAMPLE_COUNT={SIGNIFICANCE_SAMPLE_COUNT}: {report:#?}"
+        );
+        std::process::exit(1);
+    }
+
+    eprintln!(
+        "od03/cache_policy_significance (N={SIGNIFICANCE_SAMPLE_COUNT}): \
+         balanced_mean={:.1}ns CI95=[{:.1}, {:.1}]ns, \
+         high_cache_mean={:.1}ns CI95=[{:.1}, {:.1}]ns, \
+         cohens_d={:.4} ({:?}), delta={:+.2}%, distinct_95={}",
+        report.baseline.mean_ns,
+        report.baseline.ci_95_lower_ns,
+        report.baseline.ci_95_upper_ns,
+        report.candidate.mean_ns,
+        report.candidate.ci_95_lower_ns,
+        report.candidate.ci_95_upper_ns,
+        report.effect_size.cohens_d,
+        report.effect_size.magnitude,
+        report.effect_size.relative_delta_pct,
+        report.statistically_distinct_95,
+    );
+
+    c.bench_function("od03/cache_policy_balanced", |b| {
+        b.iter(|| {
+            let outcome =
+                apply_cache_policy_turns(CachePolicy::Balanced, turns.clone(), &limits);
+            black_box(outcome)
+        })
+    });
+}
+
+// -----------------------------------------------------------------------------
 // Additional FTS5 strict-consistency measurement
 // -----------------------------------------------------------------------------
 
@@ -443,8 +861,6 @@ fn strict_fts5_search_smoke() -> Result<(), String> {
         )
         .map_err(|error| format!("FTS5 indexing failed: {error:?}"))?;
 
-    // Strict search requires an initialized, current watermark.
-    // No fabricated watermark is supplied here.
     let request = Fts5SearchRequest {
         partition_id: "benchmark-partition".to_owned(),
         query: "calibration".to_owned(),
@@ -463,7 +879,7 @@ fn strict_fts5_search_smoke() -> Result<(), String> {
 }
 
 // -----------------------------------------------------------------------------
-// Criterion groups
+// Criterion groups with fail-closed stability gate
 // -----------------------------------------------------------------------------
 
 fn bench_scenario(
@@ -474,18 +890,35 @@ fn bench_scenario(
     report_environment_once();
 
     match scenario() {
-        ScenarioOutcome::Measured { .. } => {
+        ScenarioOutcome::Measured { latency, .. } => {
+            if let Some(ci) = &latency.ci_95 {
+                eprintln!(
+                    "{benchmark_name} pre-check: samples={}, p50={:?}, p95={:?}, p99={:?}, mean={:.1}us, CI95=[{:.1}, {:.1}]us, in_scenario_stability={:?}",
+                    latency.sample_count,
+                    latency.p50,
+                    latency.p95,
+                    latency.p99,
+                    ci.mean_ns / 1_000.0,
+                    ci.ci_95_lower_ns / 1_000.0,
+                    ci.ci_95_upper_ns / 1_000.0,
+                    latency.stability,
+                );
+            }
+
+            let run_samples: RefCell<Vec<Duration>> = RefCell::new(Vec::new());
+
             c.bench_function(benchmark_name, |b| {
                 b.iter_custom(|iterations| {
                     let mut elapsed = Duration::ZERO;
-                    let mut samples = Vec::new();
+                    let mut batch_samples = Vec::new();
 
                     for _ in 0..iterations {
                         match scenario() {
                             ScenarioOutcome::Measured { latency, .. } => {
                                 let sample = black_box(latency.total);
                                 elapsed += sample;
-                                samples.push(sample);
+                                batch_samples.push(sample);
+                                run_samples.borrow_mut().push(sample);
                             }
                             ScenarioOutcome::Failed { reason, .. } => {
                                 eprintln!(
@@ -502,15 +935,40 @@ fn bench_scenario(
                         }
                     }
 
-                    let verdict: StabilityVerdict = assess_stability(&samples);
-                    eprintln!(
-                        "{benchmark_name}: stability={verdict:?}, samples={}",
-                        samples.len()
-                    );
+                    if batch_samples.len() >= MINIMUM_REPETITIONS {
+                        let batch_verdict = assess_stability(&batch_samples);
+                        if let Err(error) = enforce_not_unstable(benchmark_name, &batch_verdict) {
+                            eprintln!("{error}");
+                            std::process::exit(1);
+                        }
+                    }
 
                     elapsed
                 })
             });
+
+            let all_samples = run_samples.into_inner();
+            let verdict: StabilityVerdict = assess_stability(&all_samples);
+            let ci_95 = summarize_confidence_interval(&all_samples);
+            eprintln!(
+                "{benchmark_name}: stability={verdict:?}, samples={}, ci_95={ci_95:?}",
+                all_samples.len()
+            );
+
+            // Fail closed on StabilityVerdict::Unstable. When the full Criterion
+            // measurement loop collected at least MINIMUM_REPETITIONS samples,
+            // enforce the full stability gate; in single-iteration `--test` mode
+            // only `Unstable` is rejected so smoke tests can complete.
+            let gate_result = if all_samples.len() >= MINIMUM_REPETITIONS {
+                enforce_stability(benchmark_name, &verdict)
+            } else {
+                enforce_not_unstable(benchmark_name, &verdict)
+            };
+
+            if let Err(error) = gate_result {
+                eprintln!("{error}");
+                std::process::exit(1);
+            }
         }
         ScenarioOutcome::Failed { reason, .. } => {
             eprintln!(
@@ -581,6 +1039,14 @@ criterion_group!(
     bench_t2_physical_cleanup,
     bench_crash_recovery,
     bench_idempotent_retry,
+    bench_od03_cache_policy_significance,
 );
 
-criterion_main!(nt10_concurrency);
+fn main() {
+    if let Ok(crash_db_path) = std::env::var(CRASH_HELPER_ENV) {
+        run_crash_child(&crash_db_path);
+    }
+
+    nt10_concurrency();
+    Criterion::default().configure_from_args().final_summary();
+}

@@ -7,9 +7,12 @@
 //! - Unsupported scenarios must remain explicitly unsupported.
 
 #![allow(dead_code)]
+#![allow(unused_imports)]
 
-use memory_domain::{Memory, MemoryLifecycle, MemoryVersion, OpaqueId, ScopeKind, ScopeRef};
-
+use memory_domain::{
+    Claim, EpistemicStatus, Memory, MemoryLifecycle, MemoryVersion, OpaqueId, ScopeKind, ScopeRef,
+};
+use memory_storage::{CommitRequest, MemoryStorage};
 use memory_storage_sqlite::SqliteMemoryStorage;
 use memory_store::{MemoryStore, RevisionWrite};
 
@@ -22,15 +25,22 @@ use std::time::{Duration, Instant};
 mod environment;
 mod stability;
 
-pub(super) use environment::{capture, EnvironmentFingerprint};
-pub(super) use stability::{assess_stability, StabilityVerdict};
+pub(super) use environment::{
+    capture, capture_with_model, linked_sqlite_version, EnvironmentFingerprint, MODEL_ID_ENV,
+    MODEL_REVISION_ENV,
+};
+pub(super) use stability::{
+    analyze_significance, assess_stability, classify_effect_magnitude, enforce_not_unstable,
+    enforce_stability, summarize_confidence_interval, ConfidenceInterval, EffectMagnitude,
+    EffectSize, SignificanceReport, StabilityVerdict, MINIMUM_REPETITIONS, RELATIVE_MAD_THRESHOLD,
+};
 
 // -----------------------------------------------------------------------------
-// Calibration parameters
+// Calibration parameters (18 O-13 harness-only parameters)
 // -----------------------------------------------------------------------------
 //
 // These values only configure this benchmark harness.
-// They do not establish production runtime defaults.
+// They do not establish production runtime defaults or SLAs.
 //
 // -----------------------------------------------------------------------------
 
@@ -112,6 +122,8 @@ pub struct LatencySummary {
     pub p50: Duration,
     pub p95: Duration,
     pub p99: Duration,
+    pub ci_95: Option<ConfidenceInterval>,
+    pub stability: StabilityVerdict,
 }
 
 #[derive(Clone, Debug)]
@@ -164,14 +176,23 @@ pub fn database_path(label: &str) -> PathBuf {
     ))
 }
 
+pub fn sidecar_path(path: &Path, suffix: &str) -> PathBuf {
+    let mut sidecar = path.as_os_str().to_os_string();
+    sidecar.push(suffix);
+    PathBuf::from(sidecar)
+}
+
+pub fn wal_file_len(path: &Path) -> u64 {
+    fs::metadata(sidecar_path(path, "-wal"))
+        .map(|metadata| metadata.len())
+        .unwrap_or(0)
+}
+
 pub fn remove_database(path: &Path) {
     let _ = fs::remove_file(path);
 
     for suffix in ["-wal", "-shm"] {
-        let mut sidecar = path.as_os_str().to_os_string();
-        sidecar.push(suffix);
-
-        let _ = fs::remove_file(PathBuf::from(sidecar));
+        let _ = fs::remove_file(sidecar_path(path, suffix));
     }
 }
 
@@ -193,6 +214,11 @@ impl TemporaryDatabase {
     pub fn open_storage(&self) -> Result<SqliteMemoryStorage, String> {
         SqliteMemoryStorage::open(&self.path)
             .map_err(|error| format!("SQLite open failed: {error:?}"))
+    }
+
+    pub fn open_read_only_storage(&self) -> Result<SqliteMemoryStorage, String> {
+        SqliteMemoryStorage::open_read_only(&self.path)
+            .map_err(|error| format!("SQLite read-only open failed: {error:?}"))
     }
 
     pub fn open_store(&self) -> Result<MemoryStore<SqliteMemoryStorage>, String> {
@@ -294,6 +320,94 @@ pub fn write_fixture(
     Ok(id)
 }
 
+/// Seeds a memory, version claim containing `canary`, and FTS5 entry for T2
+/// physical-cleanup canary verification.
+pub fn write_fixture_with_canary(
+    storage: &mut SqliteMemoryStorage,
+    memory_id: &str,
+    scope: &ScopeRef,
+    canary: &str,
+) -> Result<OpaqueId, String> {
+    let id =
+        OpaqueId::new(memory_id).map_err(|error| format!("invalid memory identity: {error:?}"))?;
+    let version_id = OpaqueId::new(format!("version-{memory_id}"))
+        .map_err(|error| format!("invalid version identity: {error:?}"))?;
+    let claim_id = OpaqueId::new(format!("claim-{memory_id}"))
+        .map_err(|error| format!("invalid claim identity: {error:?}"))?;
+    let subject_ref = OpaqueId::new(format!("subject-{memory_id}"))
+        .map_err(|error| format!("invalid subject identity: {error:?}"))?;
+
+    let memory = Memory::from_parts_unchecked(
+        id.clone(),
+        "fact".to_owned(),
+        vec![scope.clone()],
+        None,
+        MemoryLifecycle::Active,
+        "standard".to_owned(),
+        "normal".to_owned(),
+        FIXED_TIMESTAMP.to_owned(),
+        FIXED_TIMESTAMP.to_owned(),
+    );
+
+    let version = MemoryVersion {
+        memory_version_id: version_id.clone(),
+        memory_id: id.clone(),
+        version_number: 1,
+        parent_version_id: None,
+        created_at: FIXED_TIMESTAMP.to_owned(),
+        author_kind: "benchmark".to_owned(),
+        change_reason: "canary-seed".to_owned(),
+        claims: vec![Claim {
+            claim_id,
+            subject_ref,
+            predicate: "canary_payload".to_owned(),
+            object_value: canary.to_owned(),
+            polarity: "positive".to_owned(),
+            epistemic_status: EpistemicStatus::Observed,
+            confidence: None,
+            temporal_ref: None,
+            asserted_at: FIXED_TIMESTAMP.to_owned(),
+            scope_refs: vec![scope.clone()],
+            qualifiers: Vec::new(),
+            evidence_refs: Vec::new(),
+        }],
+        entity_refs: Vec::new(),
+        relation_refs: Vec::new(),
+        source_refs: Vec::new(),
+        provenance_refs: Vec::new(),
+        content_digest: FIXED_DIGEST.to_owned(),
+        schema_version: "1".to_owned(),
+    };
+
+    storage
+        .create_memory(memory, std::slice::from_ref(scope))
+        .map_err(|error| format!("create_memory failed: {error:?}"))?;
+
+    storage
+        .commit_version(
+            CommitRequest {
+                memory_id: id.clone(),
+                expected_current_version: None,
+                new_version: version,
+                idempotency_key: format!("canary-commit-{memory_id}"),
+                request_digest: FIXED_DIGEST.to_owned(),
+            },
+            std::slice::from_ref(scope),
+        )
+        .map_err(|error| format!("commit_version failed: {error:?}"))?;
+
+    storage
+        .upsert_fts5_entry(
+            id.as_str(),
+            version_id.as_str(),
+            canary,
+            std::slice::from_ref(scope),
+        )
+        .map_err(|error| format!("upsert_fts5_entry failed: {error:?}"))?;
+
+    Ok(id)
+}
+
 // -----------------------------------------------------------------------------
 // Concurrency helpers
 // -----------------------------------------------------------------------------
@@ -303,7 +417,7 @@ pub fn concurrency_barrier() -> Arc<Barrier> {
 }
 
 // -----------------------------------------------------------------------------
-// Sampling and percentile calculation
+// Sampling, percentile, and significance collection
 // -----------------------------------------------------------------------------
 
 fn percentile(sorted: &[Duration], percentile: usize) -> Duration {
@@ -316,15 +430,40 @@ fn percentile(sorted: &[Duration], percentile: usize) -> Duration {
     sorted[index.min(sorted.len() - 1)]
 }
 
-/// Measure the duration returned by an operation, excluding setup performed
-/// before its internal timing boundary.
-pub fn measure_operation<F>(scenario: &'static str, mut operation: F) -> ScenarioOutcome
+fn summarize_observations(mut observations: Vec<Duration>, total: Duration) -> LatencySummary {
+    let ci_95 = summarize_confidence_interval(&observations);
+    let stability = assess_stability(&observations);
+
+    observations.sort_unstable();
+    let minimum = observations.first().copied().unwrap_or(Duration::ZERO);
+    let maximum = observations.last().copied().unwrap_or(Duration::ZERO);
+
+    LatencySummary {
+        sample_count: observations.len(),
+        total,
+        minimum,
+        maximum,
+        p50: percentile(&observations, 50),
+        p95: percentile(&observations, 95),
+        p99: percentile(&observations, 99),
+        ci_95,
+        stability,
+    }
+}
+
+/// Measure the duration returned by an operation across `sample_count`
+/// observations, excluding setup performed before its internal timing boundary.
+pub fn measure_operation_samples<F>(
+    scenario: &'static str,
+    sample_count: usize,
+    mut operation: F,
+) -> ScenarioOutcome
 where
     F: FnMut() -> Result<Duration, String>,
 {
-    let mut observations = Vec::with_capacity(SAMPLE_COUNT);
+    let mut observations = Vec::with_capacity(sample_count);
 
-    for sample_index in 0..SAMPLE_COUNT {
+    for sample_index in 0..sample_count {
         match operation() {
             Ok(elapsed) => observations.push(elapsed),
             Err(error) => {
@@ -336,26 +475,23 @@ where
         }
     }
 
-    observations.sort_unstable();
     let total: Duration = observations.iter().copied().sum();
-
-    let minimum = observations.first().copied().unwrap_or(Duration::ZERO);
-    let maximum = observations.last().copied().unwrap_or(Duration::ZERO);
-    let latency = LatencySummary {
-        sample_count: observations.len(),
-        total,
-        minimum,
-        maximum,
-        p50: percentile(&observations, 50),
-        p95: percentile(&observations, 95),
-        p99: percentile(&observations, 99),
-    };
+    let latency = summarize_observations(observations, total);
 
     ScenarioOutcome::Measured { scenario, latency }
 }
 
+/// Measure the duration returned by an operation across `SAMPLE_COUNT`
+/// observations, excluding setup performed before its internal timing boundary.
+pub fn measure_operation<F>(scenario: &'static str, operation: F) -> ScenarioOutcome
+where
+    F: FnMut() -> Result<Duration, String>,
+{
+    measure_operation_samples(scenario, SAMPLE_COUNT, operation)
+}
+
 /// Execute a deterministic offline operation repeatedly and calculate
-/// latency percentiles using std::time::Instant.
+/// latency percentiles using `std::time::Instant`.
 ///
 /// The operation must perform its own fixture reset when it is stateful.
 pub fn measure<F>(scenario: &'static str, mut operation: F) -> ScenarioOutcome
@@ -379,22 +515,22 @@ where
     }
 
     let total = total_start.elapsed();
-
-    observations.sort_unstable();
-
-    let minimum = observations.first().copied().unwrap_or(Duration::ZERO);
-
-    let maximum = observations.last().copied().unwrap_or(Duration::ZERO);
-
-    let latency = LatencySummary {
-        sample_count: observations.len(),
-        total,
-        minimum,
-        maximum,
-        p50: percentile(&observations, 50),
-        p95: percentile(&observations, 95),
-        p99: percentile(&observations, 99),
-    };
+    let latency = summarize_observations(observations, total);
 
     ScenarioOutcome::Measured { scenario, latency }
+}
+
+/// Collects `SIGNIFICANCE_SAMPLE_COUNT` (1,000) raw duration samples for
+/// two-arm confidence-interval and Cohen's d effect-size significance analysis.
+pub fn collect_significance_samples<F>(mut operation: F) -> Result<Vec<Duration>, String>
+where
+    F: FnMut() -> Result<(), String>,
+{
+    let mut observations = Vec::with_capacity(SIGNIFICANCE_SAMPLE_COUNT);
+    for sample_index in 0..SIGNIFICANCE_SAMPLE_COUNT {
+        let started = Instant::now();
+        operation().map_err(|error| format!("significance sample {sample_index} failed: {error}"))?;
+        observations.push(started.elapsed());
+    }
+    Ok(observations)
 }
