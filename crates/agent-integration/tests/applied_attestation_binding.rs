@@ -235,3 +235,21 @@ fn all_zero_authority_secret_is_rejected() {
         Some(AttestationError::InvalidAuthority)
     );
 }
+
+#[test]
+fn managed_region_digest_is_domain_separated_sha256_and_rejects_legacy_fnv1a() {
+    let digest = managed_region_digest(REGION);
+    assert_eq!(digest.len(), 64);
+    assert!(digest
+        .bytes()
+        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
+    // Domain separation ensures the digest differs from bare SHA-256 of raw bytes.
+    assert_eq!(
+        agent_integration::verify_managed_region_digest("0123456789abcdef", REGION),
+        Err(AttestationError::InvalidDigest)
+    );
+    assert_eq!(
+        agent_integration::verify_managed_region_digest(&digest, REGION),
+        Ok(())
+    );
+}

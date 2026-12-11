@@ -251,3 +251,17 @@ fn unsafe_session_ids_are_rejected() {
         "rejected session ids must not write anything"
     );
 }
+
+#[test]
+fn atomic_persist_leaves_no_temporary_files_in_root() {
+    let root = TempRoot::new("atomic-clean");
+    let mut adapter = FileContextDeliveryAdapter::open(root.path()).unwrap();
+    adapter.apply("sess", payload(1, "v1")).unwrap();
+    adapter.apply("sess", payload(2, "v2")).unwrap();
+
+    let entries: Vec<String> = std::fs::read_dir(root.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(entries, vec!["sess.json".to_owned()]);
+}

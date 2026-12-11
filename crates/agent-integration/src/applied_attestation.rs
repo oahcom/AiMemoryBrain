@@ -2,6 +2,10 @@
 use sha2::{Digest, Sha256};
 use std::fmt;
 
+/// Canonical domain-separated digest algorithm identifier for managed regions
+/// across trust boundaries (`AE-02-01A`).
+pub const MANAGED_REGION_DIGEST_ALG: &str = "agent-integration/managed-region/v1+sha-256";
+
 /// Identity fields are private; construct validated identities with `new`.
 ///
 /// ```compile_fail
@@ -132,7 +136,10 @@ impl fmt::Debug for AttestationVerifier {
 }
 
 pub fn managed_region_digest(bytes: &[u8]) -> String {
-    hex(&Sha256::digest(bytes))
+    let mut hasher = Sha256::new();
+    hasher.update(MANAGED_REGION_DIGEST_ALG.as_bytes());
+    append_field(&mut hasher, bytes);
+    hex(&hasher.finalize())
 }
 
 pub fn verify_managed_region_digest(
@@ -146,7 +153,10 @@ pub fn verify_managed_region_digest(
     {
         return Err(AttestationError::InvalidDigest);
     }
-    if managed_region_digest(actual_bytes) != declared {
+    if !constant_time_eq(
+        managed_region_digest(actual_bytes).as_bytes(),
+        declared.as_bytes(),
+    ) {
         return Err(AttestationError::DigestMismatch);
     }
     Ok(())
