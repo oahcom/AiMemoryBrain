@@ -1087,7 +1087,7 @@ fn run_compile(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         input.memory.memory_kind,
         input.event.scope_refs.clone(),
         None,
-        input.memory.lifecycle_state.clone(),
+        input.memory.lifecycle_state,
         input.memory.retention_class,
         input.memory.sensitivity,
         input.memory.created_at,
@@ -1653,18 +1653,131 @@ fn run_forget_authoritative(mut args: impl Iterator<Item = String>) -> Result<()
     )
 }
 
+fn decode_hex_key_32(hex_text: &str) -> Result<[u8; 32], String> {
+    let trimmed = hex_text.trim();
+    if trimmed.len() != 64 {
+        return Err(format!(
+            "--anchor-key-file must contain exactly 64 hex characters (got {})",
+            trimmed.len()
+        ));
+    }
+    let bytes = trimmed.as_bytes();
+    let mut key = [0u8; 32];
+    for (idx, chunk) in bytes.as_chunks::<2>().0.iter().enumerate() {
+        let pair = std::str::from_utf8(chunk)
+            .map_err(|_| "--anchor-key-file must be valid ASCII hex".to_owned())?;
+        key[idx] = u8::from_str_radix(pair, 16)
+            .map_err(|_| "--anchor-key-file contains non-hex characters".to_owned())?;
+    }
+    Ok(key)
+}
+
+fn parse_required_target_spec(
+    spec: &str,
+) -> Result<
+    (
+        memory_storage_sqlite::CanonicalFenceTargetKind,
+        String,
+        String,
+    ),
+    String,
+> {
+    let mut parts = spec.splitn(3, ':');
+    let kind_str = parts.next().ok_or_else(|| {
+        format!("invalid --require-target {spec:?}: expected <Memory|Version>:<target_id>:<namespace_key>")
+    })?;
+    let target_id = parts.next().ok_or_else(|| {
+        format!("invalid --require-target {spec:?}: expected <Memory|Version>:<target_id>:<namespace_key>")
+    })?;
+    let namespace_key = parts.next().ok_or_else(|| {
+        format!("invalid --require-target {spec:?}: expected <Memory|Version>:<target_id>:<namespace_key>")
+    })?;
+    let kind = match kind_str {
+        "Memory" => memory_storage_sqlite::CanonicalFenceTargetKind::Memory,
+        "Version" => memory_storage_sqlite::CanonicalFenceTargetKind::Version,
+        _ => {
+            return Err(format!(
+                "invalid --require-target kind {kind_str:?}: expected Memory or Version"
+            ));
+        }
+    };
+    if target_id.trim().is_empty() || namespace_key.trim().is_empty() {
+        return Err(format!(
+            "invalid --require-target {spec:?}: target_id and namespace_key must be non-empty"
+        ));
+    }
+    Ok((kind, target_id.to_owned(), namespace_key.to_owned()))
+}
+
+fn sqlite_file_has_table(path: &Path, table_name: &str) -> Result<bool, String> {
+    match fs::symlink_metadata(path) {
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(err) => {
+            return Err(format!(
+                "failed to stat SQLite file {}: {err}",
+                path.display()
+            ));
+        }
+        Ok(meta) if !meta.is_file() => {
+            return Err(format!(
+                "expected regular SQLite file at {}",
+                path.display()
+            ));
+        }
+        Ok(_) => {}
+    }
+
+    let storage = SqliteMemoryStorage::open_read_only(path).map_err(|error| {
+        format!(
+            "failed to open SQLite file {} read-only: {error:?}",
+            path.display()
+        )
+    })?;
+    storage.has_table(table_name).map_err(|error| {
+        format!(
+            "failed to inspect table {table_name:?} in {}: {error:?}",
+            path.display()
+        )
+    })
+}
+
 fn run_restore_authoritative(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     use memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence;
+    use memory_storage_sqlite::{
+        AnchorAuthKey, AuthenticatedFileAnchorSource, MonotonicAnchorSource,
+    };
 
     let mut fence_path = None;
     let mut backup_path = None;
     let mut live_path = None;
+    let mut anchor_path = None;
+    let mut anchor_key_file = None;
+    let mut requested_targets: Vec<(
+        memory_storage_sqlite::CanonicalFenceTargetKind,
+        String,
+        String,
+    )> = Vec::new();
+    let mut requested_namespaces: Vec<String> = Vec::new();
 
     while let Some(arg) = args.next() {
+        let missing = || format!("missing value for {arg}");
         match arg.as_str() {
-            "--fence" => fence_path = args.next(),
-            "--backup" => backup_path = args.next(),
-            "--live" => live_path = args.next(),
+            "--fence" => fence_path = Some(args.next().ok_or_else(missing)?),
+            "--backup" => backup_path = Some(args.next().ok_or_else(missing)?),
+            "--live" => live_path = Some(args.next().ok_or_else(missing)?),
+            "--anchor" => anchor_path = Some(args.next().ok_or_else(missing)?),
+            "--anchor-key-file" => anchor_key_file = Some(args.next().ok_or_else(missing)?),
+            "--require-target" => {
+                let spec = args.next().ok_or_else(missing)?;
+                requested_targets.push(parse_required_target_spec(&spec)?);
+            }
+            "--require-namespace" => {
+                let ns = args.next().ok_or_else(missing)?;
+                if ns.trim().is_empty() {
+                    return Err("--require-namespace must be non-empty".to_owned());
+                }
+                requested_namespaces.push(ns);
+            }
             _ => return Err(usage()),
         }
     }
@@ -1672,6 +1785,13 @@ fn run_restore_authoritative(mut args: impl Iterator<Item = String>) -> Result<(
     let fence_path = fence_path.ok_or_else(usage)?;
     let backup_path = backup_path.ok_or_else(usage)?;
     let live_path = live_path.ok_or_else(usage)?;
+    let anchor_path = anchor_path.ok_or_else(|| {
+        "restore-authoritative requires --anchor <path> (external authenticated anti-rollback anchor)"
+            .to_owned()
+    })?;
+    let anchor_key_file = anchor_key_file.ok_or_else(|| {
+        "restore-authoritative requires --anchor-key-file <path> (0600 HMAC key file)".to_owned()
+    })?;
 
     for (label, path) in [
         ("fence", Path::new(&fence_path)),
@@ -1682,22 +1802,157 @@ fn run_restore_authoritative(mut args: impl Iterator<Item = String>) -> Result<(
             .map_err(|error| format!("restore-authoritative {label} preflight failed: {error}"))?;
     }
 
+    let key_hex = read_restricted_secret_file(Path::new(&anchor_key_file), "--anchor-key-file")?;
+    let key_bytes = decode_hex_key_32(&key_hex)?;
+    let anchor_key = AnchorAuthKey::new(key_bytes)
+        .map_err(|error| format!("invalid anchor authentication key: {error:?}"))?;
+    let anchor_source = AuthenticatedFileAnchorSource::new(&anchor_path, &anchor_key);
+    let external_anchor = anchor_source
+        .read_anchor()
+        .map_err(|error| format!("external anti-rollback anchor verification failed: {error:?}"))?;
+
     let fence =
         AuthoritativeForgetFence::open(&fence_path).map_err(|error| format!("{error:?}"))?;
 
-    let gate = fence
+    let mut gate = fence
         .restore_gate_from_persisted_state()
         .map_err(|error| format!("{error:?}"))?;
+
+    if !requested_targets.is_empty() {
+        let mut filtered = Vec::with_capacity(requested_targets.len());
+        for (kind, target_id, namespace_key) in &requested_targets {
+            let matched = gate
+                .required_targets
+                .iter()
+                .find(|entry| {
+                    entry.target_kind == *kind
+                        && entry.target_id == *target_id
+                        && entry.namespace_key == *namespace_key
+                })
+                .ok_or_else(|| {
+                    format!(
+                        "requested target fence {kind:?}:{target_id}:{namespace_key} is missing from authoritative fence"
+                    )
+                })?;
+            filtered.push(matched.clone());
+        }
+        gate.required_targets = filtered;
+    }
+
+    if !requested_namespaces.is_empty() {
+        let mut filtered = Vec::with_capacity(requested_namespaces.len());
+        for ns in &requested_namespaces {
+            let matched = gate
+                .required_projections
+                .iter()
+                .find(|entry| &entry.namespace_key == ns)
+                .ok_or_else(|| {
+                    format!("requested namespace fence {ns:?} is missing from authoritative fence")
+                })?;
+            filtered.push(matched.clone());
+        }
+        gate.required_projections = filtered;
+    }
+
+    // Verify persisted fence authority covers the external monotonic anchor.
+    let mut max_fence_gen = 0u64;
+    let mut max_commit_cursor = 0u64;
+    let mut max_perm_epoch = 0u64;
+    for proj in &gate.required_projections {
+        max_fence_gen = max_fence_gen.max(proj.d_fence_generation);
+        max_commit_cursor = max_commit_cursor.max(proj.d_commit_cursor);
+        max_perm_epoch = max_perm_epoch.max(proj.i_permission_epoch);
+    }
+    for target in &gate.required_targets {
+        max_fence_gen = max_fence_gen.max(target.d_fence_generation);
+        max_commit_cursor = max_commit_cursor.max(target.d_commit_cursor);
+        max_perm_epoch = max_perm_epoch.max(target.i_permission_epoch);
+    }
+    if max_fence_gen < external_anchor.d_fence_generation
+        || max_commit_cursor < external_anchor.d_commit_cursor
+        || max_perm_epoch < external_anchor.i_permission_epoch
+    {
+        return Err(format!(
+            "authoritative fence state ({max_fence_gen}, {max_commit_cursor}, {max_perm_epoch}) is stale relative to external anti-rollback anchor ({}, {}, {})",
+            external_anchor.d_fence_generation,
+            external_anchor.d_commit_cursor,
+            external_anchor.i_permission_epoch
+        ));
+    }
+
+    // Cross-check live storage authority (when live already exists with storage schema)
+    // so rolling back both backup and anchor fails closed against retained live authority.
+    let live_file = Path::new(&live_path);
+    if sqlite_file_has_table(live_file, "canonical_authority_watermarks")? {
+        let live_ro = SqliteMemoryStorage::open_read_only(live_file)
+            .map_err(|error| format!("failed to inspect live storage authority: {error:?}"))?;
+        let live_watermarks = live_ro
+            .canonical_authority_watermarks()
+            .map_err(|error| format!("failed to read live storage watermarks: {error:?}"))?;
+        let live_cursor = live_ro
+            .canonical_commit_cursor()
+            .map_err(|error| format!("failed to read live storage commit cursor: {error:?}"))?;
+        if external_anchor.d_fence_generation < live_watermarks.max_d_fence_generation
+            || external_anchor.i_permission_epoch < live_watermarks.max_i_permission_epoch
+            || external_anchor.d_commit_cursor < live_cursor
+        {
+            return Err(
+                "external anti-rollback anchor is stale relative to live storage authority"
+                    .to_owned(),
+            );
+        }
+        if sqlite_file_has_table(live_file, "restore_anchor_binding")? {
+            if let Some(live_binding) = live_ro
+                .restore_anchor_binding()
+                .map_err(|error| format!("failed to read live restore anchor binding: {error:?}"))?
+            {
+                if live_binding.anchor_id != external_anchor.anchor_id {
+                    return Err(format!(
+                        "external anchor_id {:?} does not match live storage binding {:?}",
+                        external_anchor.anchor_id, live_binding.anchor_id
+                    ));
+                }
+                if external_anchor.d_fence_generation < live_binding.d_fence_generation
+                    || external_anchor.i_permission_epoch < live_binding.i_permission_epoch
+                    || external_anchor.d_commit_cursor < live_binding.d_commit_cursor
+                {
+                    return Err(
+                        "external anti-rollback anchor regressed relative to live storage binding"
+                            .to_owned(),
+                    );
+                }
+            }
+        }
+    }
+
+    // Reject foreign-cluster backup if backup carries a restore_anchor_binding.
+    let backup_file = Path::new(&backup_path);
+    if sqlite_file_has_table(backup_file, "restore_anchor_binding")? {
+        let backup_ro = SqliteMemoryStorage::open_read_only(backup_file)
+            .map_err(|error| format!("failed to inspect backup anchor binding: {error:?}"))?;
+        if let Some(backup_binding) = backup_ro
+            .restore_anchor_binding()
+            .map_err(|error| format!("failed to read backup anchor binding: {error:?}"))?
+        {
+            if backup_binding.anchor_id != external_anchor.anchor_id {
+                return Err(format!(
+                    "backup anchor_id {:?} does not match external anchor {:?}",
+                    backup_binding.anchor_id, external_anchor.anchor_id
+                ));
+            }
+        }
+    }
 
     let namespace_count = gate.required_projections.len();
     let target_count = gate.required_targets.len();
 
     let purged = fence
-        .restore_backup_with_gate(&backup_path, &live_path, &gate)
+        .restore_backup_with_gate_and_anchor(&backup_path, &live_path, &gate, &external_anchor)
         .map_err(|error| format!("{error:?}"))?;
 
     println!(
-        "authoritative restore applied: purged={purged} namespaces={namespace_count} targets={target_count}"
+        "authoritative restore applied: purged={purged} namespaces={namespace_count} targets={target_count} anchor={}",
+        external_anchor.anchor_id
     );
 
     Ok(())
@@ -2102,7 +2357,7 @@ fn candidate_from_revision(
         entry_id: claim.claim_id.clone(),
         memory_id: revision.memory_id.clone(),
         memory_version_id: revision.memory_version_id.clone(),
-        memory_lifecycle: memory_lifecycle.clone(),
+        memory_lifecycle: *memory_lifecycle,
         scope_refs: claim.scope_refs.clone(),
         tier: ContextTier::P0,
         priority: 0,
@@ -3142,8 +3397,10 @@ fn usage() -> String {
         "       while the cleanup task is still pending.\n",
         "       On restart, rerun the command with the same store, memory ID, and canary.\n",
         "       Retry attempts include the initial attempt; backoff is exponential and capped.\n",
-        "usage: brain restore-authoritative --fence <fence.json> --backup <path> ",
-        "--live <path>\n",
+        "usage: brain restore-authoritative --fence <fence.sqlite> --backup <path> ",
+        "--live <path> --anchor <anchor.json> --anchor-key-file <key.hex> ",
+        "[--require-target <Memory|Version>:<id>:<namespace>]... ",
+        "[--require-namespace <namespace>]...\n",
         "\n",
         "Compile options:\n",
         "  --input PATH\n",

@@ -711,7 +711,7 @@ impl SqliteMemoryStorage {
     /// Drops vector rows for `memory_id` (or only `version_id` when specified,
     /// preserving sibling versions' vectors) when the vector index shares this
     /// database. No-op on databases that never created `vector_documents`.
-    fn invalidate_vector_index(
+    pub(crate) fn invalidate_vector_index(
         connection: &Connection,
         memory_id: &str,
         version_id: Option<&str>,

@@ -127,6 +127,24 @@ pub struct SqliteMemoryStorage {
 }
 
 impl SqliteMemoryStorage {
+    /// Returns the filesystem path of the opened database, or `None` for
+    /// in-memory handles.
+    pub fn db_path(&self) -> Option<&std::path::Path> {
+        self.db_path.as_deref()
+    }
+
+    /// Returns whether a SQLite table with `table_name` exists in `sqlite_master`.
+    /// Propagates any SQLite/IO error fail-closed instead of returning `Ok(false)`.
+    pub fn has_table(&self, table_name: &str) -> Result<bool, StorageError> {
+        self.connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1)",
+                [table_name],
+                |row| row.get(0),
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)
+    }
+
     pub fn open(path: impl AsRef<std::path::Path>) -> Result<Self, StorageError> {
         let path = path.as_ref().to_path_buf();
         reject_symlink_db_path(&path)?;
@@ -584,6 +602,66 @@ impl SqliteMemoryStorage {
 }
 
 impl SqliteMemoryStorage {
+    /// Participant write helper: creates a `Memory` record inside a caller-owned
+    /// single `BEGIN IMMEDIATE` [`uow::ActiveWriteTx`].
+    ///
+    /// Preserves all storage invariants (restore-fence check, scope enforcement,
+    /// forget-fence check) without exposing the underlying SQLite connection.
+    pub(crate) fn create_memory_in_tx(
+        tx: &mut uow::ActiveWriteTx<'_>,
+        memory: Memory,
+        scope: &[ScopeRef],
+    ) -> Result<(), StorageError> {
+        Self::require_not_restore_fenced_conn(tx.connection())?;
+        Self::validate_scope_set(scope)?;
+        memory.validate().map_err(|_| StorageError::InvalidSchema)?;
+        if memory.current_version_id.is_some() {
+            // Creation cannot point at a version that this operation does not persist.
+            return Err(StorageError::InvalidReference);
+        }
+        Self::scope_allowed(&Self::encode(&memory.scope_refs)?, scope)?;
+        let scope_json = Self::encode(&memory.scope_refs)?;
+        let memory_json = Self::encode(&memory)?;
+        if Self::is_fenced(tx.connection(), "Memory", memory.memory_id.as_str())? {
+            return Err(StorageError::Forgotten);
+        }
+        tx.connection()
+            .execute(
+                "INSERT INTO memories(memory_id, scope_json, current_version_id, memory_json)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![
+                    memory.memory_id.as_str(),
+                    scope_json,
+                    memory.current_version_id.as_ref().map(OpaqueId::as_str),
+                    memory_json
+                ],
+            )
+            .map_err(|_| StorageError::InvalidReference)?;
+        Ok(())
+    }
+
+    /// Participant write helper: commits a `MemoryVersion` inside a caller-owned
+    /// single `BEGIN IMMEDIATE` [`uow::ActiveWriteTx`].
+    pub(crate) fn commit_version_in_tx(
+        tx: &mut uow::ActiveWriteTx<'_>,
+        request: CommitRequest,
+        scope: &[ScopeRef],
+    ) -> Result<CommitReceipt, StorageError> {
+        Self::commit_version_inner_in_tx(tx, request, None, scope)
+    }
+
+    /// Participant write helper: commits a `MemoryVersion` with explicit
+    /// `ContentTrustState` inside a caller-owned single `BEGIN IMMEDIATE`
+    /// [`uow::ActiveWriteTx`].
+    pub(crate) fn commit_version_with_trust_in_tx(
+        tx: &mut uow::ActiveWriteTx<'_>,
+        request: CommitRequest,
+        trust: ContentTrustState,
+        scope: &[ScopeRef],
+    ) -> Result<CommitReceipt, StorageError> {
+        Self::commit_version_inner_in_tx(tx, request, Some(trust), scope)
+    }
+
     /// Shared write path for `commit_version` and `commit_version_with_trust`.
     ///
     /// `None` means the caller declared nothing: no row is written, so
@@ -596,6 +674,21 @@ impl SqliteMemoryStorage {
         scope: &[ScopeRef],
     ) -> Result<CommitReceipt, StorageError> {
         self.require_not_restore_fenced()?;
+        let mut tx = self
+            .begin_write()
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        let receipt = Self::commit_version_inner_in_tx(&mut tx, request, trust, scope)?;
+        tx.commit()?;
+        Ok(receipt)
+    }
+
+    fn commit_version_inner_in_tx(
+        tx: &mut uow::ActiveWriteTx<'_>,
+        request: CommitRequest,
+        trust: Option<ContentTrustState>,
+        scope: &[ScopeRef],
+    ) -> Result<CommitReceipt, StorageError> {
+        Self::require_not_restore_fenced_conn(tx.connection())?;
         Self::validate_scope_set(scope)?;
         if request.memory_id != request.new_version.memory_id {
             return Err(StorageError::InvalidReference);
@@ -607,10 +700,6 @@ impl SqliteMemoryStorage {
         if request.idempotency_key.is_empty() || request.request_digest.is_empty() {
             return Err(StorageError::InvalidSchema);
         }
-
-        let tx = self
-            .begin_write()
-            .map_err(|_| StorageError::TransactionUnavailable)?;
 
         let memory_row = tx
             .connection()
@@ -786,7 +875,6 @@ impl SqliteMemoryStorage {
             )
             .map_err(|_| StorageError::IdempotencyConflict)?;
 
-        tx.commit()?;
         Ok(receipt)
     }
 
@@ -1031,31 +1119,8 @@ impl SqliteMemoryStorage {
 impl MemoryStorage for SqliteMemoryStorage {
     fn create_memory(&mut self, memory: Memory, scope: &[ScopeRef]) -> Result<(), StorageError> {
         self.require_not_restore_fenced()?;
-        Self::validate_scope_set(scope)?;
-        memory.validate().map_err(|_| StorageError::InvalidSchema)?;
-        if memory.current_version_id.is_some() {
-            // Creation cannot point at a version that this operation does not persist.
-            return Err(StorageError::InvalidReference);
-        }
-        Self::scope_allowed(&Self::encode(&memory.scope_refs)?, scope)?;
-        let scope_json = Self::encode(&memory.scope_refs)?;
-        let memory_json = Self::encode(&memory)?;
-        let tx = self.begin_write()?;
-        if Self::is_fenced(tx.connection(), "Memory", memory.memory_id.as_str())? {
-            return Err(StorageError::Forgotten);
-        }
-        tx.connection()
-            .execute(
-                "INSERT INTO memories(memory_id, scope_json, current_version_id, memory_json)
-                 VALUES (?1, ?2, ?3, ?4)",
-                params![
-                    memory.memory_id.as_str(),
-                    scope_json,
-                    memory.current_version_id.as_ref().map(OpaqueId::as_str),
-                    memory_json
-                ],
-            )
-            .map_err(|_| StorageError::InvalidReference)?;
+        let mut tx = self.begin_write()?;
+        Self::create_memory_in_tx(&mut tx, memory, scope)?;
         tx.commit()
     }
 

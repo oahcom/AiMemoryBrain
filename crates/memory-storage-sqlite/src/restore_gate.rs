@@ -453,11 +453,25 @@ impl super::SqliteMemoryStorage {
         Ok(matches!(state.as_deref(), Some("RESTORE_FENCED")))
     }
 
-    pub(crate) fn require_not_restore_fenced(&self) -> Result<(), StorageError> {
-        if self.is_restore_fenced()? {
+    pub(crate) fn require_not_restore_fenced_conn(
+        connection: &Connection,
+    ) -> Result<(), StorageError> {
+        let state: Option<String> = connection
+            .query_row(
+                "SELECT state FROM restore_fence_state WHERE singleton = 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        if matches!(state.as_deref(), Some("RESTORE_FENCED")) {
             return Err(StorageError::PermissionDenied);
         }
         Ok(())
+    }
+
+    pub(crate) fn require_not_restore_fenced(&self) -> Result<(), StorageError> {
+        Self::require_not_restore_fenced_conn(&self.connection)
     }
 
     fn clear_restore_fenced_for_verified_activation(&mut self) -> Result<(), StorageError> {
@@ -557,9 +571,88 @@ impl super::SqliteMemoryStorage {
         }
     }
 
+    /// Persists the monotonic `restore_anchor_binding` inside a caller-owned
+    /// staging `ActiveWriteTx` before atomic restore activation, taking the
+    /// component-wise maximum of `external_anchor` and the staged database's
+    /// canonical watermarks and commit cursor.
+    pub fn bind_effective_restore_anchor_in_tx(
+        tx: &mut crate::uow::ActiveWriteTx<'_>,
+        external_anchor: &AntiRollbackAnchor,
+    ) -> Result<AnchorBinding, StorageError> {
+        validate_anchor(external_anchor)?;
+        let conn = tx.connection();
+        Self::init_restore_anchor_schema(conn)?;
+        Self::init_authoritative_fence_schema(conn)?;
+
+        let watermarks = Self::read_watermarks(conn)?;
+        let commit_cursor: i64 = conn
+            .query_row(
+                "SELECT max_d_commit_cursor FROM canonical_commit_authority WHERE singleton = 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|_| StorageError::TransactionUnavailable)?
+            .ok_or(StorageError::InvalidSchema)?;
+        let commit_cursor =
+            u64::try_from(commit_cursor).map_err(|_| StorageError::InvalidSchema)?;
+
+        let effective = AnchorBinding {
+            anchor_id: external_anchor.anchor_id.clone(),
+            d_fence_generation: external_anchor
+                .d_fence_generation
+                .max(watermarks.max_d_fence_generation)
+                .max(1),
+            i_permission_epoch: external_anchor
+                .i_permission_epoch
+                .max(watermarks.max_i_permission_epoch)
+                .max(1),
+            d_commit_cursor: external_anchor.d_commit_cursor.max(commit_cursor).max(1),
+        };
+
+        if let Some(existing) = Self::read_restore_anchor_binding_conn(conn)? {
+            if existing.anchor_id != effective.anchor_id {
+                return Err(StorageError::IdempotencyConflict);
+            }
+            if effective.d_fence_generation < existing.d_fence_generation
+                || effective.i_permission_epoch < existing.i_permission_epoch
+                || effective.d_commit_cursor < existing.d_commit_cursor
+            {
+                return Err(StorageError::StaleVersion);
+            }
+        }
+
+        conn.execute(
+            "INSERT INTO restore_anchor_binding
+                (singleton, anchor_id, d_fence_generation,
+                 i_permission_epoch, d_commit_cursor, bound_at)
+             VALUES (1, ?1, ?2, ?3, ?4,
+                     strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+             ON CONFLICT(singleton) DO UPDATE SET
+                d_fence_generation=excluded.d_fence_generation,
+                i_permission_epoch=excluded.i_permission_epoch,
+                d_commit_cursor=excluded.d_commit_cursor,
+                bound_at=excluded.bound_at",
+            rusqlite::params![
+                effective.anchor_id,
+                effective.d_fence_generation as i64,
+                effective.i_permission_epoch as i64,
+                effective.d_commit_cursor as i64,
+            ],
+        )
+        .map_err(|_| StorageError::TransactionUnavailable)?;
+
+        Ok(effective)
+    }
+
     pub fn restore_anchor_binding(&self) -> Result<Option<AnchorBinding>, StorageError> {
-        let row = self
-            .connection
+        Self::read_restore_anchor_binding_conn(&self.connection)
+    }
+
+    fn read_restore_anchor_binding_conn(
+        connection: &Connection,
+    ) -> Result<Option<AnchorBinding>, StorageError> {
+        let row = connection
             .query_row(
                 "SELECT anchor_id, d_fence_generation,
                         i_permission_epoch, d_commit_cursor
