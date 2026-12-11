@@ -41,12 +41,23 @@ fn initialize_schema(connection: &Connection) {
     connection
         .execute_batch(
             "PRAGMA foreign_keys = ON;
+             PRAGMA user_version = 2;
+
+             CREATE TABLE event_store_meta (
+                singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                next_logical_seq INTEGER NOT NULL CHECK (next_logical_seq >= 1),
+                next_compile_cursor INTEGER NOT NULL CHECK (next_compile_cursor >= 1)
+             );
+             INSERT INTO event_store_meta (singleton, next_logical_seq, next_compile_cursor)
+             VALUES (1, 1, 1);
 
              CREATE TABLE accepted_events (
                 event_row INTEGER PRIMARY KEY AUTOINCREMENT,
+                logical_seq INTEGER NOT NULL UNIQUE CHECK (logical_seq >= 1),
                 producer_actor_ref TEXT NOT NULL,
                 idempotency_key TEXT NOT NULL,
                 payload_digest TEXT NOT NULL,
+                idempotency_fingerprint TEXT NOT NULL DEFAULT '',
                 scope_json TEXT NOT NULL,
                 envelope_json TEXT NOT NULL,
                 accepted_at TEXT NOT NULL,
@@ -56,9 +67,12 @@ fn initialize_schema(connection: &Connection) {
 
              CREATE TABLE compile_outbox (
                 outbox_row INTEGER PRIMARY KEY AUTOINCREMENT,
+                compile_cursor INTEGER NOT NULL UNIQUE CHECK (compile_cursor >= 1),
                 event_row INTEGER NOT NULL UNIQUE
                     REFERENCES accepted_events(event_row) ON DELETE RESTRICT,
                 intent_kind TEXT NOT NULL CHECK (intent_kind = 'compile'),
+                outbox_state TEXT NOT NULL DEFAULT 'Pending' CHECK (outbox_state IN ('Pending', 'InFlight', 'Completed', 'DeadLetter')),
+                attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
                 created_at TEXT NOT NULL
              );
 
@@ -173,16 +187,13 @@ fn shared_active_write_tx_drop_rolls_back_event_and_other_participant() {
         // fail after its first write has already succeeded.
         let failed = tx.execute(
             "INSERT INTO participant_rows (id, value) VALUES (?1, ?2)",
-            rusqlite::params![1_i64, "duplicate"],
+            rusqlite::params![1_i64, "duplicate-pk"],
         );
-
         assert!(failed.is_err());
 
-        // No commit: dropping the sole transaction owner must roll back
-        // both event-store writes and the other participant's successful write.
+        // Drop `tx` without calling `commit()` to roll back both participants.
     }
 
-    // Verify rollback using the same original connection.
     assert_eq!(count(&connection, "accepted_events"), 0);
     assert_eq!(count(&connection, "compile_outbox"), 0);
     assert_eq!(count(&connection, "participant_rows"), 0);

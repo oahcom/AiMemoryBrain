@@ -1,7 +1,9 @@
 //! Lines: 206 — pure preflight for EventStore acceptance; persistence remains backend-owned.
 use memory_domain::{scopes_intersect, OpaqueId, ScopeRef};
 
-use crate::{AcceptedReceipt, EventEnvelope, EventStoreError};
+use crate::{
+    validate_event_envelope, validate_scope_ref, AcceptedReceipt, EventEnvelope, EventStoreError,
+};
 
 /// One existing idempotency record supplied by the authoritative backend.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -32,25 +34,12 @@ pub fn decide_acceptance(
     if authorized_scope.is_empty()
         || authorized_scope
             .iter()
-            .any(|scope| scope.validate().is_err())
+            .any(|scope| validate_scope_ref(scope).is_err())
     {
         return Err(EventStoreError::ScopeMismatch);
     }
 
-    if envelope.event_kind.is_empty()
-        || envelope.source_type.is_empty()
-        || envelope.payload_ref.is_empty()
-        || envelope.payload_digest.is_empty()
-        || envelope.idempotency_key.is_empty()
-        || envelope.retention_class.is_empty()
-        || envelope.scope_refs.is_empty()
-        || envelope
-            .scope_refs
-            .iter()
-            .any(|scope| scope.validate().is_err())
-    {
-        return Err(EventStoreError::InvalidEnvelope);
-    }
+    validate_event_envelope(envelope)?;
 
     if !scopes_intersect(&envelope.scope_refs, authorized_scope) {
         return Err(EventStoreError::ScopeMismatch);
@@ -206,6 +195,32 @@ mod tests {
                 &[prior("key", "digest"), prior("key", "digest")]
             ),
             Err(EventStoreError::TransactionUnavailable)
+        );
+    }
+
+    #[test]
+    fn control_chars_and_bidi_in_envelope_or_scope_fail_closed() {
+        let mut item = envelope("key\x00bad", "digest", "s1");
+        assert_eq!(
+            decide_acceptance(&item, &[scope("s1")], &[]),
+            Err(EventStoreError::InvalidEnvelope)
+        );
+
+        item.idempotency_key = "key".into();
+        item.source_id = OpaqueId::new("src\u{202E}bidi").unwrap();
+        assert_eq!(
+            decide_acceptance(&item, &[scope("s1")], &[]),
+            Err(EventStoreError::InvalidEnvelope)
+        );
+
+        let bad_scope = ScopeRef {
+            scope_id: id("s1"),
+            scope_kind: memory_domain::ScopeKind::User,
+            namespace_key: "user:\u{E0001}s1".into(),
+        };
+        assert_eq!(
+            decide_acceptance(&envelope("key", "digest", "s1"), &[bad_scope], &[]),
+            Err(EventStoreError::ScopeMismatch)
         );
     }
 }

@@ -17,8 +17,50 @@ pub struct FenceProjection {
 pub enum FenceLookupError {
     /// The fence store could not be opened or read.
     Unavailable,
-    /// A stored row or file could not be interpreted.
+    /// A stored row or file could not be interpreted or failed verification.
     Corrupt,
+}
+
+/// Failure when verifying a D-issued fence projection signature.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FenceVerificationError {
+    /// No signature or key ID was attached to the projection.
+    MissingSignature,
+    /// The signer key ID is unknown or untrusted.
+    UnknownKeyId,
+    /// The cryptographic signature did not match the canonical projection payload.
+    InvalidSignature,
+}
+
+/// Cryptographic verifier for D-issued namespace and target fence projections.
+pub trait FenceSignatureVerifier {
+    #[allow(clippy::too_many_arguments)]
+    fn verify_namespace_fence(
+        &self,
+        key_id: &str,
+        signature: &str,
+        namespace_key: &str,
+        issuer: &str,
+        d_fence_generation: u64,
+        d_commit_cursor: u64,
+        i_permission_epoch: u64,
+        reason_digest: &str,
+    ) -> Result<(), FenceVerificationError>;
+
+    #[allow(clippy::too_many_arguments)]
+    fn verify_target_fence(
+        &self,
+        key_id: &str,
+        signature: &str,
+        target_kind: &str,
+        target_id: &str,
+        namespace_key: &str,
+        issuer: &str,
+        d_fence_generation: u64,
+        d_commit_cursor: u64,
+        i_permission_epoch: u64,
+        reason_digest: &str,
+    ) -> Result<(), FenceVerificationError>;
 }
 
 /// Namespace-local fence lookup. A projection only speaks for its namespace.

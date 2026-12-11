@@ -52,6 +52,17 @@ pub struct ForgetFence {
     path: PathBuf,
 }
 
+fn ensure_no_symlink(path: &Path) -> Result<(), ForgetFenceError> {
+    if let Ok(meta) = fs::symlink_metadata(path) {
+        if meta.file_type().is_symlink() {
+            return Err(ForgetFenceError::InvalidFence(
+                "refusing symlink fence path",
+            ));
+        }
+    }
+    Ok(())
+}
+
 impl ForgetFence {
     /// Open or initialize the independently durable legacy fence database.
     ///
@@ -59,6 +70,7 @@ impl ForgetFence {
     /// openable. This API does not issue authoritative Fence records.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, ForgetFenceError> {
         let path = path.as_ref().to_path_buf();
+        ensure_no_symlink(&path)?;
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }
@@ -88,6 +100,7 @@ impl ForgetFence {
     /// for compatibility; its local sequence data is not D authority.
     pub fn open_existing(path: impl AsRef<Path>) -> Result<Self, ForgetFenceError> {
         let path = path.as_ref().to_path_buf();
+        ensure_no_symlink(&path)?;
         if !path.is_file() {
             return Err(ForgetFenceError::InvalidFence("fence database is missing"));
         }

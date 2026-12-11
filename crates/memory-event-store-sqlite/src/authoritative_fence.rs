@@ -1,8 +1,12 @@
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
+use memory_event_store::publication_fence::{FenceSignatureVerifier, FenceVerificationError};
+use memory_event_store::validate_identifier_str;
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
+use sha2::{Digest, Sha256};
 
 #[derive(Debug)]
 pub enum AuthoritativeFenceError {
@@ -91,102 +95,539 @@ pub struct AuthoritativeTargetFenceProjection {
     pub reason_digest: String,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SignedFenceProjection {
+    pub projection: AuthoritativeFenceProjection,
+    pub signer_key_id: String,
+    pub signature: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SignedTargetFenceProjection {
+    pub projection: AuthoritativeTargetFenceProjection,
+    pub signer_key_id: String,
+    pub signature: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SignedAuthorityRestoreGate {
+    pub required_projections: Vec<SignedFenceProjection>,
+    pub required_targets: Vec<SignedTargetFenceProjection>,
+}
+
+/// RFC 2104 HMAC-SHA256 verifier for D-issued fence projections.
+#[derive(Clone)]
+pub struct HmacSha256FenceVerifier {
+    key_id: String,
+    secret: Vec<u8>,
+}
+
+impl fmt::Debug for HmacSha256FenceVerifier {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HmacSha256FenceVerifier")
+            .field("key_id", &self.key_id)
+            .finish()
+    }
+}
+
+impl HmacSha256FenceVerifier {
+    pub fn new(key_id: impl Into<String>, secret: impl AsRef<[u8]>) -> Self {
+        Self {
+            key_id: key_id.into(),
+            secret: secret.as_ref().to_vec(),
+        }
+    }
+
+    pub fn key_id(&self) -> &str {
+        &self.key_id
+    }
+
+    fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; 32] {
+        const BLOCK_SIZE: usize = 64;
+        let mut key_block = [0u8; BLOCK_SIZE];
+        if key.len() > BLOCK_SIZE {
+            let hashed = Sha256::digest(key);
+            key_block[..32].copy_from_slice(&hashed);
+        } else {
+            key_block[..key.len()].copy_from_slice(key);
+        }
+
+        let mut inner_pad = [0x36u8; BLOCK_SIZE];
+        let mut outer_pad = [0x5cu8; BLOCK_SIZE];
+        for i in 0..BLOCK_SIZE {
+            inner_pad[i] ^= key_block[i];
+            outer_pad[i] ^= key_block[i];
+        }
+
+        let mut inner = Sha256::new();
+        inner.update(inner_pad);
+        inner.update(message);
+        let inner_hash = inner.finalize();
+
+        let mut outer = Sha256::new();
+        outer.update(outer_pad);
+        outer.update(inner_hash);
+        let out = outer.finalize();
+        let mut result = [0u8; 32];
+        result.copy_from_slice(&out);
+        result
+    }
+
+    fn hex_encode(bytes: &[u8; 32]) -> String {
+        let mut out = String::with_capacity(64);
+        for b in bytes {
+            use std::fmt::Write;
+            let _ = write!(&mut out, "{b:02x}");
+        }
+        out
+    }
+
+    fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+        if a.len() != b.len() {
+            return false;
+        }
+        let mut diff = 0u8;
+        for (&x, &y) in a.iter().zip(b.iter()) {
+            diff |= x ^ y;
+        }
+        diff == 0
+    }
+
+    fn encode_namespace_message(
+        namespace_key: &str,
+        issuer: &str,
+        d_fence_generation: u64,
+        d_commit_cursor: u64,
+        i_permission_epoch: u64,
+        reason_digest: &str,
+    ) -> Vec<u8> {
+        fn push_str(buf: &mut Vec<u8>, s: &str) {
+            buf.extend_from_slice(&(s.len() as u64).to_le_bytes());
+            buf.extend_from_slice(s.as_bytes());
+        }
+        let mut msg = Vec::new();
+        msg.extend_from_slice(b"amb:fence:namespace:v1\x00");
+        push_str(&mut msg, namespace_key);
+        push_str(&mut msg, issuer);
+        msg.extend_from_slice(&d_fence_generation.to_le_bytes());
+        msg.extend_from_slice(&d_commit_cursor.to_le_bytes());
+        msg.extend_from_slice(&i_permission_epoch.to_le_bytes());
+        push_str(&mut msg, reason_digest);
+        msg
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn encode_target_message(
+        target_kind: &str,
+        target_id: &str,
+        namespace_key: &str,
+        issuer: &str,
+        d_fence_generation: u64,
+        d_commit_cursor: u64,
+        i_permission_epoch: u64,
+        reason_digest: &str,
+    ) -> Vec<u8> {
+        fn push_str(buf: &mut Vec<u8>, s: &str) {
+            buf.extend_from_slice(&(s.len() as u64).to_le_bytes());
+            buf.extend_from_slice(s.as_bytes());
+        }
+        let mut msg = Vec::new();
+        msg.extend_from_slice(b"amb:fence:target:v1\x00");
+        push_str(&mut msg, target_kind);
+        push_str(&mut msg, target_id);
+        push_str(&mut msg, namespace_key);
+        push_str(&mut msg, issuer);
+        msg.extend_from_slice(&d_fence_generation.to_le_bytes());
+        msg.extend_from_slice(&d_commit_cursor.to_le_bytes());
+        msg.extend_from_slice(&i_permission_epoch.to_le_bytes());
+        push_str(&mut msg, reason_digest);
+        msg
+    }
+
+    pub fn sign_namespace_fence(&self, projection: &AuthoritativeFenceProjection) -> String {
+        let msg = Self::encode_namespace_message(
+            &projection.namespace_key,
+            &projection.issuer,
+            projection.d_fence_generation,
+            projection.d_commit_cursor,
+            projection.i_permission_epoch,
+            &projection.reason_digest,
+        );
+        Self::hex_encode(&Self::hmac_sha256(&self.secret, &msg))
+    }
+
+    pub fn sign_target_fence(&self, projection: &AuthoritativeTargetFenceProjection) -> String {
+        let msg = Self::encode_target_message(
+            projection.target_kind.as_str(),
+            &projection.target_id,
+            &projection.namespace_key,
+            &projection.issuer,
+            projection.d_fence_generation,
+            projection.d_commit_cursor,
+            projection.i_permission_epoch,
+            &projection.reason_digest,
+        );
+        Self::hex_encode(&Self::hmac_sha256(&self.secret, &msg))
+    }
+}
+
+impl FenceSignatureVerifier for HmacSha256FenceVerifier {
+    fn verify_namespace_fence(
+        &self,
+        key_id: &str,
+        signature: &str,
+        namespace_key: &str,
+        issuer: &str,
+        d_fence_generation: u64,
+        d_commit_cursor: u64,
+        i_permission_epoch: u64,
+        reason_digest: &str,
+    ) -> Result<(), FenceVerificationError> {
+        if key_id.is_empty() || key_id == "LEGACY_UNVERIFIED" || signature.is_empty() {
+            return Err(FenceVerificationError::MissingSignature);
+        }
+        if key_id != self.key_id {
+            return Err(FenceVerificationError::UnknownKeyId);
+        }
+        let msg = Self::encode_namespace_message(
+            namespace_key,
+            issuer,
+            d_fence_generation,
+            d_commit_cursor,
+            i_permission_epoch,
+            reason_digest,
+        );
+        let expected = Self::hex_encode(&Self::hmac_sha256(&self.secret, &msg));
+        if Self::constant_time_eq(expected.as_bytes(), signature.as_bytes()) {
+            Ok(())
+        } else {
+            Err(FenceVerificationError::InvalidSignature)
+        }
+    }
+
+    fn verify_target_fence(
+        &self,
+        key_id: &str,
+        signature: &str,
+        target_kind: &str,
+        target_id: &str,
+        namespace_key: &str,
+        issuer: &str,
+        d_fence_generation: u64,
+        d_commit_cursor: u64,
+        i_permission_epoch: u64,
+        reason_digest: &str,
+    ) -> Result<(), FenceVerificationError> {
+        if key_id.is_empty() || key_id == "LEGACY_UNVERIFIED" || signature.is_empty() {
+            return Err(FenceVerificationError::MissingSignature);
+        }
+        if key_id != self.key_id {
+            return Err(FenceVerificationError::UnknownKeyId);
+        }
+        let msg = Self::encode_target_message(
+            target_kind,
+            target_id,
+            namespace_key,
+            issuer,
+            d_fence_generation,
+            d_commit_cursor,
+            i_permission_epoch,
+            reason_digest,
+        );
+        let expected = Self::hex_encode(&Self::hmac_sha256(&self.secret, &msg));
+        if Self::constant_time_eq(expected.as_bytes(), signature.as_bytes()) {
+            Ok(())
+        } else {
+            Err(FenceVerificationError::InvalidSignature)
+        }
+    }
+}
+
+fn ensure_no_symlink(path: &Path) -> Result<(), AuthoritativeFenceError> {
+    if let Ok(meta) = fs::symlink_metadata(path) {
+        if meta.file_type().is_symlink() {
+            return Err(AuthoritativeFenceError::Integrity(format!(
+                "refusing symlink path: {}",
+                path.display()
+            )));
+        }
+    }
+    let mut current = path.parent();
+    while let Some(dir) = current {
+        if dir.as_os_str().is_empty() {
+            break;
+        }
+        if let Ok(meta) = fs::symlink_metadata(dir) {
+            if meta.file_type().is_symlink() {
+                return Err(AuthoritativeFenceError::Integrity(format!(
+                    "refusing symlink ancestor directory: {}",
+                    dir.display()
+                )));
+            }
+        }
+        current = dir.parent();
+    }
+    Ok(())
+}
+
+#[derive(Clone)]
 pub struct AuthoritativeForgetFence {
     path: PathBuf,
+    verifier: Option<Arc<dyn FenceSignatureVerifier + Send + Sync>>,
+}
+
+impl fmt::Debug for AuthoritativeForgetFence {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AuthoritativeForgetFence")
+            .field("path", &self.path)
+            .field("has_verifier", &self.verifier.is_some())
+            .finish()
+    }
 }
 
 impl AuthoritativeForgetFence {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, AuthoritativeFenceError> {
         let path = path.as_ref().to_path_buf();
+        ensure_no_symlink(&path)?;
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }
-        let conn = Connection::open(&path)?;
+        let mut conn = Connection::open(&path)?;
         conn.execute_batch(
             "PRAGMA journal_mode=WAL;
              PRAGMA synchronous=FULL;
-             PRAGMA foreign_keys=ON;
-             CREATE TABLE IF NOT EXISTS authoritative_forget_projections (
-                 namespace_key TEXT PRIMARY KEY,
-                 issuer TEXT NOT NULL,
-                 d_fence_generation INTEGER NOT NULL CHECK(d_fence_generation > 0),
-                 d_commit_cursor INTEGER NOT NULL CHECK(d_commit_cursor > 0),
-                 i_permission_epoch INTEGER NOT NULL CHECK(i_permission_epoch > 0),
-                 reason_digest TEXT NOT NULL,
-                 recorded_at TEXT NOT NULL
-             );
-             CREATE TABLE IF NOT EXISTS authoritative_target_fences (
-                 target_kind TEXT NOT NULL CHECK(target_kind IN ('Memory', 'Version')),
-                 target_id TEXT NOT NULL,
-                 namespace_key TEXT NOT NULL,
-                 issuer TEXT NOT NULL,
-                 d_fence_generation INTEGER NOT NULL CHECK(d_fence_generation > 0),
-                 d_commit_cursor INTEGER NOT NULL CHECK(d_commit_cursor > 0),
-                 i_permission_epoch INTEGER NOT NULL CHECK(i_permission_epoch > 0),
-                 reason_digest TEXT NOT NULL,
-                 recorded_at TEXT NOT NULL,
-                 PRIMARY KEY (target_kind, target_id)
-             );
-             CREATE INDEX IF NOT EXISTS idx_authoritative_target_fences_namespace
-             ON authoritative_target_fences(namespace_key);
-             DROP TABLE IF EXISTS authority_watermarks;",
+             PRAGMA foreign_keys=ON;",
         )?;
+        crate::migrations::migrate_authoritative_fence(&mut conn)?;
+        Ok(Self {
+            path,
+            verifier: None,
+        })
+    }
 
-        // Existing local projections predate issuer binding. They are not
-        // silently promoted to D-authoritative projections (L325-L329).
-        let has_issuer: bool = {
-            let mut stmt = conn.prepare("PRAGMA table_info(authoritative_forget_projections)")?;
-            let columns = stmt.query_map([], |row| row.get::<_, String>(1))?;
-            let names: Vec<String> = columns.collect::<Result<_, _>>()?;
-            names.iter().any(|name| name == "issuer")
-        };
+    pub fn open_with_verifier(
+        path: impl AsRef<Path>,
+        verifier: Arc<dyn FenceSignatureVerifier + Send + Sync>,
+    ) -> Result<Self, AuthoritativeFenceError> {
+        Ok(Self::open(path)?.with_verifier(verifier))
+    }
 
-        if !has_issuer {
-            conn.execute(
-                "ALTER TABLE authoritative_forget_projections
-                 ADD COLUMN issuer TEXT NOT NULL DEFAULT 'LEGACY_UNVERIFIED'",
-                [],
-            )?;
-        }
-
-        Ok(Self { path })
+    pub fn with_verifier(
+        mut self,
+        verifier: Arc<dyn FenceSignatureVerifier + Send + Sync>,
+    ) -> Self {
+        self.verifier = Some(verifier);
+        self
     }
 
     fn connect(&self) -> Result<Connection, AuthoritativeFenceError> {
+        ensure_no_symlink(&self.path)?;
         let conn = Connection::open(&self.path)?;
         conn.execute_batch("PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;")?;
         Ok(conn)
     }
 
+    fn validate_projection_fields(
+        projection: &AuthoritativeFenceProjection,
+    ) -> Result<(), AuthoritativeFenceError> {
+        validate_identifier_str(&projection.namespace_key)
+            .map_err(|_| AuthoritativeFenceError::InvalidProjection("invalid namespace_key"))?;
+
+        if projection.issuer != D_AUTHORITY_ISSUER {
+            return Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
+                "projection was not issued by D",
+            ));
+        }
+
+        validate_identifier_str(&projection.reason_digest)
+            .map_err(|_| AuthoritativeFenceError::InvalidProjection("invalid reason_digest"))?;
+
+        for value in [
+            projection.d_fence_generation,
+            projection.d_commit_cursor,
+            projection.i_permission_epoch,
+        ] {
+            if value == 0 || value > i64::MAX as u64 {
+                return Err(AuthoritativeFenceError::InvalidProjection(
+                    "authority values must be positive SQLite integers",
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_target_projection_fields(
+        projection: &AuthoritativeTargetFenceProjection,
+    ) -> Result<(), AuthoritativeFenceError> {
+        validate_identifier_str(&projection.target_id)
+            .map_err(|_| AuthoritativeFenceError::InvalidProjection("invalid target_id"))?;
+
+        validate_identifier_str(&projection.namespace_key)
+            .map_err(|_| AuthoritativeFenceError::InvalidProjection("invalid namespace_key"))?;
+
+        if projection.issuer != D_AUTHORITY_ISSUER {
+            return Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
+                "target projection was not issued by D",
+            ));
+        }
+
+        validate_identifier_str(&projection.reason_digest)
+            .map_err(|_| AuthoritativeFenceError::InvalidProjection("invalid reason_digest"))?;
+
+        for value in [
+            projection.d_fence_generation,
+            projection.d_commit_cursor,
+            projection.i_permission_epoch,
+        ] {
+            if value == 0 || value > i64::MAX as u64 {
+                return Err(AuthoritativeFenceError::InvalidProjection(
+                    "authority values must be positive SQLite integers",
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// Read the D-issued projection recorded for one namespace, if any.
-    ///
-    /// This is a per-namespace read: there is no cross-namespace maximum to
-    /// consult, because storage never derives an authority value of its own.
     pub fn projection_for(
         &self,
         namespace_key: &str,
     ) -> Result<Option<AuthoritativeFenceProjection>, AuthoritativeFenceError> {
+        validate_identifier_str(namespace_key)
+            .map_err(|_| AuthoritativeFenceError::InvalidProjection("invalid namespace_key"))?;
         let conn = self.connect()?;
-        Ok(conn
+        let row = conn
             .query_row(
                 "SELECT issuer, d_fence_generation, d_commit_cursor,
-                        i_permission_epoch, reason_digest
+                        i_permission_epoch, reason_digest, signer_key_id, signature
                  FROM authoritative_forget_projections
                  WHERE namespace_key=?1",
                 [namespace_key],
                 |row| {
-                    Ok(AuthoritativeFenceProjection {
-                        namespace_key: namespace_key.to_owned(),
-                        issuer: row.get(0)?,
-                        d_fence_generation: row.get::<_, i64>(1)? as u64,
-                        d_commit_cursor: row.get::<_, i64>(2)? as u64,
-                        i_permission_epoch: row.get::<_, i64>(3)? as u64,
-                        reason_digest: row.get(4)?,
-                    })
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, i64>(1)? as u64,
+                        row.get::<_, i64>(2)? as u64,
+                        row.get::<_, i64>(3)? as u64,
+                        row.get::<_, String>(4)?,
+                        row.get::<_, String>(5)?,
+                        row.get::<_, String>(6)?,
+                    ))
                 },
             )
-            .optional()?)
+            .optional()?;
+        let Some((
+            issuer,
+            d_fence_generation,
+            d_commit_cursor,
+            i_permission_epoch,
+            reason_digest,
+            signer_key_id,
+            signature,
+        )) = row
+        else {
+            return Ok(None);
+        };
+
+        if let Some(verifier) = &self.verifier {
+            verifier
+                .verify_namespace_fence(
+                    &signer_key_id,
+                    &signature,
+                    namespace_key,
+                    &issuer,
+                    d_fence_generation,
+                    d_commit_cursor,
+                    i_permission_epoch,
+                    &reason_digest,
+                )
+                .map_err(|_| {
+                    AuthoritativeFenceError::InvalidProjection(
+                        "namespace projection failed cryptographic verification",
+                    )
+                })?;
+        }
+
+        Ok(Some(AuthoritativeFenceProjection {
+            namespace_key: namespace_key.to_owned(),
+            issuer,
+            d_fence_generation,
+            d_commit_cursor,
+            i_permission_epoch,
+            reason_digest,
+        }))
+    }
+
+    /// Verifies every persisted namespace and target fence signature using the configured verifier.
+    pub fn verify_stored_projections(&self) -> Result<(), AuthoritativeFenceError> {
+        let Some(verifier) = &self.verifier else {
+            return Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
+                "no fence signature verifier configured",
+            ));
+        };
+        let conn = self.connect()?;
+
+        let mut ns_stmt = conn.prepare(
+            "SELECT namespace_key, issuer, d_fence_generation, d_commit_cursor,
+                    i_permission_epoch, reason_digest, signer_key_id, signature
+             FROM authoritative_forget_projections",
+        )?;
+        let ns_rows = ns_stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)? as u64,
+                row.get::<_, i64>(3)? as u64,
+                row.get::<_, i64>(4)? as u64,
+                row.get::<_, String>(5)?,
+                row.get::<_, String>(6)?,
+                row.get::<_, String>(7)?,
+            ))
+        })?;
+        for row in ns_rows {
+            let (ns, issuer, gen, cursor, epoch, digest, key_id, sig) = row?;
+            verifier
+                .verify_namespace_fence(&key_id, &sig, &ns, &issuer, gen, cursor, epoch, &digest)
+                .map_err(|_| {
+                    AuthoritativeFenceError::NonAuthoritativeIssuer(
+                        "stored namespace projection signature invalid",
+                    )
+                })?;
+        }
+
+        let mut target_stmt = conn.prepare(
+            "SELECT target_kind, target_id, namespace_key, issuer, d_fence_generation,
+                    d_commit_cursor, i_permission_epoch, reason_digest, signer_key_id, signature
+             FROM authoritative_target_fences",
+        )?;
+        let target_rows = target_stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, i64>(4)? as u64,
+                row.get::<_, i64>(5)? as u64,
+                row.get::<_, i64>(6)? as u64,
+                row.get::<_, String>(7)?,
+                row.get::<_, String>(8)?,
+                row.get::<_, String>(9)?,
+            ))
+        })?;
+        for row in target_rows {
+            let (kind, tid, ns, issuer, gen, cursor, epoch, digest, key_id, sig) = row?;
+            verifier
+                .verify_target_fence(
+                    &key_id, &sig, &kind, &tid, &ns, &issuer, gen, cursor, epoch, &digest,
+                )
+                .map_err(|_| {
+                    AuthoritativeFenceError::NonAuthoritativeIssuer(
+                        "stored target projection signature invalid",
+                    )
+                })?;
+        }
+
+        Ok(())
     }
 
     /// Every D-issued projection currently recorded, one row per namespace.
@@ -327,40 +768,55 @@ impl AuthoritativeForgetFence {
         )?)
     }
 
+    pub fn apply_signed_projection(
+        &self,
+        signed: &SignedFenceProjection,
+    ) -> Result<(), AuthoritativeFenceError> {
+        Self::validate_projection_fields(&signed.projection)?;
+        let Some(verifier) = &self.verifier else {
+            return Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
+                "no fence signature verifier configured",
+            ));
+        };
+        verifier
+            .verify_namespace_fence(
+                &signed.signer_key_id,
+                &signed.signature,
+                &signed.projection.namespace_key,
+                &signed.projection.issuer,
+                signed.projection.d_fence_generation,
+                signed.projection.d_commit_cursor,
+                signed.projection.i_permission_epoch,
+                &signed.projection.reason_digest,
+            )
+            .map_err(|_| {
+                AuthoritativeFenceError::NonAuthoritativeIssuer(
+                    "namespace projection signature verification failed",
+                )
+            })?;
+
+        self.apply_projection_inner(&signed.projection, &signed.signer_key_id, &signed.signature)
+    }
+
     pub fn apply_projection(
         &self,
         projection: &AuthoritativeFenceProjection,
     ) -> Result<(), AuthoritativeFenceError> {
-        if projection.namespace_key.trim().is_empty() {
-            return Err(AuthoritativeFenceError::InvalidProjection(
-                "empty namespace_key",
-            ));
-        }
-
-        if projection.issuer != D_AUTHORITY_ISSUER {
+        if self.verifier.is_some() {
             return Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
-                "projection was not issued by D",
+                "verifier configured: unsigned apply_projection is rejected",
             ));
         }
+        Self::validate_projection_fields(projection)?;
+        self.apply_projection_inner(projection, "LEGACY_UNVERIFIED", "")
+    }
 
-        if projection.reason_digest.trim().is_empty() {
-            return Err(AuthoritativeFenceError::InvalidProjection(
-                "empty reason_digest",
-            ));
-        }
-
-        for value in [
-            projection.d_fence_generation,
-            projection.d_commit_cursor,
-            projection.i_permission_epoch,
-        ] {
-            if value == 0 || value > i64::MAX as u64 {
-                return Err(AuthoritativeFenceError::InvalidProjection(
-                    "authority values must be positive SQLite integers",
-                ));
-            }
-        }
-
+    fn apply_projection_inner(
+        &self,
+        projection: &AuthoritativeFenceProjection,
+        signer_key_id: &str,
+        signature: &str,
+    ) -> Result<(), AuthoritativeFenceError> {
         let mut conn = self.connect()?;
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
 
@@ -434,14 +890,18 @@ impl AuthoritativeForgetFence {
                      d_commit_cursor=?3,
                      i_permission_epoch=?4,
                      reason_digest=?5,
+                     signer_key_id=?6,
+                     signature=?7,
                      recorded_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
-                 WHERE namespace_key=?6",
+                 WHERE namespace_key=?8",
                 params![
                     projection.issuer,
                     projection.d_fence_generation as i64,
                     projection.d_commit_cursor as i64,
                     projection.i_permission_epoch as i64,
                     projection.reason_digest,
+                    signer_key_id,
+                    signature,
                     projection.namespace_key
                 ],
             )?;
@@ -453,8 +913,8 @@ impl AuthoritativeForgetFence {
         tx.execute(
             "INSERT INTO authoritative_forget_projections
              (namespace_key, issuer, d_fence_generation, d_commit_cursor,
-              i_permission_epoch, reason_digest, recorded_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6,
+              i_permission_epoch, reason_digest, signer_key_id, signature, recorded_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
                      strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
             params![
                 projection.namespace_key,
@@ -462,7 +922,9 @@ impl AuthoritativeForgetFence {
                 projection.d_fence_generation as i64,
                 projection.d_commit_cursor as i64,
                 projection.i_permission_epoch as i64,
-                projection.reason_digest
+                projection.reason_digest,
+                signer_key_id,
+                signature
             ],
         )?;
 
@@ -492,84 +954,137 @@ impl AuthoritativeForgetFence {
         )?)
     }
 
-    /// Read the D-issued projection recorded for one canonical target, if any.
-    ///
-    /// Monotonicity is per target: a read of one target says nothing about any
-    /// other target, and callers that need to vouch for a target on restore
-    /// must use exactly this row rather than a namespace projection.
     pub fn target_projection_for(
         &self,
         target_kind: CanonicalFenceTargetKind,
         target_id: &str,
     ) -> Result<Option<AuthoritativeTargetFenceProjection>, AuthoritativeFenceError> {
+        validate_identifier_str(target_id)
+            .map_err(|_| AuthoritativeFenceError::InvalidProjection("invalid target_id"))?;
         let conn = self.connect()?;
-        Ok(conn
+        let row = conn
             .query_row(
                 "SELECT namespace_key, issuer, d_fence_generation, d_commit_cursor,
-                        i_permission_epoch, reason_digest
+                        i_permission_epoch, reason_digest, signer_key_id, signature
                  FROM authoritative_target_fences
                  WHERE target_kind=?1 AND target_id=?2",
                 params![target_kind.as_str(), target_id],
                 |row| {
-                    Ok(AuthoritativeTargetFenceProjection {
-                        target_kind,
-                        target_id: target_id.to_owned(),
-                        namespace_key: row.get(0)?,
-                        issuer: row.get(1)?,
-                        d_fence_generation: row.get::<_, i64>(2)? as u64,
-                        d_commit_cursor: row.get::<_, i64>(3)? as u64,
-                        i_permission_epoch: row.get::<_, i64>(4)? as u64,
-                        reason_digest: row.get(5)?,
-                    })
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, i64>(2)? as u64,
+                        row.get::<_, i64>(3)? as u64,
+                        row.get::<_, i64>(4)? as u64,
+                        row.get::<_, String>(5)?,
+                        row.get::<_, String>(6)?,
+                        row.get::<_, String>(7)?,
+                    ))
                 },
             )
-            .optional()?)
+            .optional()?;
+        let Some((
+            namespace_key,
+            issuer,
+            d_fence_generation,
+            d_commit_cursor,
+            i_permission_epoch,
+            reason_digest,
+            signer_key_id,
+            signature,
+        )) = row
+        else {
+            return Ok(None);
+        };
+
+        if let Some(verifier) = &self.verifier {
+            verifier
+                .verify_target_fence(
+                    &signer_key_id,
+                    &signature,
+                    target_kind.as_str(),
+                    target_id,
+                    &namespace_key,
+                    &issuer,
+                    d_fence_generation,
+                    d_commit_cursor,
+                    i_permission_epoch,
+                    &reason_digest,
+                )
+                .map_err(|_| {
+                    AuthoritativeFenceError::InvalidProjection(
+                        "target projection failed cryptographic verification",
+                    )
+                })?;
+        }
+
+        Ok(Some(AuthoritativeTargetFenceProjection {
+            target_kind,
+            target_id: target_id.to_owned(),
+            namespace_key,
+            issuer,
+            d_fence_generation,
+            d_commit_cursor,
+            i_permission_epoch,
+            reason_digest,
+        }))
     }
 
-    /// Record a D-issued projection for one canonical target.
-    ///
-    /// Monotonicity is per target, exactly like the namespace projections: a
-    /// projection for one target says nothing about any other target.
+    pub fn apply_signed_target_projection(
+        &self,
+        signed: &SignedTargetFenceProjection,
+    ) -> Result<(), AuthoritativeFenceError> {
+        Self::validate_target_projection_fields(&signed.projection)?;
+        let Some(verifier) = &self.verifier else {
+            return Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
+                "no fence signature verifier configured",
+            ));
+        };
+        verifier
+            .verify_target_fence(
+                &signed.signer_key_id,
+                &signed.signature,
+                signed.projection.target_kind.as_str(),
+                &signed.projection.target_id,
+                &signed.projection.namespace_key,
+                &signed.projection.issuer,
+                signed.projection.d_fence_generation,
+                signed.projection.d_commit_cursor,
+                signed.projection.i_permission_epoch,
+                &signed.projection.reason_digest,
+            )
+            .map_err(|_| {
+                AuthoritativeFenceError::NonAuthoritativeIssuer(
+                    "target projection signature verification failed",
+                )
+            })?;
+
+        self.apply_target_projection_inner(
+            &signed.projection,
+            &signed.signer_key_id,
+            &signed.signature,
+        )
+    }
+
     pub fn apply_target_projection(
         &self,
         projection: &AuthoritativeTargetFenceProjection,
     ) -> Result<(), AuthoritativeFenceError> {
-        if projection.target_id.trim().is_empty() {
-            return Err(AuthoritativeFenceError::InvalidProjection(
-                "empty target_id",
-            ));
-        }
-
-        if projection.namespace_key.trim().is_empty() {
-            return Err(AuthoritativeFenceError::InvalidProjection(
-                "empty namespace_key",
-            ));
-        }
-
-        if projection.issuer != D_AUTHORITY_ISSUER {
+        if self.verifier.is_some() {
             return Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
-                "target projection was not issued by D",
+                "verifier configured: unsigned apply_target_projection is rejected",
             ));
         }
+        Self::validate_target_projection_fields(projection)?;
+        self.apply_target_projection_inner(projection, "LEGACY_UNVERIFIED", "")
+    }
 
-        if projection.reason_digest.trim().is_empty() {
-            return Err(AuthoritativeFenceError::InvalidProjection(
-                "empty reason_digest",
-            ));
-        }
-
-        for value in [
-            projection.d_fence_generation,
-            projection.d_commit_cursor,
-            projection.i_permission_epoch,
-        ] {
-            if value == 0 || value > i64::MAX as u64 {
-                return Err(AuthoritativeFenceError::InvalidProjection(
-                    "authority values must be positive SQLite integers",
-                ));
-            }
-        }
-
+    fn apply_target_projection_inner(
+        &self,
+        projection: &AuthoritativeTargetFenceProjection,
+        signer_key_id: &str,
+        signature: &str,
+    ) -> Result<(), AuthoritativeFenceError> {
         let mut conn = self.connect()?;
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
 
@@ -634,8 +1149,10 @@ impl AuthoritativeForgetFence {
                      d_commit_cursor=?4,
                      i_permission_epoch=?5,
                      reason_digest=?6,
+                     signer_key_id=?7,
+                     signature=?8,
                      recorded_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
-                 WHERE target_kind=?7 AND target_id=?8",
+                 WHERE target_kind=?9 AND target_id=?10",
                 params![
                     projection.namespace_key,
                     projection.issuer,
@@ -643,6 +1160,8 @@ impl AuthoritativeForgetFence {
                     projection.d_commit_cursor as i64,
                     projection.i_permission_epoch as i64,
                     projection.reason_digest,
+                    signer_key_id,
+                    signature,
                     projection.target_kind.as_str(),
                     projection.target_id
                 ],
@@ -656,8 +1175,8 @@ impl AuthoritativeForgetFence {
             "INSERT INTO authoritative_target_fences
              (target_kind, target_id, namespace_key, issuer,
               d_fence_generation, d_commit_cursor,
-              i_permission_epoch, reason_digest, recorded_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+              i_permission_epoch, reason_digest, signer_key_id, signature, recorded_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
                      strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
             params![
                 projection.target_kind.as_str(),
@@ -667,12 +1186,81 @@ impl AuthoritativeForgetFence {
                 projection.d_fence_generation as i64,
                 projection.d_commit_cursor as i64,
                 projection.i_permission_epoch as i64,
-                projection.reason_digest
+                projection.reason_digest,
+                signer_key_id,
+                signature
             ],
         )?;
 
         tx.commit()?;
         Ok(())
+    }
+
+    pub fn restore_backup_with_signed_gate(
+        &self,
+        backup: impl AsRef<Path>,
+        live: impl AsRef<Path>,
+        gate: &SignedAuthorityRestoreGate,
+    ) -> Result<usize, AuthoritativeFenceError> {
+        let Some(verifier) = &self.verifier else {
+            return Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
+                "no fence signature verifier configured",
+            ));
+        };
+
+        for item in &gate.required_projections {
+            verifier
+                .verify_namespace_fence(
+                    &item.signer_key_id,
+                    &item.signature,
+                    &item.projection.namespace_key,
+                    &item.projection.issuer,
+                    item.projection.d_fence_generation,
+                    item.projection.d_commit_cursor,
+                    item.projection.i_permission_epoch,
+                    &item.projection.reason_digest,
+                )
+                .map_err(|_| {
+                    AuthoritativeFenceError::NonAuthoritativeIssuer(
+                        "signed restore gate namespace projection invalid",
+                    )
+                })?;
+        }
+        for item in &gate.required_targets {
+            verifier
+                .verify_target_fence(
+                    &item.signer_key_id,
+                    &item.signature,
+                    item.projection.target_kind.as_str(),
+                    &item.projection.target_id,
+                    &item.projection.namespace_key,
+                    &item.projection.issuer,
+                    item.projection.d_fence_generation,
+                    item.projection.d_commit_cursor,
+                    item.projection.i_permission_epoch,
+                    &item.projection.reason_digest,
+                )
+                .map_err(|_| {
+                    AuthoritativeFenceError::NonAuthoritativeIssuer(
+                        "signed restore gate target projection invalid",
+                    )
+                })?;
+        }
+        self.verify_stored_projections()?;
+
+        let unsigned_gate = AuthorityRestoreGate {
+            required_projections: gate
+                .required_projections
+                .iter()
+                .map(|item| item.projection.clone())
+                .collect(),
+            required_targets: gate
+                .required_targets
+                .iter()
+                .map(|item| item.projection.clone())
+                .collect(),
+        };
+        self.restore_backup_with_gate_inner(backup, live, &unsigned_gate)
     }
 
     pub fn restore_backup_with_gate(
@@ -681,6 +1269,25 @@ impl AuthoritativeForgetFence {
         live: impl AsRef<Path>,
         gate: &AuthorityRestoreGate,
     ) -> Result<usize, AuthoritativeFenceError> {
+        if self.verifier.is_some() {
+            return Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
+                "verifier configured: unsigned restore_backup_with_gate is rejected",
+            ));
+        }
+        self.restore_backup_with_gate_inner(backup, live, gate)
+    }
+
+    fn restore_backup_with_gate_inner(
+        &self,
+        backup: impl AsRef<Path>,
+        live: impl AsRef<Path>,
+        gate: &AuthorityRestoreGate,
+    ) -> Result<usize, AuthoritativeFenceError> {
+        let backup = backup.as_ref();
+        let live = live.as_ref();
+        ensure_no_symlink(backup)?;
+        ensure_no_symlink(live)?;
+
         let mut fence_conn = self.connect()?;
         let tx = fence_conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
 
@@ -821,9 +1428,6 @@ impl AuthoritativeForgetFence {
             }
         }
 
-        // SC-13 completeness check: a non-empty gate MUST cover every live
-        // D-issued namespace projection and target fence in `tx`; otherwise
-        // fail closed before staging or touching `live`.
         let mut proj_stmt =
             tx.prepare("SELECT namespace_key FROM authoritative_forget_projections")?;
         let live_namespaces: Vec<String> = proj_stmt
@@ -842,8 +1446,6 @@ impl AuthoritativeForgetFence {
             }
         }
 
-        // Restore purges the namespaces this gate vouches for; a namespace the
-        // caller did not require is not silently purged by a restore.
         let namespaces: Vec<String> = gate
             .required_projections
             .iter()
@@ -877,10 +1479,6 @@ impl AuthoritativeForgetFence {
             }
         }
 
-        // Memory and Version fences share this purge path. A Version fence is a
-        // canonical target too, so a backup that predates it must not resurrect
-        // that version. Matching stays exact on target_id, so sibling versions
-        // of the same memory are not touched.
         let memory_target_fences: Vec<(String, String)> = target_fences
             .into_iter()
             .filter_map(|(target_kind, target_id, namespace_key)| {
@@ -892,9 +1490,9 @@ impl AuthoritativeForgetFence {
             })
             .collect();
 
-        let live = live.as_ref();
         let parent = live.parent().unwrap_or_else(|| Path::new("."));
         fs::create_dir_all(parent)?;
+        ensure_no_symlink(parent)?;
 
         let file_name = live
             .file_name()
@@ -906,10 +1504,12 @@ impl AuthoritativeForgetFence {
             file_name.to_string_lossy(),
             std::process::id()
         ));
+        ensure_no_symlink(&stage)?;
 
         let result = (|| {
-            fs::copy(backup.as_ref(), &stage)?;
+            fs::copy(backup, &stage)?;
             let staged = Connection::open(&stage)?;
+            staged.execute_batch("PRAGMA secure_delete = ON; PRAGMA foreign_keys = ON;")?;
 
             for table in ["accepted_events", "event_payloads", "compile_outbox"] {
                 let exists: bool = staged.query_row(
@@ -1045,6 +1645,7 @@ impl AuthoritativeForgetFence {
             }
 
             staged.close().map_err(|(_, error)| error)?;
+            fs::File::open(&stage)?.sync_all()?;
             Ok(purged)
         })();
 
@@ -1068,6 +1669,9 @@ impl AuthoritativeForgetFence {
         if let Err(error) = fs::rename(&stage, live) {
             let _ = fs::remove_file(&stage);
             return Err(error.into());
+        }
+        if let Ok(dir) = fs::File::open(parent) {
+            let _ = dir.sync_all();
         }
 
         tx.rollback()?;
@@ -1093,7 +1697,8 @@ impl memory_event_store::publication_fence::PublicationFencePort for Authoritati
                 })
             })
             .map_err(|error| match error {
-                AuthoritativeFenceError::InvalidProjection(_) => {
+                AuthoritativeFenceError::InvalidProjection(_)
+                | AuthoritativeFenceError::NonAuthoritativeIssuer(_) => {
                     memory_event_store::publication_fence::FenceLookupError::Corrupt
                 }
                 _ => memory_event_store::publication_fence::FenceLookupError::Unavailable,
