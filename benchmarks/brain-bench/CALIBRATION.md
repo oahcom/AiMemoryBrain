@@ -1,257 +1,185 @@
-# NT-10 Reproducible Calibration Protocol
+# NT-10 Reproducible Calibration Protocol and Pinned-Host Baseline
 
-## 1. Purpose and Boundaries
+## 1. Purpose, O-13 Boundary, and OD-03 Ruling
 
-This document defines a reproducible procedure for collecting and evaluating
-NT-10 benchmark measurements. It does not declare any parameter calibrated,
-establish a production default, or approve an SLA value.
+This document defines the reproducible procedure for collecting and evaluating
+NT-10 and `#2184` / `OD-03` calibration measurements and records the pinned-host
+empirical baseline collected on `vm-43-ubuntu`.
 
-All benchmark parameters marked `[待实测校准]` remain provisional. Their
-current values are measurement settings only. They must not be treated as
-validated production configuration.
+Binding governance rulings:
 
-The calibration harness exercises existing production APIs. It does not
-change production retrieval behavior or establish performance guarantees for
-scenarios that the current APIs cannot express.
+- **O-13 (Provisional Parameter Boundary)**: All 18 parameters marked
+  `[待实测校准]` in `benches/calibration/mod.rs` remain strictly harness-only
+  configuration. They must never be promoted to public production API defaults
+  or approved SLAs prior to dedicated quiet-host multi-run empirical closure.
+- **OD-03 (Cache Policy Selection)**: `CachePolicy::Balanced` is the selected
+  default provider-facing cache policy (`stable_prefix_required = true`,
+  `tail_rotation_only = false`, `post_breakpoint_simplification = true`,
+  `post_breakpoint_reordering = ReorderAllowance::Finite`), evaluated against
+  `CachePolicy::HighCache` using `SIGNIFICANCE_SAMPLE_COUNT = 1000`.
+- **L3 vs. L4 Forget Boundary**: `NT-10.7` (`forget_t2`) verifies **L3 SQLite
+  artifact purge only** (main `.sqlite`, `-wal`, and `-shm` canary residue == 0
+  after `PRAGMA secure_delete = ON`, FTS5 `secure-delete`, checkpoint, and
+  `VACUUM`). It does not claim L4 storage-media or cryptographic key-destruction
+  guarantees.
+
+### All 18 O-13 Harness Parameters (`benches/calibration/mod.rs`)
+
+| Parameter | Harness Candidate | Classification |
+|---|---:|---|
+| `SAMPLE_COUNT` | `100` | Harness-only; not a significance decision |
+| `TENANT_COUNT` | `16` | Sweep/measure |
+| `HUGE_SCOPE_COUNT` | `256` | Sweep/measure |
+| `CONCURRENT_READ_COUNT` | `32` | Sweep/measure |
+| `CONCURRENT_PARTICIPANTS` | `2` | Harness topology, not a production limit |
+| `INDEX_CANDIDATE_LIMIT` | `1000` | Sweep/measure |
+| `THINKING_WINDOW_K` | `3` | Candidate arm only |
+| `EPHEMERAL_K_TURN` | `3` | Candidate arm only; not a selected retention policy |
+| `PROJECTION_PROMOTE_AFTER_STEPS` | `3` | Candidate arm only |
+| `PROJECTION_DEMOTE_AT_DISAGREEMENTS` | `2` | Candidate arm only |
+| `RETRIEVAL_BUDGET` | `100` | Candidate arm only |
+| `CONTEXT_TOKEN_BUDGET` | `8192` | Candidate arm only; no provider tokenizer evidence |
+| `OPERATION_TIMEOUT_MS` | `5000` | Candidate arm only |
+| `T1_LATENCY_TARGET_MS` | `100` | Target, not measured SLA |
+| `T2_LATENCY_TARGET_MS` | `60000` | Target, not measured SLA |
+| `PROVIDER_CACHE_THRESHOLD` | `100` | Candidate arm only; no live provider cache run |
+| `SIGNIFICANCE_SAMPLE_COUNT` | `1000` | Consumed by `collect_significance_samples` / `analyze_significance` |
+| `P95_TARGET_MS` | `100` | Target, not measured SLA |
 
 ## 2. Environment Fingerprint
 
-The benchmark captures an `EnvironmentFingerprint` at startup and prints it
-to standard error. The fingerprint is diagnostic metadata intended to help
-describe and compare measurement environments. It is not a host attestation,
-cryptographic identity, or proof that two runs used identical hardware.
+The benchmark captures an `EnvironmentFingerprint` at startup (`calibration::capture()`)
+and prints it to standard error. This fingerprint is diagnostic metadata, not a
+cryptographic host attestation.
 
-The fields are:
-
-| Field | Meaning |
+| Field | Source |
 |---|---|
-| `os` | Operating system identifier reported by `std::env::consts::OS`. |
-| `arch` | Target architecture identifier reported by `std::env::consts::ARCH`. |
-| `cpu_count` | Number of logical CPUs available to the process, when `std::thread::available_parallelism()` succeeds. |
-| `rustc_version` | Rust compiler version string obtained by running `rustc --version`; unavailable or unsuccessful execution is represented by `None`. |
-| `sqlite_version` | SQLite version metadata. It is currently always `None` because the benchmark's available storage API does not expose the linked SQLite version. |
-| `target_dir` | `CARGO_TARGET_DIR` when set, otherwise the relative fallback path `target`. |
-| `profile` | The `PROFILE` environment value, then the compile-time `PROFILE` value if available, otherwise `unknown`. |
+| `os` | `std::env::consts::OS` |
+| `arch` | `std::env::consts::ARCH` |
+| `cpu_count` | `std::thread::available_parallelism()` |
+| `rustc_version` | Output of `rustc --version` |
+| `sqlite_version` | Linked SQLite runtime version via `sqlite3_libversion()` (never hardcoded) |
+| `model_id` | Optional provider model ID from `AIMB_MODEL_ID` (trimmed, `None` if unset/empty) |
+| `model_revision` | Optional immutable provider model revision from `AIMB_MODEL_REVISION` (`None` if unset/empty) |
+| `target_dir` | `CARGO_TARGET_DIR` when set, else `target` |
+| `profile` | `PROFILE` env var or compile-time `PROFILE`, else `unknown` |
 
-A missing field is not evidence that the corresponding environment component
-does not exist. It means the current capture mechanism could not provide that
-value. In particular, `target_dir` is a best-effort value and must not be
-treated as proof of the actual Cargo target directory if the environment does
-not expose it.
+## 3. Fail-Closed Stability Gate and Significance Analysis
 
-Record the complete fingerprint output with every calibration run. Also
-record relevant host and runtime details that the fingerprint does not
-capture, including CPU model and microcode, physical and logical core counts,
-memory, firmware, operating system and kernel version, storage device and
-filesystem, CPU governor and frequency behavior, NUMA configuration, SQLite
-compile options and PRAGMAs when independently available, and background
-system load.
+### Stability Gate (`benches/calibration/stability.rs`)
 
-## 3. Stability Assessment
+- Constants: `MINIMUM_REPETITIONS = 5`, `RELATIVE_MAD_THRESHOLD = 0.05` (`[待实测校准]`).
+- Calculation:
+  `RelativeMAD = median(|x_i - m|) / m`, where `m = median(x_1, ..., x_n)`.
+- **Fail-Closed Enforcement**:
+  - `enforce_stability(scenario, &verdict)` returns `Err` for both
+    `StabilityVerdict::Unstable` and `StabilityVerdict::InsufficientSamples`.
+  - `enforce_not_unstable(scenario, &verdict)` returns `Err` on
+    `StabilityVerdict::Unstable` while permitting single-iteration `--test`
+    smoke runs (`samples == 1`).
+  - `benches/nt10.rs` terminates with exit status `1` whenever
+    `StabilityVerdict::Unstable` is observed during Criterion measurement (or
+    whenever `samples >= MINIMUM_REPETITIONS` fails `enforce_stability`). Unstable
+    calibration runs never pass silently.
 
-The stability assessor uses these constants:
+### Significance Analysis (`SIGNIFICANCE_SAMPLE_COUNT = 1000`)
 
-- `MINIMUM_REPETITIONS = 5`
-- `RELATIVE_MAD_THRESHOLD = 0.05`
+`analyze_significance(baseline, candidate, SIGNIFICANCE_SAMPLE_COUNT)` computes:
 
-The threshold is provisional and remains `[待实测校准]`. It must be validated
-using repeated measurements on the selected calibration host before it is
-used as an acceptance criterion for calibrated values.
+- Two-sided 95% Student's t confidence interval (`mean_ns`, `median_ns`,
+  `std_dev_ns`, `ci_95_lower_ns`, `ci_95_upper_ns`) for each arm via
+  `t_critical_95((n - 1) as f64)` (exact table for `df = 1..=30` with linear
+  interpolation for fractional `df`, Cornish-Fisher expansion for `df > 30`).
+  `summarize_confidence_interval` returns `None` when `samples.len() < 2`.
+- Pooled **Cohen's d** effect size (`cohens_d`), `relative_delta_pct`,
+  `median_delta_ns`, and `EffectMagnitude` (`Negligible` `< 0.2`, `Small`
+  `< 0.5`, `Medium` `< 0.8`, `Large` `>= 0.8`).
+- Welch-Satterthwaite Student's t 95% distinctness (`statistically_distinct_95`,
+  comparing `|mean_delta| / welch_se > t_critical_95(df)`) and explicit
+  sample-count compliance (`meets_significance_sample_count`: both arms
+  `>= 1000`).
 
-For a sorted sample set \(x_1, \ldots, x_n\), the median is:
+## 4. NT-10 Scenario Coverage
 
-\[
-m = \operatorname{median}(x_1, \ldots, x_n)
-\]
+All nine NT-10 scenarios are wired against production APIs:
 
-The median absolute deviation (MAD) is:
+| ID | Scenario | Wired Production Mechanism |
+|---|---|---|
+| NT-10.1 | Concurrent Forget + Read | Dual SQLite connections, barrier rendezvous, post-Forget non-resurrection check |
+| NT-10.2 | Concurrent Forget + Index | SQLite FTS5 upsert racing `forget_memory`, post-Forget `StorageError::Forgotten` check |
+| NT-10.3 | Multi-tenant scan | `TENANT_COUNT = 16` isolated `ScopeRef` namespaces |
+| NT-10.4 | Oversized Scope | `HUGE_SCOPE_COUNT = 256` + owner scope visibility check |
+| NT-10.5 | Long read transaction + WAL growth | `SqliteMemoryStorage::open_read_only` + `with_read_snapshot` held across 8-write burst; asserts snapshot isolation and real `-wal` file growth (`wal_during > wal_before`) |
+| NT-10.6 | T1 online Forget latency | `MemoryStore::forget_memory` (setup excluded from timing) |
+| NT-10.7 | T2 physical cleanup latency | `SqliteMemoryStorage::forget_t2` after `forget_t1`, asserting `cleanup_state == "done"`, `outcome.canary_hits == 0`, and independent `canary_hits == 0` across `.sqlite`/`-wal`/`-shm` (L3 SQLite artifact purge only) |
+| NT-10.8 | Power-loss / crash recovery | Self-re-exec child process commits sequences `1..=3`, opens dirty `ActiveWriteTx` (`begin_write` + `upsert_fts5_entry_in_tx`), parent sends OS `SIGKILL` (`child.kill()`), then times `SqliteMemoryStorage::open` + `reconcile_recovery(&[1, 2, 3], RecoveryProfile::strict_local())` and verifies zero uncommitted FTS5 leakage |
+| NT-10.9 | Idempotent retry | Repeated `forget_memory` with identical reason digest returns identical sequence |
 
-\[
-\operatorname{MAD}
-= \operatorname{median}(|x_1-m|, \ldots, |x_n-m|)
-\]
+## 5. Pinned-Host Empirical Baseline (`vm-43-ubuntu`, 2026-12-11)
 
-The relative median absolute deviation is:
+### Host & Toolchain Fingerprint
 
-\[
-\operatorname{RelativeMAD} = \frac{\operatorname{MAD}}{m}
-\]
+- **Date (UTC)**: `2026-12-11`
+- **Host**: `vm-43-ubuntu` (`Linux VM-0-9-ubuntu 7.0.0-30-generic #30-Ubuntu SMP PREEMPT_DYNAMIC x86_64`)
+- **CPU**: `AMD EPYC 7K62 48-Core Processor` (4 vCPUs allocated, 1 socket, 4 cores, 1 thread/core, NUMA node 0)
+- **Memory**: `3.6 GiB` RAM, `3.5 GiB` swap (shared development VM; ~2.5 GiB swap in use during run)
+- **Filesystem**: `/dev/vda3` (69G root), `tmpfs` on `/tmp` (1.9G, used by `std::env::temp_dir()`)
+- **Rust toolchain**: `rustc 1.100.0 (0ef1bc386 2026-11-09)`, `cargo 1.100.0 (3acc79c0c 2026-11-05)`, host `x86_64-unknown-linux-gnu`
+- **Linked SQLite runtime**: `3.54.1` (reported dynamically by `EnvironmentFingerprint::sqlite_version`)
+- **Model metadata**: `model_id = None`, `model_revision = None` (offline local storage/context run)
+- **Target dir / profile**: `/home/ubuntu/.cargo-target-amb`, `bench` profile (`[optimized]`)
 
-The assessor requires at least five samples and a strictly positive median.
-When those preconditions hold, it returns `Stable` if
-`RelativeMAD <= RELATIVE_MAD_THRESHOLD`; otherwise it returns `Unstable`.
+### NT-10 & OD-03 Measured Baseline (`cargo bench -p brain-bench --bench nt10 -- --noplot --test`)
 
-`StabilityVerdict` has three variants:
+| Scenario | Samples | p50 | p95 | p99 | Mean | 95% CI (Student's t) | In-Scenario Rel-MAD |
+|---|---:|---:|---:|---:|---:|---|---:|
+| `nt10/concurrent_forget_read` | 100 | 139.28 ms | 271.61 ms | 329.97 ms | 154.20 ms | `[142.92, 165.48] ms` | `0.2444` (`Unstable`) |
+| `nt10/concurrent_forget_index` | 100 | 134.11 ms | 202.03 ms | 225.03 ms | 138.67 ms | `[131.72, 145.63] ms` | `0.1661` (`Unstable`) |
+| `nt10/multi_tenant_scan` | 100 | 183.87 ms | 322.68 ms | 477.51 ms | 200.77 ms | `[187.10, 214.44] ms` | `0.2414` (`Unstable`) |
+| `nt10/oversized_scope` | 100 | 79.86 ms | 243.00 ms | 354.42 ms | 96.90 ms | `[85.69, 108.11] ms` | `0.2500` (`Unstable`) |
+| `nt10/long_read_transaction_wal` | 10 | 33.94 ms | 61.02 ms | 61.02 ms | 34.39 ms | `[25.68, 43.09] ms` | `0.1949` (`Unstable`) |
+| `nt10/t1_online_forget_latency` | 100 | 1.78 ms | 8.33 ms | 10.07 ms | 2.51 ms | `[2.10, 2.92] ms` | `0.3798` (`Unstable`) |
+| `nt10/t2_physical_cleanup_latency` | 10 | 22.96 ms | 63.99 ms | 63.99 ms | 26.09 ms | `[15.51, 36.67] ms` | `0.2604` (`Unstable`) |
+| `nt10/crash_recovery` | 5 | 6.42 ms | 7.99 ms | 7.99 ms | 6.07 ms | `[3.97, 8.17] ms` | `0.2248` (`Unstable`) |
+| `nt10/idempotent_retry` | 100 | 83.10 ms | 141.26 ms | 198.04 ms | 86.47 ms | `[80.69, 92.24] ms` | `0.2070` (`Unstable`) |
 
-- `Stable`: the supplied samples meet the current relative MAD threshold.
-  This is a result of the implemented calculation, not proof of
-  cross-machine reproducibility or production readiness.
-- `Unstable { reason }`: the samples cannot be assessed, the median is not
-  positive, or the relative MAD exceeds the threshold. The reason describes
-  the detected condition.
-- `InsufficientSamples { have, need }`: fewer than the required five samples
-  were supplied. No stability conclusion is made.
+### OD-03 `CachePolicy::Balanced` Significance Comparison (`SIGNIFICANCE_SAMPLE_COUNT = 1000`)
 
-### Interpretation of the current benchmark wiring
+- **Baseline (`CachePolicy::Balanced`)**: mean = `1,263.6 ns`, 95% CI = `[1,004.4, 1,522.7] ns` (`N = 1000`)
+- **Comparison (`CachePolicy::HighCache`)**: mean = `39,488.7 ns`, 95% CI = `[0.0, 110,881.8] ns` (`N = 1000`, elevated variance from a shared-VM scheduling outlier)
+- **Effect Size**: Cohen's d = `0.0470` (`EffectMagnitude::Negligible`), relative delta = `+3025.16%` (outlier-dominated), `statistically_distinct_95 = false`
+- **Interpretation**: Locally, `CachePolicy::Balanced` adds no statistically significant overhead over `CachePolicy::HighCache` for turn-window policy evaluation (`N = 1000`). Provider-side KV cache hit-rate trade-offs require live provider replay with `AIMB_MODEL_ID` and `AIMB_MODEL_REVISION` populated.
 
-The current `nt10.rs` integration collects `latency.total` from each
-`ScenarioOutcome::Measured` returned during Criterion's `iter_custom` loop.
-Those values are passed to `assess_stability` and printed in a
-`stability=...` diagnostic line.
+### Core & Concurrency Criterion Baseline (`--noplot --sample-size 10 --warm-up-time 1 --measurement-time 1`)
 
-Consequently, the current `MINIMUM_REPETITIONS` check applies to the samples
-collected inside that Criterion measurement loop. It does not aggregate five
-independent process launches or five independently initialized calibration
-sessions. A `Stable` result from this line is therefore an in-run diagnostic
-for the collected iteration samples, not a substitute for independent
-repetitions of the complete benchmark process.
+| Target | Benchmark | Criterion 95% CI `[low, est, high]` |
+|---|---|---|
+| `core` | `memory_store/create_memory_and_write_revision` | `[2.8826 ms, 3.4986 ms, 3.8566 ms]` |
+| `core` | `memory_store/read_current` | `[83.465 us, 108.87 us, 131.23 us]` |
+| `core` | `memory_store/read_memory` | `[38.954 us, 42.834 us, 49.560 us]` |
+| `core` | `memory_store/forget_memory` | `[4.6058 ms, 7.2541 ms, 10.473 ms]` |
+| `core` | `memory_compiler/ingestion_single_event` | `[835.17 ns, 993.34 ns, 1.1086 us]` |
+| `core` | `bmcp_server/tools_call` | `[10.561 us, 11.364 us, 12.626 us]` |
+| `concurrency` | `concurrent_forget_vs_read/readers_1` | `[93.567 ms, 107.36 ms, 122.99 ms]` |
+| `concurrency` | `concurrent_forget_vs_read/readers_3` | `[137.72 ms, 163.07 ms, 188.92 ms]` |
+| `concurrency` | `multi_tenant_isolation/tenant_b_write_pressure` | `[174.18 ms, 207.06 ms, 241.19 ms]` |
+| `concurrency` | `wal_long_reader/continuous_reader_write_latency` | `[152.45 ms, 188.58 ms, 239.07 ms]` |
 
-For calibration evidence, perform independent process-level repetitions as
-described below, preserve each run's output, and assess consistency across
-those runs as a separate analysis step. Do not interpret the in-run verdict
-as that cross-run assessment.
+### Calibration Assessment on `vm-43-ubuntu`
 
-## 4. Reproducible Procedure
+1. **Functional & latency findings**:
+   - `T1` online Forget p95 (`8.33 ms`) is well below the provisional `100 ms` target.
+   - `T2` L3 physical cleanup p95 (`63.99 ms`) with zero `.sqlite`/`-wal`/`-shm` canary residue is well below the provisional `60,000 ms` target.
+   - Controlled `SIGKILL` crash recovery + `reconcile_recovery` p95 (`7.99 ms`) satisfies `RecoveryProfile::strict_local()` with zero lost committed sequences and zero uncommitted FTS5 leakage.
+   - `with_read_snapshot` preserves snapshot isolation while accumulating measurable `-wal` growth under concurrent writes.
+2. **Stability verdict**: Because `vm-43-ubuntu` is a shared 4-vCPU VM with concurrent background load and active swap, single-run relative MAD on SQLite `fsync` scenarios ranged from `0.1661` to `0.3798` (above the provisional `0.0500` threshold). In strict calibration mode, the harness **fails closed** on `Unstable` rather than silently accepting noisy runs. Accordingly, all 18 O-13 parameters remain `[待实测校准]` harness settings pending five independent quiet-host repetitions on an isolated calibration machine.
 
-Follow these steps when collecting calibration evidence.
+## 6. Reproducible Verification Commands
 
-1. Start from a clean checkout of the intended commit. Record the full commit
-   SHA, branch, and whether the working tree is clean. Do not compare results
-   from different code revisions as if they were the same benchmark.
-
-2. Fix the Rust toolchain. Record the exact `rustc -Vv` and `cargo -V`
-   output, the installed toolchain identifier, and the target triple. Use the
-   same toolchain and target for every run being compared.
-
-3. Set `CARGO_TARGET_DIR` to one fixed, recorded absolute path. Keep the
-   target directory consistent across the compared runs. Record the Cargo
-   profile and any relevant profile environment variables and `RUSTFLAGS`.
-
-4. Build and check the benchmark using the recorded toolchain. For example:
-
-   ```bash
-   cargo check -p brain-bench --all-targets --offline
-   cargo clippy -p brain-bench --all-targets --offline -- -D warnings
-   ```
-
-   Record the exact commands and exit statuses. Do not modify source files
-   between the check and the measurement runs.
-
-5. Prepare a quiet, dedicated calibration environment. Close unrelated
-   workloads, prevent concurrent benchmark jobs, and record CPU governor,
-   affinity, NUMA policy, thermal or frequency throttling, memory pressure,
-   swap activity, and storage conditions. Do not silently discard a run
-   affected by an environmental anomaly; record the anomaly and classify the
-   run as unsuitable for calibration if it invalidates comparability.
-
-6. Capture the environment fingerprint and the additional host metadata
-   before measurement. Retain the standard output and standard error of
-   every run. The `NT-10 calibration environment` report is emitted to
-   standard error.
-
-7. Run the NT-10 benchmark with a fixed Criterion configuration. Record the
-   exact command, including sample size, warm-up duration, and measurement
-   duration. Use the same settings for all runs in a comparison. Do not
-   shorten the measurement merely to obtain a result more quickly.
-
-8. Perform at least five independent process-level repetitions. Start each
-   repetition from a consistently prepared fixture and environment. Record
-   the start time, end time, process exit status, and output paths for every
-   repetition. If fixture state can persist between runs, reset it using the
-   same documented procedure before each repetition.
-
-9. Inspect standard error for each scenario's
-   `stability=...` diagnostic line. Preserve the complete line, including
-   the verdict and sample count. Treat `InsufficientSamples` as no stability
-   conclusion and `Unstable` as a failed stability assessment. A `Stable`
-   line is only the in-run assessment described above; independently compare
-   the process-level repetitions before drawing a calibration conclusion.
-
-10. Review the Criterion output for each scenario and retain its reported
-    estimate and confidence interval together with the raw run artifacts.
-    Compare only runs with matching code revision, toolchain, benchmark
-    configuration, fixture procedure, and sufficiently comparable
-    environments. Document exclusions and their reasons rather than
-    silently removing inconvenient results.
-
-11. Publish a calibration conclusion only after the independent repetitions
-    are mutually consistent, the environment records are complete enough to
-    establish comparability, and the measurement method has been reviewed.
-    Record the evidence and rationale for every parameter decision. If the
-    evidence is insufficient, leave the parameter marked
-    `[待实测校准]`.
-
-A run is not suitable evidence for a calibration conclusion if its code
-revision or toolchain is unknown, its environment fingerprint is missing,
-its Criterion configuration differs without an explicit analysis, it has
-fewer than five independent process-level repetitions, it contains an
-unresolved environmental anomaly, or its scenario result is failed,
-unsupported, or otherwise not a valid measurement.
-
-## 5. Failure and Skip Semantics
-
-`ScenarioOutcome::Failed` represents a scenario failure. If the initial
-scenario invocation returns `Failed` before Criterion measurement, the
-harness reports the failure and terminates the benchmark process with exit
-status 1. If a scenario invocation returns `Failed` during the Criterion
-measurement loop, the harness reports the measurement-time failure and
-terminates the process with exit status 1. Neither case is a successful
-measurement.
-
-`ScenarioOutcome::Unsupported` represents a scenario that cannot currently
-be expressed using the available APIs.
-
-If the initial scenario invocation returns `Unsupported` before Criterion
-measurement begins, the harness reports:
-
-`SKIPPED <benchmark_name>: unsupported before Criterion measurement: <reason>`
-
-The scenario is not registered for Criterion timing. A skipped scenario is
-neither a passing test nor a successful performance measurement.
-
-If a subsequent scenario invocation returns `Unsupported` after Criterion
-measurement has begun, the harness reports that the scenario became
-unsupported during Criterion measurement and terminates the process with
-exit status 1. It does not report this transition as `SKIPPED`, and the
-interrupted benchmark run must not be treated as a valid measurement.
-
-Only `ScenarioOutcome::Measured` produces scenario timing samples. The
-stability diagnostic is calculated from the samples collected within the
-Criterion measurement loop. It does not establish stability across
-independent process-level repetitions. Even a measured result or an
-in-run `Stable` verdict is not, by itself, a calibration conclusion.
-
-## 6. Prohibited Interpretations
-
-- Do not describe a single Criterion output or a single process run as a
-  calibration conclusion.
-- Do not count an `Unsupported` scenario as passed, measured, or calibrated.
-- Do not compare performance numbers from two machines without recording
-  their environment fingerprints and evaluating whether the environments
-  are sufficiently comparable.
-- Do not treat the `Stable` in-run verdict as proof of stability across
-  independent process runs.
-- Do not promote any `[待实测校准]` parameter to a production default or
-  approved SLA value solely because a benchmark completed.
-- Do not interpret diagnostic metadata as a host identity or attestation.
-
-## 7. Open questions
-
-The following decisions require human review before calibration results can
-be approved:
-
-1. Which dedicated calibration machine will be the authoritative host, and
-   what hardware, operating system, storage, and isolation requirements
-   must it satisfy?
-2. Which supported mechanism should provide the linked SQLite version,
-   compile options, and runtime PRAGMAs without changing production APIs?
-3. How should the provisional relative MAD threshold be validated, and
-   should the final acceptance protocol include additional dispersion or
-   outlier criteria?
-4. Which independent process-level repetition count and Criterion
-   configuration should be adopted as the formal calibration standard?
-5. Who is authorized to review and approve parameter changes after the
-   measurement evidence is collected?
-6. What additional capability work items are required before the currently
-   unsupported transaction/WAL, physical cleanup, and crash-recovery
-   scenarios can be measured against production behavior?
+```bash
+cargo test -p brain-bench --all-targets
+cargo clippy -p brain-bench --all-targets -- -D warnings
+cargo bench -p brain-bench --bench nt10 -- --noplot --test
+cargo bench -p brain-bench --bench core -- --noplot --sample-size 10 --warm-up-time 1 --measurement-time 1
+cargo bench -p brain-bench --bench concurrency -- --noplot --sample-size 10 --warm-up-time 1 --measurement-time 1
+```

@@ -5,11 +5,10 @@ Offline performance and calibration harness for AiMemoryBrainArchitecture.
 This package measures existing production APIs without modifying production
 crates or introducing network dependencies.
 
-The NT-10 benchmark suite is an initial calibration skeleton for issue #2184.
-
 ## 1. Scope
 
-The first NT-10 batch covers nine required scenarios:
+The NT-10 benchmark suite covers all nine required scenarios plus the OD-03
+`CachePolicy::Balanced` significance comparison (`SIGNIFICANCE_SAMPLE_COUNT = 1000`):
 
 | ID | Scenario | Implementation | Status |
 |---|---|---|---|
@@ -17,27 +16,31 @@ The first NT-10 batch covers nine required scenarios:
 | NT-10.2 | Concurrent Forget + Index | SQLite FTS5 and Forget visibility gate | Implemented |
 | NT-10.3 | Multi-tenant scan | Multiple tenant-scoped MemoryStore fixtures | Implemented |
 | NT-10.4 | Oversized Scope | Large scope collection and MemoryStore read | Implemented |
-| NT-10.5 | Long read transaction + WAL growth | Requires a production transaction/snapshot API | Unsupported |
-| NT-10.6 | T1 online Forget latency | MemoryStore::forget_memory | Implemented |
-| NT-10.7 | T2 physical cleanup latency | Requires a physical cleanup API and receipt | Unsupported |
-| NT-10.8 | Power-loss / crash recovery | Requires crash injection and interrupted-transaction fixtures | Unsupported |
+| NT-10.5 | Long read transaction + WAL growth | `SqliteMemoryStorage::open_read_only` + `with_read_snapshot` + real `-wal` sizing | Implemented |
+| NT-10.6 | T1 online Forget latency | `MemoryStore::forget_memory` | Implemented |
+| NT-10.7 | T2 physical cleanup latency | `SqliteMemoryStorage::forget_t2` + L3 `.sqlite`/`-wal`/`-shm` canary verification | Implemented |
+| NT-10.8 | Power-loss / crash recovery | Controlled child-process `SIGKILL` + `reconcile_recovery` | Implemented |
 | NT-10.9 | Idempotent retry | Repeated Forget with identical reason digest | Implemented |
+| OD-03 | `CachePolicy::Balanced` significance | `SIGNIFICANCE_SAMPLE_COUNT = 1000` with 95% CI and Cohen's d | Implemented |
 
-Unsupported scenarios are deliberately retained in the suite.
-
-They must not be counted as passing tests or successful measurements.
+See `CALIBRATION.md` for the fail-closed stability gate, environment fingerprint
+(including dynamic `sqlite_version` and optional `AIMB_MODEL_ID` /
+`AIMB_MODEL_REVISION`), and pinned-host baseline on `vm-43-ubuntu`.
 
 ## 2. Run
+
+Run tests and lints:
+
+```bash
+cargo test -p brain-bench --all-targets
+cargo clippy -p brain-bench --all-targets -- -D warnings
+```
 
 Run the NT-10 benchmark suite:
 
 ```bash
-cargo bench -p brain-bench --bench nt10
+cargo bench -p brain-bench --bench nt10 -- --noplot
 ```
-
-The separate `core`, `concurrency`, and `nt10` targets are declared
-independently in `Cargo.toml`; use `--bench nt10` to run the nine NT-10
-scenarios documented above.
 
 ## 3. Cognitive Memory Evaluation Suite
 
