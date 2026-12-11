@@ -58,6 +58,7 @@ impl super::SqliteMemoryStorage {
         payload_digest: &str,
         scope: &[ScopeRef],
     ) -> Result<(), StorageError> {
+        self.require_not_restore_fenced()?;
         Self::record_projection_in(
             &self.connection,
             projection_key,
@@ -138,6 +139,7 @@ impl super::SqliteMemoryStorage {
     }
 
     pub fn mark_projection_corrupt(&mut self, projection_key: &str) -> Result<(), StorageError> {
+        self.require_not_restore_fenced()?;
         let changed = self
             .connection
             .execute(
@@ -158,6 +160,7 @@ impl super::SqliteMemoryStorage {
         required_d_fence_generation: u64,
         scope: &[ScopeRef],
     ) -> Result<ProjectionGateDecision, StorageError> {
+        self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
         let row: Option<(i64, i64, i64, String, i64)> = self
             .connection
@@ -266,6 +269,7 @@ impl super::SqliteMemoryStorage {
         payload_digest: &str,
         scope: &[ScopeRef],
     ) -> Result<u64, StorageError> {
+        self.require_not_restore_fenced()?;
         Self::validate_scope_set(scope)?;
         let watermarks = self.canonical_authority_watermarks()?;
         let authoritative_cursor = Self::latest_committed_sequence(&self.connection)?;

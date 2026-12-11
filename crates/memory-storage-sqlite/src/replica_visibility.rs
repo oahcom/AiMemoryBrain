@@ -37,6 +37,7 @@ impl super::SqliteMemoryStorage {
         replica_id: &str,
         position: AppliedPosition,
     ) -> Result<(), StorageError> {
+        self.require_not_restore_fenced()?;
         if replica_id.trim().is_empty()
             || [
                 position.commit_sequence,
@@ -105,6 +106,7 @@ impl super::SqliteMemoryStorage {
         replica_id: &str,
         authoritative: AppliedPosition,
     ) -> Result<ReplicaServingDecision, StorageError> {
+        self.require_not_restore_fenced()?;
         let Some(applied) = self.replica_applied_position(replica_id)? else {
             return Ok(ReplicaServingDecision::DenyMissingAppliedPosition);
         };
@@ -151,6 +153,7 @@ impl super::SqliteMemoryStorage {
         replica_state_digest: &str,
         authoritative_state_digest: &str,
     ) -> Result<ReplicaServingDecision, StorageError> {
+        self.require_not_restore_fenced()?;
         if replica_state_digest.trim().is_empty() || authoritative_state_digest.trim().is_empty() {
             return Err(StorageError::InvalidSchema);
         }

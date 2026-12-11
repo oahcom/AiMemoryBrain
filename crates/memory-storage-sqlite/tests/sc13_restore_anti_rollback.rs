@@ -1,8 +1,11 @@
 use memory_domain::{Memory, MemoryLifecycle, MemoryVersion, OpaqueId, ScopeKind, ScopeRef};
 use memory_storage::{CommitRequest, MemoryStorage, StorageError};
 use memory_storage_sqlite::{
-    AnchorAuthKey, AntiRollbackAnchor, CanonicalFenceTargetKind, RestoreOutcome,
-    SqliteMemoryStorage,
+    forget::RetrievalMode,
+    fts5::{Fts5ConsistencyMode, Fts5SearchRequest},
+    AnchorAuthKey, AntiRollbackAnchor, AppliedPosition, AuthenticatedFileAnchorSource,
+    CanonicalFenceTargetKind, MonotonicAnchorSource, ParticipantIdentity, RestoreOutcome,
+    SqliteMemoryStorage, TerminalDecision,
 };
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
@@ -334,4 +337,274 @@ fn rejected_restore_leaves_live_database_unchanged() {
     cleanup(&db);
     cleanup(&backup);
     cleanup(&anchor_path);
+}
+
+#[test]
+fn restore_fenced_blocks_serving_across_reopen_until_verified_activation() {
+    let db = path("fenced-serving");
+    let backup = path("fenced-backup");
+    let anchor_path = anchor_file("fenced");
+
+    {
+        let mut store = open_store(&db);
+        commit_one(&mut store);
+        apply_fence(&db);
+        store.bind_restore_anchor(&initial_anchor()).unwrap();
+    }
+
+    copy_closed(&db, &backup);
+    let key = anchor_key();
+    let source = AuthenticatedFileAnchorSource::new(&anchor_path, &key);
+    source.advance_anchor(&initial_anchor()).unwrap();
+
+    {
+        let mut store = open_store(&db);
+        store
+            .set_restore_fenced("quarantine_before_restore")
+            .unwrap();
+        assert!(store.is_restore_fenced().unwrap());
+    }
+
+    let mut reopened = open_store(&db);
+    assert!(reopened.is_restore_fenced().unwrap());
+    assert_eq!(
+        reopened.read_memory(&id("m1"), &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.read_current(&id("m1"), &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.read_version(&id("m1"), &id("v1"), &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.create_memory(memory(), &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.list_changes(None, &[scope()], 10),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.resolve_idempotency("op-v1", "request-v1", &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.projection_gate("proj-1", 1, 1, &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.projection_gate_opaque("proj-1", 1, 1, &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    let pos = AppliedPosition {
+        commit_sequence: 1,
+        d_fence_generation: 1,
+        i_permission_epoch: 1,
+    };
+    assert_eq!(
+        reopened.replica_serving_decision("replica-1", pos),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.replica_serving_decision_verified("replica-1", pos, "d1", "d1"),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.record_projection("proj-1", 1, 1, 1, "digest-1", &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.mark_projection_corrupt("proj-1"),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.rebuild_projection_from_authority("proj-1", 1, 1, "digest-1", &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.record_replica_applied_position("replica-1", pos),
+        Err(StorageError::PermissionDenied)
+    );
+    let participant = ParticipantIdentity {
+        gid: "gid-fenced-1".into(),
+        participant_id: "part-1".into(),
+        participant_tuple_digest: "tuple-digest-1".into(),
+    };
+    assert_eq!(
+        reopened.record_participant_prepare(&participant),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.record_terminal_decision("gid-fenced-1", TerminalDecision::Commit, "auth-1", 1),
+        Err(StorageError::PermissionDenied)
+    );
+    let search_req = Fts5SearchRequest {
+        partition_id: "default".into(),
+        query: "m1".into(),
+        limit: 5,
+        consistency: Fts5ConsistencyMode::NonStrict,
+    };
+    assert!(matches!(
+        reopened.search_fts5(&search_req, &[scope()]),
+        Err(StorageError::PermissionDenied)
+    ));
+    assert!(matches!(
+        reopened.retrieve(RetrievalMode::LexicalFallback, &search_req, &[scope()]),
+        Err(StorageError::PermissionDenied)
+    ));
+    assert!(matches!(
+        reopened.retrieve(RetrievalMode::Fts5, &search_req, &[scope()]),
+        Err(StorageError::PermissionDenied)
+    ));
+    assert_eq!(
+        reopened.forget_t1(&id("m1"), "fenced-forget", &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.fts5_indexed_match_count("m1"),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        reopened.upsert_fts5_entry("m2", "v2", "fenced content", &[scope()]),
+        Err(StorageError::PermissionDenied)
+    );
+
+    let bad_anchor_path = anchor_file("fenced-bad");
+    let bad_source = AuthenticatedFileAnchorSource::new(&bad_anchor_path, &key);
+    assert_eq!(
+        reopened.restore_backup_with_monotonic_source(&backup, &bad_source),
+        Err(StorageError::PermissionDenied)
+    );
+    assert!(reopened.is_restore_fenced().unwrap());
+
+    assert_eq!(
+        reopened.restore_backup_with_monotonic_source(&backup, &source),
+        Ok(RestoreOutcome::Activated)
+    );
+    assert!(!reopened.is_restore_fenced().unwrap());
+    assert_eq!(reopened.read_current(&id("m1"), &[scope()]), Ok(None));
+    assert!(reopened.list_changes(None, &[scope()], 10).is_ok());
+    assert!(reopened
+        .resolve_idempotency("op-v1", "request-v1", &[scope()])
+        .is_ok());
+    assert!(reopened.projection_gate("proj-1", 1, 1, &[scope()]).is_ok());
+    assert!(reopened
+        .projection_gate_opaque("proj-1", 1, 1, &[scope()])
+        .is_ok());
+    assert!(reopened.replica_serving_decision("replica-1", pos).is_ok());
+    assert!(reopened
+        .replica_serving_decision_verified("replica-1", pos, "d1", "d1")
+        .is_ok());
+    reopened
+        .record_projection("proj-1", 1, 1, 1, "digest-1", &[scope()])
+        .unwrap();
+    reopened.mark_projection_corrupt("proj-1").unwrap();
+    assert_eq!(
+        reopened
+            .rebuild_projection_from_authority("proj-1", 1, 1, "digest-2", &[scope()])
+            .unwrap(),
+        2
+    );
+    reopened
+        .record_replica_applied_position("replica-1", pos)
+        .unwrap();
+    reopened.record_participant_prepare(&participant).unwrap();
+    reopened
+        .record_terminal_decision("gid-fenced-1", TerminalDecision::Commit, "auth-1", 1)
+        .unwrap();
+    assert!(reopened
+        .retrieve(RetrievalMode::LexicalFallback, &search_req, &[scope()])
+        .is_ok());
+    assert!(reopened.fts5_indexed_match_count("m1").is_ok());
+
+    let mut second_memory = memory();
+    second_memory.memory_id = id("m2");
+    reopened.create_memory(second_memory, &[scope()]).unwrap();
+    let mut second_version = version();
+    second_version.memory_id = id("m2");
+    second_version.memory_version_id = id("v2");
+    reopened
+        .commit_version(
+            CommitRequest {
+                memory_id: id("m2"),
+                expected_current_version: None,
+                new_version: second_version,
+                idempotency_key: "op-m2-v2".into(),
+                request_digest: "request-m2-v2".into(),
+            },
+            &[scope()],
+        )
+        .unwrap();
+    reopened
+        .upsert_fts5_entry("m2", "v2", "resumed after restore", &[scope()])
+        .unwrap();
+    assert_eq!(reopened.fts5_indexed_match_count("resumed").unwrap(), 1);
+    assert!(reopened
+        .forget_t1(&id("m2"), "resumed-forget", &[scope()])
+        .is_ok());
+
+    drop(reopened);
+    cleanup(&db);
+    cleanup(&backup);
+    cleanup(&anchor_path);
+    cleanup(&bad_anchor_path);
+}
+
+struct StaticTestAnchorSource {
+    anchor: AntiRollbackAnchor,
+}
+
+impl MonotonicAnchorSource for StaticTestAnchorSource {
+    fn read_anchor(&self) -> Result<AntiRollbackAnchor, StorageError> {
+        Ok(self.anchor.clone())
+    }
+
+    fn advance_anchor(&self, _anchor: &AntiRollbackAnchor) -> Result<(), StorageError> {
+        Ok(())
+    }
+}
+
+#[test]
+fn monotonic_anchor_source_rejects_invalid_and_stale_external_anchors() {
+    let db = path("monotonic-source");
+    let backup = path("monotonic-backup");
+
+    {
+        let mut store = open_store(&db);
+        commit_one(&mut store);
+        store.bind_restore_anchor(&initial_anchor()).unwrap();
+    }
+    copy_closed(&db, &backup);
+
+    let invalid_source = StaticTestAnchorSource {
+        anchor: AntiRollbackAnchor {
+            anchor_id: "anchor-1".into(),
+            d_fence_generation: 0,
+            i_permission_epoch: 1,
+            d_commit_cursor: 1,
+        },
+    };
+    assert_eq!(
+        SqliteMemoryStorage::validate_restore_candidate_with_source(&backup, &invalid_source),
+        Err(StorageError::PermissionDenied)
+    );
+
+    let mut live = open_store(&db);
+    apply_fence(&db);
+    live.bind_restore_anchor(&current_anchor()).unwrap();
+
+    let stale_source = StaticTestAnchorSource {
+        anchor: initial_anchor(),
+    };
+    assert_eq!(
+        live.restore_backup_with_monotonic_source(&backup, &stale_source),
+        Err(StorageError::StaleVersion)
+    );
+
+    drop(live);
+    cleanup(&db);
+    cleanup(&backup);
 }

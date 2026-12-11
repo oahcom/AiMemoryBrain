@@ -80,6 +80,7 @@ impl super::SqliteMemoryStorage {
         &mut self,
         identity: &ParticipantIdentity,
     ) -> Result<(), StorageError> {
+        self.require_not_restore_fenced()?;
         let tx = self.begin_write()?;
         Self::record_participant_prepare_in(tx.connection(), identity)?;
         tx.commit()
@@ -149,6 +150,7 @@ impl super::SqliteMemoryStorage {
         decision_authority: &str,
         d_commit_cursor: u64,
     ) -> Result<TerminalRecord, StorageError> {
+        self.require_not_restore_fenced()?;
         let tx = self.begin_write()?;
         let record = Self::record_terminal_decision_in(
             tx.connection(),
