@@ -248,6 +248,28 @@ pub mod strict_json {
     use serde_json::{Map, Number, Value};
     use std::collections::BTreeSet;
 
+    /// Resource bounds enforced fail-closed by `strict_json` to mitigate DoS.
+    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    pub struct ParseLimits {
+        pub max_bytes: usize,
+        pub max_depth: usize,
+        pub max_keys: usize,
+        pub max_array: usize,
+        pub max_str: usize,
+    }
+
+    impl Default for ParseLimits {
+        fn default() -> Self {
+            Self {
+                max_bytes: 1_048_576, // 1 MiB
+                max_depth: 64,
+                max_keys: 512,
+                max_array: 4_096,
+                max_str: 262_144, // 256 KiB
+            }
+        }
+    }
+
     #[derive(Clone, Debug, Eq, PartialEq)]
     pub enum StrictJsonError {
         DuplicateKey { path: String, key: String },
@@ -258,11 +280,38 @@ pub mod strict_json {
         InvalidLiteral,
         DepthExceeded,
         InvalidUtf8,
+        PayloadTooLarge,
+        KeyLimitExceeded,
+        ArrayLimitExceeded,
+        StringTooLong,
+    }
+
+    enum PathSegment<'a> {
+        Key(&'a str),
+        Index(usize),
+    }
+
+    fn format_path(segments: &[PathSegment<'_>]) -> String {
+        let mut out = String::from("$");
+        for seg in segments {
+            match seg {
+                PathSegment::Key(k) => {
+                    out.push('.');
+                    out.push_str(k);
+                }
+                PathSegment::Index(idx) => {
+                    use std::fmt::Write;
+                    let _ = write!(&mut out, "[{idx}]");
+                }
+            }
+        }
+        out
     }
 
     struct Parser<'a> {
         input: &'a [u8],
         pos: usize,
+        limits: ParseLimits,
     }
 
     impl<'a> Parser<'a> {
@@ -321,8 +370,12 @@ pub mod strict_json {
                 }
             }
 
-            serde_json::from_slice::<String>(&self.input[start..self.pos])
-                .map_err(|_| StrictJsonError::InvalidEscape)
+            let decoded = serde_json::from_slice::<String>(&self.input[start..self.pos])
+                .map_err(|_| StrictJsonError::InvalidEscape)?;
+            if decoded.len() > self.limits.max_str {
+                return Err(StrictJsonError::StringTooLong);
+            }
+            Ok(decoded)
         }
 
         fn number(&mut self) -> Result<Value, StrictJsonError> {
@@ -405,8 +458,12 @@ pub mod strict_json {
             Ok(value)
         }
 
-        fn value(&mut self, path: &str, depth: usize) -> Result<Value, StrictJsonError> {
-            if depth > 128 {
+        fn value(
+            &mut self,
+            path: &mut Vec<PathSegment<'_>>,
+            depth: usize,
+        ) -> Result<Value, StrictJsonError> {
+            if depth > self.limits.max_depth {
                 return Err(StrictJsonError::DepthExceeded);
             }
             self.whitespace();
@@ -424,7 +481,11 @@ pub mod strict_json {
             }
         }
 
-        fn object(&mut self, path: &str, depth: usize) -> Result<Value, StrictJsonError> {
+        fn object(
+            &mut self,
+            path: &mut Vec<PathSegment<'_>>,
+            depth: usize,
+        ) -> Result<Value, StrictJsonError> {
             self.pos += 1;
             self.whitespace();
             let mut object = Map::new();
@@ -443,9 +504,12 @@ pub mod strict_json {
                 let key = self.string()?;
                 if !keys.insert(key.clone()) {
                     return Err(StrictJsonError::DuplicateKey {
-                        path: path.to_owned(),
+                        path: format_path(path),
                         key,
                     });
+                }
+                if keys.len() > self.limits.max_keys {
+                    return Err(StrictJsonError::KeyLimitExceeded);
                 }
 
                 self.whitespace();
@@ -458,8 +522,18 @@ pub mod strict_json {
                 }
                 self.pos += 1;
 
-                let child_path = format!("{}.{}", path, key);
-                let child = self.value(&child_path, depth)?;
+                // SAFETY-FREE lazy path tracking: only format path on DuplicateKey error.
+                let child = {
+                    let mut child_path: Vec<PathSegment<'_>> = Vec::with_capacity(path.len() + 1);
+                    for seg in path.iter() {
+                        child_path.push(match *seg {
+                            PathSegment::Key(k) => PathSegment::Key(k),
+                            PathSegment::Index(i) => PathSegment::Index(i),
+                        });
+                    }
+                    child_path.push(PathSegment::Key(&key));
+                    self.value(&mut child_path, depth)?
+                };
                 object.insert(key, child);
 
                 self.whitespace();
@@ -477,7 +551,11 @@ pub mod strict_json {
             Ok(Value::Object(object))
         }
 
-        fn array(&mut self, path: &str, depth: usize) -> Result<Value, StrictJsonError> {
+        fn array(
+            &mut self,
+            path: &mut Vec<PathSegment<'_>>,
+            depth: usize,
+        ) -> Result<Value, StrictJsonError> {
             self.pos += 1;
             self.whitespace();
             let mut values = Vec::new();
@@ -488,8 +566,13 @@ pub mod strict_json {
             }
 
             loop {
-                let child_path = format!("{}[{}]", path, values.len());
-                values.push(self.value(&child_path, depth)?);
+                if values.len() >= self.limits.max_array {
+                    return Err(StrictJsonError::ArrayLimitExceeded);
+                }
+                path.push(PathSegment::Index(values.len()));
+                let elem = self.value(path, depth)?;
+                path.pop();
+                values.push(elem);
                 self.whitespace();
 
                 match self.peek() {
@@ -524,12 +607,27 @@ pub mod strict_json {
     }
 
     pub fn parse_strict(input: &[u8]) -> Result<Value, StrictJsonError> {
+        parse_strict_with_limits(input, ParseLimits::default())
+    }
+
+    pub fn parse_strict_with_limits(
+        input: &[u8],
+        limits: ParseLimits,
+    ) -> Result<Value, StrictJsonError> {
+        if input.len() > limits.max_bytes {
+            return Err(StrictJsonError::PayloadTooLarge);
+        }
         std::str::from_utf8(input).map_err(|_| StrictJsonError::InvalidUtf8)?;
         #[cfg(test)]
         PARSE_STRICT_CALLS.with(|calls| calls.set(calls.get() + 1));
-        let mut parser = Parser { input, pos: 0 };
+        let mut parser = Parser {
+            input,
+            pos: 0,
+            limits,
+        };
         parser.whitespace();
-        let value = parser.value("$", 0)?;
+        let mut path = Vec::new();
+        let value = parser.value(&mut path, 0)?;
         parser.whitespace();
 
         if parser.pos != input.len() {
@@ -887,6 +985,38 @@ pub mod validate {
         };
 
         is_rfc3339_utc_timestamp(normalized)
+    }
+
+    /// Compatibility RFC 3339 date-time validator shared with `unified_1_2_17`.
+    pub fn is_rfc3339_datetime_compat(value: &str) -> bool {
+        datetime(value)
+    }
+
+    /// Compare two strict UTC RFC 3339 timestamps chronologically, accounting
+    /// for variable fractional-second lengths (padded to 9 nanoseconds).
+    pub fn compare_rfc3339_utc(a: &str, b: &str) -> Option<std::cmp::Ordering> {
+        if !is_rfc3339_utc_timestamp(a) || !is_rfc3339_utc_timestamp(b) {
+            return None;
+        }
+        fn parse_parts(s: &str) -> (&str, u32) {
+            let base = &s[..19];
+            let nanos = if s.as_bytes().get(19) == Some(&b'.') {
+                let frac = &s[20..s.len() - 1];
+                let mut val: u32 = 0;
+                let mut scale: u32 = 100_000_000;
+                for b in frac.bytes() {
+                    val += u32::from(b - b'0') * scale;
+                    scale /= 10;
+                }
+                val
+            } else {
+                0
+            };
+            (base, nanos)
+        }
+        let (base_a, nanos_a) = parse_parts(a);
+        let (base_b, nanos_b) = parse_parts(b);
+        Some(base_a.cmp(base_b).then_with(|| nanos_a.cmp(&nanos_b)))
     }
 
     fn string_field<'a>(value: &'a Value, field: &'static str) -> Result<&'a str, EvidenceError> {
@@ -1623,13 +1753,55 @@ pub mod storage_receipt {
         pub(super) signature_envelope: SignatureEnvelope,
         pub(super) payload: PreparedReceiptPayload,
     }
+
+    impl PreparedParticipantReceipt {
+        pub fn owner_authority_ref(&self) -> &str {
+            &self.signature_envelope.owner_authority_ref
+        }
+        pub fn key_id(&self) -> &str {
+            &self.signature_envelope.key_id
+        }
+        pub fn declared_payload_digest(&self) -> &str {
+            &self.signature_envelope.payload_digest
+        }
+        pub fn signature(&self) -> &str {
+            &self.signature_envelope.signature
+        }
+        pub fn payload_json_value(&self) -> serde_json::Value {
+            serde_json::json!({
+                "prepared_participant_ref": self.payload.prepared_participant_ref,
+                "prepared_transaction_gid": self.payload.prepared_transaction_gid,
+                "postgresql_native_xid": self.payload.postgresql_native_xid,
+                "canonical_authority_db_ref": self.payload.canonical_authority_db_ref,
+                "database_incarnation_ref": self.payload.database_incarnation_ref,
+                "postgresql_system_identifier": self.payload.postgresql_system_identifier,
+                "postgresql_database_oid": self.payload.postgresql_database_oid,
+                "original_prepare_timeline": self.payload.original_prepare_timeline,
+                "original_prepare_lsn": self.payload.original_prepare_lsn,
+                "publication_operation_id": self.payload.publication_operation_id,
+                "request_digest": self.payload.request_digest,
+                "participant_tuple_digest": self.payload.participant_tuple_digest,
+                "owner_boundary_ref": self.payload.owner_boundary_ref,
+                "causal_order_domain_ref": self.payload.causal_order_domain_ref,
+                "policy_domain_ref": self.payload.policy_domain_ref,
+                "coc_prepare_intent_position": self.payload.coc_prepare_intent_position,
+                "coc_prepare_intent_digest": self.payload.coc_prepare_intent_digest,
+                "prepare_attempt_ref": self.payload.prepare_attempt_ref,
+                "prepare_attempt_generation": self.payload.prepare_attempt_generation,
+                "participant_ledger_ref": self.payload.participant_ledger_ref,
+                "participant_ledger_version": self.payload.participant_ledger_version,
+                "prepared_state": self.payload.prepared_state,
+                "prepared_observation_source": self.payload.prepared_observation_source,
+                "prepared_observed_at": self.payload.prepared_observed_at,
+            })
+        }
+    }
 }
 
 pub mod digest {
     use crate::evidence::AppliedDeliveryEvidence;
     use crate::validate::EvidenceError;
     use serde_json::Value;
-    use sha2::{Digest, Sha256};
 
     const EXCLUDED: &[&str] = &["payload_digest", "signature", "integrity_proof_ref"];
 
@@ -1657,15 +1829,8 @@ pub mod digest {
             }
         }
 
-        let canonical = serde_json::to_vec(&Value::Object(p0))
-            .map_err(|_| EvidenceError::MissingField("canonicalization"))?;
-        let hash = Sha256::digest(&canonical);
-        let mut output = String::with_capacity(64);
-        for byte in hash {
-            use std::fmt::Write;
-            let _ = write!(&mut output, "{:02x}", byte);
-        }
-        Ok(output)
+        crate::jcs::canonical_sha256_hex(&Value::Object(p0))
+            .map_err(|_| EvidenceError::MissingField("canonicalization"))
     }
 }
 
@@ -1769,8 +1934,23 @@ fn storage_receipt_from_value(
 /// field allowlist.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StructurallyUnvalidatedMessage {
-    pub message_type: &'static str,
-    pub value: serde_json::Value,
+    message_type: &'static str,
+    value: serde_json::Value,
+}
+
+impl StructurallyUnvalidatedMessage {
+    pub(crate) fn new(message_type: &'static str, value: serde_json::Value) -> Self {
+        Self {
+            message_type,
+            value,
+        }
+    }
+    pub fn message_type(&self) -> &'static str {
+        self.message_type
+    }
+    pub fn value(&self) -> &serde_json::Value {
+        &self.value
+    }
 }
 
 /// The strongest validation capability established for a dispatched message.
@@ -1782,6 +1962,10 @@ pub struct StructurallyUnvalidatedMessage {
 pub enum DispatchValidationState {
     /// The message passed its complete message-specific semantic validator.
     SemanticallyValidated,
+
+    /// The message passed static JSON Schema 1.2.17 validation, but cryptographic
+    /// signature verification and dynamic fence currentness have not been run.
+    SchemaValidatedUnverified,
 
     /// The message passed its message-specific structural parser, but complete
     /// semantic validation is not established.
@@ -1810,6 +1994,7 @@ pub enum DispatchMessage {
     Jf10PreparedParticipantRegisteredStructurallyUnvalidated(StructurallyUnvalidatedMessage),
     Jf10PrepareIntentRegisteredStructurallyUnvalidated(StructurallyUnvalidatedMessage),
     Jf10StorageParticipantResolvedStructurallyUnvalidated(StructurallyUnvalidatedMessage),
+    OwnerAdmissionEntry(Box<owner_admission_entry::OwnerAdmissionEntry>),
     OwnerAdmissionEntryStructurallyUnvalidated(StructurallyUnvalidatedMessage),
     OwnerAdmissionSnapshotAttestationStructurallyUnvalidated(StructurallyUnvalidatedMessage),
     OwnerGateReleaseAttestationStructurallyUnvalidated(StructurallyUnvalidatedMessage),
@@ -1856,6 +2041,7 @@ impl DispatchMessage {
             Self::Jf10StorageParticipantResolvedStructurallyUnvalidated(_) => {
                 "JF10_STORAGE_PARTICIPANT_RESOLVED"
             }
+            Self::OwnerAdmissionEntry(_) => "OWNER_ADMISSION_ENTRY",
             Self::OwnerAdmissionEntryStructurallyUnvalidated(_) => "OWNER_ADMISSION_ENTRY",
             Self::OwnerAdmissionSnapshotAttestationStructurallyUnvalidated(_) => {
                 "OWNER_ADMISSION_SNAPSHOT_ATTESTATION"
@@ -1878,7 +2064,7 @@ impl DispatchMessage {
             Self::StorageStorageResolutionProofStructurallyUnvalidated(_) => {
                 "Storage.StorageResolutionProof"
             }
-            Self::Unified1217Validated(message) => message.branch.message_type,
+            Self::Unified1217Validated(message) => message.branch().message_type,
         }
     }
 
@@ -1889,9 +2075,9 @@ impl DispatchMessage {
                 DispatchValidationState::SemanticallyValidated
             }
 
-            Self::Unified1217Validated(_) => DispatchValidationState::SemanticallyValidated,
+            Self::Unified1217Validated(_) => DispatchValidationState::SchemaValidatedUnverified,
 
-            Self::StoragePreparedParticipantReceipt(_) => {
+            Self::StoragePreparedParticipantReceipt(_) | Self::OwnerAdmissionEntry(_) => {
                 DispatchValidationState::StructurallyParsed
             }
 
@@ -1921,8 +2107,10 @@ pub enum DispatchError {
     MissingMessageType,
     MessageTypeNotString,
     UnknownMessageType(String),
+    RetiredLegacyAlias(&'static str),
     InvalidEvidence(validate::EvidenceError),
     InvalidStorageReceipt(validate::EvidenceError),
+    InvalidOwnerAdmissionEntry(owner_admission_entry::OwnerAdmissionEntryError),
     InvalidUnified1217(crate::unified_1_2_17::Unified1217Error),
 }
 
@@ -1951,13 +2139,10 @@ pub const UNIFIED_1_2_17_MESSAGE_TYPES: &[&str] = &[
 pub const LEGACY_DISPATCH_MESSAGE_TYPES: &[&str] = &[
     "APPLIED_DELIVERY_EVIDENCE_RECORDED",
     "COC_PARTICIPANT_MANIFEST",
-    "I_JF10_TERMINAL_DECISION_OBSERVED",
     "OWNER_ADMISSION_ENTRY",
     "OWNER_ADMISSION_SNAPSHOT_ATTESTATION",
     "OWNER_GATE_RELEASE_ATTESTATION",
-    "RECOVERY_CUTOFF_BATCH",
     "RECOVERY_JOIN_PROOF",
-    "STORAGE_JF10_PARTICIPANT_RESOLVED",
     "Storage.PreparedParticipantReceipt",
     "Storage.StorageResolutionProof",
 ];
@@ -1998,11 +2183,19 @@ pub fn parse_dispatch(raw: &[u8]) -> Result<DispatchMessage, DispatchError> {
             .map_err(DispatchError::InvalidUnified1217)?;
 
         return Ok(DispatchMessage::Unified1217Validated(
-            crate::unified_1_2_17::Unified1217ValidatedMessage { branch, value },
+            crate::unified_1_2_17::Unified1217ValidatedMessage::new(branch, value),
         ));
     }
 
     match message_type {
+        "RECOVERY_CUTOFF_BATCH" => Err(DispatchError::RetiredLegacyAlias("RECOVERY_CUTOFF_BATCH")),
+        "I_JF10_TERMINAL_DECISION_OBSERVED" => Err(DispatchError::RetiredLegacyAlias(
+            "I_JF10_TERMINAL_DECISION_OBSERVED",
+        )),
+        "STORAGE_JF10_PARTICIPANT_RESOLVED" => Err(DispatchError::RetiredLegacyAlias(
+            "STORAGE_JF10_PARTICIPANT_RESOLVED",
+        )),
+
         "APPLIED_DELIVERY_EVIDENCE_RECORDED" => {
             let evidence =
                 validate::from_strict_value(&value).map_err(DispatchError::InvalidEvidence)?;
@@ -2013,62 +2206,27 @@ pub fn parse_dispatch(raw: &[u8]) -> Result<DispatchMessage, DispatchError> {
 
         "COC_PARTICIPANT_MANIFEST" => Ok(
             DispatchMessage::CocParticipantManifestStructurallyUnvalidated(
-                StructurallyUnvalidatedMessage {
-                    message_type: "COC_PARTICIPANT_MANIFEST",
-                    value,
-                },
+                StructurallyUnvalidatedMessage::new("COC_PARTICIPANT_MANIFEST", value),
             ),
         ),
-        "I_JF10_TERMINAL_DECISION_OBSERVED" => Ok(
-            DispatchMessage::IJf10TerminalDecisionObservedStructurallyUnvalidated(
-                StructurallyUnvalidatedMessage {
-                    message_type: "I_JF10_TERMINAL_DECISION_OBSERVED",
-                    value,
-                },
-            ),
-        ),
-        "OWNER_ADMISSION_ENTRY" => Ok(DispatchMessage::OwnerAdmissionEntryStructurallyUnvalidated(
-            StructurallyUnvalidatedMessage {
-                message_type: "OWNER_ADMISSION_ENTRY",
-                value,
-            },
-        )),
+        "OWNER_ADMISSION_ENTRY" => {
+            let entry = owner_admission_entry::parse_and_validate_from_value(&value)
+                .map_err(DispatchError::InvalidOwnerAdmissionEntry)?;
+            Ok(DispatchMessage::OwnerAdmissionEntry(Box::new(entry)))
+        }
         "OWNER_ADMISSION_SNAPSHOT_ATTESTATION" => Ok(
             DispatchMessage::OwnerAdmissionSnapshotAttestationStructurallyUnvalidated(
-                StructurallyUnvalidatedMessage {
-                    message_type: "OWNER_ADMISSION_SNAPSHOT_ATTESTATION",
-                    value,
-                },
+                StructurallyUnvalidatedMessage::new("OWNER_ADMISSION_SNAPSHOT_ATTESTATION", value),
             ),
         ),
         "OWNER_GATE_RELEASE_ATTESTATION" => Ok(
             DispatchMessage::OwnerGateReleaseAttestationStructurallyUnvalidated(
-                StructurallyUnvalidatedMessage {
-                    message_type: "OWNER_GATE_RELEASE_ATTESTATION",
-                    value,
-                },
+                StructurallyUnvalidatedMessage::new("OWNER_GATE_RELEASE_ATTESTATION", value),
             ),
         ),
-        "RECOVERY_CUTOFF_BATCH" => Ok(DispatchMessage::RecoveryCutoffBatchStructurallyUnvalidated(
-            StructurallyUnvalidatedMessage {
-                message_type: "RECOVERY_CUTOFF_BATCH",
-                value,
-            },
-        )),
         "RECOVERY_JOIN_PROOF" => Ok(DispatchMessage::RecoveryJoinProofStructurallyUnvalidated(
-            StructurallyUnvalidatedMessage {
-                message_type: "RECOVERY_JOIN_PROOF",
-                value,
-            },
+            StructurallyUnvalidatedMessage::new("RECOVERY_JOIN_PROOF", value),
         )),
-        "STORAGE_JF10_PARTICIPANT_RESOLVED" => Ok(
-            DispatchMessage::StorageJf10ParticipantResolvedStructurallyUnvalidated(
-                StructurallyUnvalidatedMessage {
-                    message_type: "STORAGE_JF10_PARTICIPANT_RESOLVED",
-                    value,
-                },
-            ),
-        ),
         "Storage.PreparedParticipantReceipt" => {
             validate::validate_storage_receipt_value(&value)
                 .map_err(DispatchError::InvalidStorageReceipt)?;
@@ -2081,10 +2239,7 @@ pub fn parse_dispatch(raw: &[u8]) -> Result<DispatchMessage, DispatchError> {
         }
         "Storage.StorageResolutionProof" => Ok(
             DispatchMessage::StorageStorageResolutionProofStructurallyUnvalidated(
-                StructurallyUnvalidatedMessage {
-                    message_type: "Storage.StorageResolutionProof",
-                    value,
-                },
+                StructurallyUnvalidatedMessage::new("Storage.StorageResolutionProof", value),
             ),
         ),
 
@@ -2154,6 +2309,7 @@ mod dispatch_tests {
                 panic!("expected root-discriminator-only message")
             }
             DispatchMessage::AppliedDeliveryEvidenceRecorded(_)
+            | DispatchMessage::OwnerAdmissionEntry(_)
             | DispatchMessage::StoragePreparedParticipantReceipt(_) => {
                 panic!("expected root-discriminator-only message")
             }
@@ -2195,9 +2351,11 @@ mod dispatch_tests {
 
     #[test]
     fn dispatch_i_jf10_terminal_decision_observed() {
-        assert_unvalidated(
-            &raw_message("I_JF10_TERMINAL_DECISION_OBSERVED"),
-            "I_JF10_TERMINAL_DECISION_OBSERVED",
+        assert_eq!(
+            parse_dispatch(&raw_message("I_JF10_TERMINAL_DECISION_OBSERVED")),
+            Err(DispatchError::RetiredLegacyAlias(
+                "I_JF10_TERMINAL_DECISION_OBSERVED"
+            ))
         );
     }
 
@@ -2228,10 +2386,10 @@ mod dispatch_tests {
 
     #[test]
     fn dispatch_owner_admission_entry() {
-        assert_unvalidated(
-            &raw_message("OWNER_ADMISSION_ENTRY"),
-            "OWNER_ADMISSION_ENTRY",
-        );
+        assert!(matches!(
+            parse_dispatch(&raw_message("OWNER_ADMISSION_ENTRY")),
+            Err(DispatchError::InvalidOwnerAdmissionEntry(_))
+        ));
     }
 
     #[test]
@@ -2267,9 +2425,9 @@ mod dispatch_tests {
 
     #[test]
     fn dispatch_recovery_cutoff_batch() {
-        assert_unvalidated(
-            &raw_message("RECOVERY_CUTOFF_BATCH"),
-            "RECOVERY_CUTOFF_BATCH",
+        assert_eq!(
+            parse_dispatch(&raw_message("RECOVERY_CUTOFF_BATCH")),
+            Err(DispatchError::RetiredLegacyAlias("RECOVERY_CUTOFF_BATCH"))
         );
     }
 
@@ -2285,9 +2443,11 @@ mod dispatch_tests {
 
     #[test]
     fn dispatch_storage_jf10_participant_resolved() {
-        assert_unvalidated(
-            &raw_message("STORAGE_JF10_PARTICIPANT_RESOLVED"),
-            "STORAGE_JF10_PARTICIPANT_RESOLVED",
+        assert_eq!(
+            parse_dispatch(&raw_message("STORAGE_JF10_PARTICIPANT_RESOLVED")),
+            Err(DispatchError::RetiredLegacyAlias(
+                "STORAGE_JF10_PARTICIPANT_RESOLVED"
+            ))
         );
     }
 
@@ -3141,6 +3301,10 @@ mod tests {
     }
 }
 
+pub mod auth;
 pub mod engineering_memory;
+pub mod fence;
+pub mod idempotency;
+pub mod jcs;
 pub mod owner_admission_entry;
 pub mod unified_1_2_17;

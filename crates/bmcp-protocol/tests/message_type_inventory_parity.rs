@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 const UNCOVERED_BY_UNIFIED: &[&str] = &[
     "APPLIED_DELIVERY_EVIDENCE_RECORDED",
     "COC_PARTICIPANT_MANIFEST",
+    "H_IDEMPOTENCY_RECEIPT",
     "I_JF10_TERMINAL_DECISION_OBSERVED",
     "OWNER_ADMISSION_ENTRY",
     "OWNER_ADMISSION_SNAPSHOT_ATTESTATION",
@@ -111,8 +112,8 @@ fn schema_message_type_inventory_matches_unified_1_2_17_coverage() {
 
     assert_eq!(
         types.len(),
-        22,
-        "expected exactly 22 schema message types, found {}: {types:?}",
+        23,
+        "expected exactly 23 schema message types, found {}: {types:?}",
         types.len()
     );
 

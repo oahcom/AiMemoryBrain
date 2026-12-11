@@ -98,7 +98,7 @@ fn unified_envelope_dispatches_in_protocol_but_tool_call_is_unavailable_in_phase
     );
     assert_eq!(
         dispatched.validation_state(),
-        DispatchValidationState::SemanticallyValidated
+        DispatchValidationState::SchemaValidatedUnverified
     );
 
     // The Phase 2 validator must not be callable through the production

@@ -302,7 +302,8 @@ fn work_item_id_missing_accepted() {
     let raw = remove_field("work_item_id");
     let memory = expect_ok("work_item_id_missing_accepted", &raw);
     assert_eq!(
-        memory.work_item_id, None,
+        memory.work_item_id(),
+        None,
         "case=work_item_id_missing_accepted"
     );
 }
@@ -457,7 +458,7 @@ fn embedding_empty_array() {
 #[test]
 fn embedding_null_accepted() {
     let memory = expect_ok("embedding_null_accepted", BASE);
-    assert_eq!(memory.embedding, None, "case=embedding_null_accepted");
+    assert_eq!(memory.embedding(), None, "case=embedding_null_accepted");
 }
 
 #[test]
@@ -467,44 +468,24 @@ fn embedding_nan_in_raw_json() {
 }
 
 #[test]
-fn embedding_nan_in_struct() {
-    let mut memory: EngineeringMemory =
-        serde_json::from_str(BASE).expect("test setup: BASE must deserialize");
-    memory.embedding = Some(vec![1.0, f32::NAN]);
-
-    let result = memory.validate();
+fn embedding_positive_infinity_overflow_rejected() {
+    let raw = with_field("embedding", "[1.0, 1e39]");
+    let result = EngineeringMemory::parse_strict(raw.as_bytes());
     assert_eq!(
         result,
         Err(EngineeringMemoryError::InvalidEmbedding),
-        "case=embedding_nan_in_struct"
+        "case=embedding_positive_infinity_overflow_rejected"
     );
 }
 
 #[test]
-fn embedding_positive_infinity_in_struct() {
-    let mut memory: EngineeringMemory =
-        serde_json::from_str(BASE).expect("test setup: BASE must deserialize");
-    memory.embedding = Some(vec![1.0, f32::INFINITY]);
-
-    let result = memory.validate();
+fn embedding_negative_infinity_overflow_rejected() {
+    let raw = with_field("embedding", "[1.0, -1e39]");
+    let result = EngineeringMemory::parse_strict(raw.as_bytes());
     assert_eq!(
         result,
         Err(EngineeringMemoryError::InvalidEmbedding),
-        "case=embedding_positive_infinity_in_struct"
-    );
-}
-
-#[test]
-fn embedding_negative_infinity_in_struct() {
-    let mut memory: EngineeringMemory =
-        serde_json::from_str(BASE).expect("test setup: BASE must deserialize");
-    memory.embedding = Some(vec![1.0, f32::NEG_INFINITY]);
-
-    let result = memory.validate();
-    assert_eq!(
-        result,
-        Err(EngineeringMemoryError::InvalidEmbedding),
-        "case=embedding_negative_infinity_in_struct"
+        "case=embedding_negative_infinity_overflow_rejected"
     );
 }
 
@@ -534,7 +515,7 @@ fn nested_unknown_metadata_key_accepted() {
     let raw = with_field("metadata", r#"{"source":"test","nested":{"unexpected":1}}"#);
     let memory = expect_ok("nested_unknown_metadata_key_accepted", &raw);
     assert_eq!(
-        memory.metadata["nested"]["unexpected"],
+        memory.metadata()["nested"]["unexpected"],
         serde_json::json!(1),
         "case=nested_unknown_metadata_key_accepted"
     );
@@ -623,7 +604,7 @@ fn missing_last_accessed() {
 fn missing_embedding_accepted() {
     let raw = remove_field("embedding");
     let memory = expect_ok("missing_embedding_accepted", &raw);
-    assert_eq!(memory.embedding, None, "case=missing_embedding_accepted");
+    assert_eq!(memory.embedding(), None, "case=missing_embedding_accepted");
 }
 
 // -----------------------------------------------------------------------------
@@ -647,8 +628,8 @@ fn metadata_number_accepted() {
     // metadata 是 Value，无形状约束。
     let memory = expect_ok("metadata_number_accepted", &with_field("metadata", "5"));
     assert_eq!(
-        memory.metadata,
-        serde_json::json!(5),
+        memory.metadata(),
+        &serde_json::json!(5),
         "case=metadata_number_accepted"
     );
 }

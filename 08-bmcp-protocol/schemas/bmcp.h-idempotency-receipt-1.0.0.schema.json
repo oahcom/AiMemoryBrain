@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aimemorybrain.local/schemas/bmcp.h-idempotency-receipt-1.0.0.schema.json",
+  "title": "BMCP H-Layer 6-Tuple Idempotency Receipt 1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "schema_version",
+    "message_type",
+    "receipt_id",
+    "tenant_id",
+    "owner_id",
+    "namespace",
+    "operation_type",
+    "idempotency_key",
+    "schema_major",
+    "request_digest_sha256",
+    "tombstone_expires_at_utc",
+    "issuer_authority_id",
+    "issuer_key_id",
+    "signature_b64u"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "bmcp.h-idempotency-receipt"
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "message_type": {
+      "const": "H_IDEMPOTENCY_RECEIPT"
+    },
+    "receipt_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "owner_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "namespace": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "operation_type": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 22,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]{22,128}$"
+    },
+    "schema_major": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "request_digest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "tombstone_expires_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "issuer_authority_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "issuer_key_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "signature_b64u": {
+      "type": "string",
+      "minLength": 86,
+      "maxLength": 16384,
+      "pattern": "^[A-Za-z0-9_-]+=*$"
+    }
+  }
+}

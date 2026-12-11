@@ -343,7 +343,7 @@ fn valid_wire_fixtures_are_semantically_validated() {
 
         assert_eq!(
             message.validation_state(),
-            DispatchValidationState::SemanticallyValidated,
+            DispatchValidationState::SchemaValidatedUnverified,
             "{filename}: validation state differs"
         );
 

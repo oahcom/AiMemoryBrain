@@ -24,6 +24,10 @@ fn expected_name(error: &StrictJsonError) -> &'static str {
         StrictJsonError::InvalidLiteral => "InvalidLiteral",
         StrictJsonError::DepthExceeded => "DepthExceeded",
         StrictJsonError::InvalidUtf8 => "InvalidUtf8",
+        StrictJsonError::PayloadTooLarge => "PayloadTooLarge",
+        StrictJsonError::KeyLimitExceeded => "KeyLimitExceeded",
+        StrictJsonError::ArrayLimitExceeded => "ArrayLimitExceeded",
+        StrictJsonError::StringTooLong => "StringTooLong",
     }
 }
 

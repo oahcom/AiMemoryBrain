@@ -1,22 +1,26 @@
 use bmcp_protocol::engineering_memory::{EngineeringMemory, EngineeringMemoryError};
 
-fn memory_with_timestamps(created_at: &str, last_accessed: &str) -> EngineeringMemory {
-    EngineeringMemory {
-        id: "550e8400-e29b-41d4-a716-446655440000".to_string(),
-        session_id: "test-session".to_string(),
-        work_item_id: None,
-        content: "RFC3339 validation test".to_string(),
-        embedding: None,
-        metadata: serde_json::Value::Null,
-        created_at: created_at.to_string(),
-        access_count: 0,
-        last_accessed: last_accessed.to_string(),
-    }
+fn parse_with_timestamps(
+    created_at: &str,
+    last_accessed: &str,
+) -> Result<EngineeringMemory, EngineeringMemoryError> {
+    let payload = serde_json::json!({
+        "id": "550e8400-e29b-41d4-a716-446655440000",
+        "session_id": "test-session",
+        "work_item_id": null,
+        "content": "RFC3339 validation test",
+        "embedding": null,
+        "metadata": null,
+        "created_at": created_at,
+        "access_count": 0,
+        "last_accessed": last_accessed,
+    });
+    let raw = serde_json::to_vec(&payload).unwrap();
+    EngineeringMemory::parse_strict(&raw)
 }
 
 fn assert_timestamp_case(case: &str, value: &str, expected_ok: bool) {
-    let memory = memory_with_timestamps(value, value);
-    let result = memory.validate();
+    let result = parse_with_timestamps(value, value);
 
     assert_eq!(
         result.is_ok(),
@@ -85,28 +89,22 @@ fn rejects_invalid_rfc3339_utc_timestamps() {
 
 #[test]
 fn rejects_invalid_created_at_with_exact_field_name() {
-    let memory = memory_with_timestamps("not-a-date", "2026-12-01T00:00:00Z");
-
-    let result = memory.validate();
+    let result = parse_with_timestamps("not-a-date", "2026-12-01T00:00:00Z");
 
     assert_eq!(
         result,
         Err(EngineeringMemoryError::InvalidField("created_at")),
-        "case=invalid_created_at input={:?} result={result:?}",
-        memory.created_at,
+        "case=invalid_created_at result={result:?}",
     );
 }
 
 #[test]
 fn rejects_invalid_last_accessed_with_exact_field_name() {
-    let memory = memory_with_timestamps("2026-12-01T00:00:00Z", "not-a-date");
-
-    let result = memory.validate();
+    let result = parse_with_timestamps("2026-12-01T00:00:00Z", "not-a-date");
 
     assert_eq!(
         result,
         Err(EngineeringMemoryError::InvalidField("last_accessed")),
-        "case=invalid_last_accessed input={:?} result={result:?}",
-        memory.last_accessed,
+        "case=invalid_last_accessed result={result:?}",
     );
 }
