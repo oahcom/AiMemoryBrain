@@ -12,13 +12,18 @@
 //! currency is unprovable. The legacy v1 entry point is test-only and fails
 //! closed without epoch evidence; production callers must use v2.
 
-#[cfg(test)]
-use crate::delegation::DelegationChain;
+use crate::crypto::SignatureVerifier;
 use crate::delegation::{
-    validate_chain_depth, DelegationChainV2, DelegationDepthConfig, DelegationError,
-    DelegationGrantRef, EffectiveDelegation, EffectiveDelegationV2,
+    validate_chain_depth, DelegationDepthConfig, DelegationError, DelegationGrantRef,
+    EffectiveDelegation, EffectiveDelegationV2, SignedDelegationChainV2,
 };
+#[cfg(test)]
+use crate::delegation::{DelegationChain, DelegationChainV2};
 use crate::epoch_registry::PolicyDomain;
+use crate::issuer_trust::{CredentialType, IssuerTrustError, IssuerTrustRegistry};
+use crate::revocation::{
+    evaluate_revocation_v2, RevocationError, RevocationHandleV2, RevocationSnapshotV2,
+};
 use crate::{
     AuthorizationAudience, AuthorizationAuthority, AuthorizationOperation, PermissionEpoch,
     PrincipalRef, ScopeSet, Timestamp,
@@ -60,6 +65,12 @@ pub enum DelegationValidityError {
     },
     /// `chain_epoch > current_domain_epoch`, or the watermark is unprovable.
     EpochIndeterminate,
+    /// A hop signature or its issuer trust binding failed cryptographic verification.
+    SignatureVerificationFailed(IssuerTrustError),
+    /// A hop's declared `issuer_id` disagreed with the chain's `PolicyDomain.issuer`.
+    IssuerDomainMismatch,
+    /// Authoritative revocation check failed closed.
+    RevocationFailed(RevocationError),
 }
 
 impl From<DelegationError> for DelegationValidityError {
@@ -106,6 +117,7 @@ fn validate_delegation_validity(
 ///    live watermark for that domain is read during this validation;
 /// 3. the shared chain core runs with the injected depth limit;
 /// 4. expiry and target binding, as in v1.
+#[cfg(test)]
 pub fn validate_delegation_validity_v2(
     chain: &DelegationChainV2,
     depth: Option<&DelegationDepthConfig>,
@@ -155,6 +167,109 @@ pub fn validate_delegation_validity_v2(
     let effective = validate_chain_depth(&grants, limit)?;
 
     check_window_and_target(&effective, now, target)?;
+
+    Ok(EffectiveDelegationV2 {
+        effective,
+        domain: root.domain().clone(),
+        chain_epoch: root.chain_epoch(),
+    })
+}
+
+/// Production fail-closed v2 delegation validator requiring cryptographic
+/// signature verification over RFC 8785 JCS for every hop, strict monotonic
+/// attenuation, live epoch currency, and authoritative revocation checks.
+#[allow(clippy::too_many_arguments)]
+pub fn validate_signed_delegation_validity_v2(
+    chain: &SignedDelegationChainV2,
+    depth: Option<&DelegationDepthConfig>,
+    epochs: &DelegationEpochCheck<'_>,
+    now: Option<&Timestamp>,
+    target: &DelegationValidityTarget,
+    trust_registry: &IssuerTrustRegistry,
+    verifier: &dyn SignatureVerifier,
+    revocation_snapshot: &RevocationSnapshotV2,
+    required_revocation_handles: &[RevocationHandleV2],
+) -> Result<EffectiveDelegationV2, DelegationValidityError> {
+    let limit = depth
+        .ok_or(DelegationValidityError::DepthPolicyMissing)?
+        .checked_limit()?;
+
+    let now_ts = now.ok_or(DelegationValidityError::Indeterminate)?;
+
+    let root = chain
+        .grants
+        .first()
+        .ok_or(DelegationValidityError::Chain(DelegationError::EmptyChain))?
+        .grant
+        .clone();
+
+    if chain.grants.iter().any(|signed| {
+        signed.grant.domain() != root.domain() || signed.grant.chain_epoch() != root.chain_epoch()
+    }) {
+        return Err(DelegationValidityError::MixedEpochChain);
+    }
+
+    if root.domain() != epochs.domain() {
+        return Err(DelegationValidityError::PolicyDomainMismatch);
+    }
+
+    let (current_epoch, _) = epochs
+        .authority
+        .permission_epoch_high_watermark(epochs.domain())
+        .map_err(|_| DelegationValidityError::EpochIndeterminate)?;
+
+    match root.chain_epoch().cmp(&current_epoch) {
+        std::cmp::Ordering::Less => {
+            return Err(DelegationValidityError::EpochSuperseded {
+                chain_epoch: root.chain_epoch(),
+                current_epoch,
+            });
+        }
+        std::cmp::Ordering::Greater => return Err(DelegationValidityError::EpochIndeterminate),
+        std::cmp::Ordering::Equal => {}
+    }
+
+    // Verify every hop's cryptographic signature and issuer trust binding
+    // over RFC 8785 JCS before accepting any authority from the chain.
+    for signed in &chain.grants {
+        if signed.issuer_id.as_str() != signed.grant.domain().issuer.as_str() {
+            return Err(DelegationValidityError::IssuerDomainMismatch);
+        }
+        let payload = signed.grant.canonical_signing_payload();
+        trust_registry
+            .verify_signed_jcs(
+                verifier,
+                &signed.issuer_id,
+                &signed.grant.domain().tenant,
+                &signed.grant.as_v1().audience,
+                CredentialType::DelegationToken,
+                &signed.key_id,
+                signed.algorithm,
+                now_ts,
+                &payload,
+                &signed.signature,
+            )
+            .map_err(DelegationValidityError::SignatureVerificationFailed)?;
+    }
+
+    let grants: Vec<&crate::delegation::DelegationGrant> = chain
+        .grants
+        .iter()
+        .map(|signed| signed.grant.as_v1())
+        .collect();
+    let effective = validate_chain_depth(&grants, limit)?;
+
+    check_window_and_target(&effective, Some(now_ts), target)?;
+
+    evaluate_revocation_v2(
+        revocation_snapshot,
+        root.domain(),
+        root.chain_epoch(),
+        &effective.expires_at,
+        now_ts,
+        required_revocation_handles,
+    )
+    .map_err(DelegationValidityError::RevocationFailed)?;
 
     Ok(EffectiveDelegationV2 {
         effective,
@@ -762,5 +877,150 @@ mod tests {
                 audience: AuthorizationAudience::new("test-audience").unwrap(),
             },
         )
+    }
+
+    #[test]
+    fn signed_delegation_v2_verifies_ed25519_and_rejects_forgery_revocation_and_gap() {
+        use crate::canonical_json::canonicalize_serializable;
+        use crate::crypto::{DefaultSignatureVerifier, SignatureAlgorithm, VerifyingKeyMaterial};
+        use crate::delegation::{SignedDelegationChainV2, SignedDelegationGrantV2};
+        use crate::issuer_trust::{CredentialType, IssuerTrustRegistry, TrustedIssuer, TrustedKey};
+        use crate::revocation::{
+            RevocationEventSeq, RevocationHandleV2, RevocationKind, RevocationSnapshotV2,
+            RevocationState,
+        };
+        use ed25519_dalek::{Signer, SigningKey};
+
+        let domain = dom("issuer-a");
+        let registry = registry_at(&domain, 0);
+        let authority = RegistryAuthority(&registry);
+        let epochs = DelegationEpochCheck::new(&authority, &domain);
+        let verifier = DefaultSignatureVerifier::new();
+
+        let sk = SigningKey::from_bytes(&[77u8; 32]);
+        let pk = VerifyingKeyMaterial::ed25519(sk.verifying_key().to_bytes()).unwrap();
+        let mut trust = IssuerTrustRegistry::new();
+        trust
+            .register_issuer(TrustedIssuer {
+                issuer_id: memory_domain::OpaqueId::new("issuer-a").unwrap(),
+                tenant_id: memory_domain::OpaqueId::new("tenant-a").unwrap(),
+                allowed_audiences: vec![AuthorizationAudience::new("test-audience").unwrap()],
+                allowed_credential_types: vec![CredentialType::DelegationToken],
+                keys: vec![TrustedKey::new(
+                    memory_domain::OpaqueId::new("del-k1").unwrap(),
+                    pk,
+                    ts(ISSUED),
+                    ts(EXPIRES),
+                )],
+            })
+            .unwrap();
+
+        let sign_hop = |g: DelegationGrantV2| {
+            let canonical = canonicalize_serializable(&g.canonical_signing_payload()).unwrap();
+            let sig = sk.sign(&canonical).to_bytes().to_vec();
+            SignedDelegationGrantV2 {
+                grant: g,
+                issuer_id: memory_domain::OpaqueId::new("issuer-a").unwrap(),
+                key_id: memory_domain::OpaqueId::new("del-k1").unwrap(),
+                algorithm: SignatureAlgorithm::Ed25519,
+                signature: sig,
+            }
+        };
+
+        let chain = SignedDelegationChainV2 {
+            grants: vec![
+                sign_hop(v2_grant("root", "A", "B", &domain, 1)),
+                sign_hop(v2_grant("second", "B", "C", &domain, 1)),
+            ],
+        };
+
+        let handle = RevocationHandleV2::new(
+            RevocationKind::Delegation,
+            memory_domain::OpaqueId::new("root").unwrap(),
+            domain.clone(),
+            PermissionEpoch::new(1),
+            RevocationEventSeq::new(1),
+        )
+        .unwrap();
+        let mut rev_snap = RevocationSnapshotV2::new();
+        rev_snap
+            .record_watermark(
+                domain.clone(),
+                PermissionEpoch::new(1),
+                PermissionEpoch::new(1),
+                RevocationEventSeq::new(1),
+            )
+            .unwrap();
+        rev_snap.insert(&handle, RevocationState::Active).unwrap();
+
+        // Valid signed 2-hop chain succeeds.
+        let ok = validate_signed_delegation_validity_v2(
+            &chain,
+            Some(&depth(2)),
+            &epochs,
+            Some(&ts(NOW)),
+            &target(),
+            &trust,
+            &verifier,
+            &rev_snap,
+            std::slice::from_ref(&handle),
+        )
+        .expect("valid signed chain must succeed");
+        assert_eq!(ok.effective.delegate, principal("C"));
+
+        // Forged signature on hop 2 fails closed.
+        let mut forged = chain.clone();
+        forged.grants[1].signature[0] ^= 0xFF;
+        assert!(matches!(
+            validate_signed_delegation_validity_v2(
+                &forged,
+                Some(&depth(2)),
+                &epochs,
+                Some(&ts(NOW)),
+                &target(),
+                &trust,
+                &verifier,
+                &rev_snap,
+                std::slice::from_ref(&handle),
+            ),
+            Err(DelegationValidityError::SignatureVerificationFailed(_))
+        ));
+
+        // Revoked delegation handle fails closed.
+        rev_snap.insert(&handle, RevocationState::Revoked).unwrap();
+        assert_eq!(
+            validate_signed_delegation_validity_v2(
+                &chain,
+                Some(&depth(2)),
+                &epochs,
+                Some(&ts(NOW)),
+                &target(),
+                &trust,
+                &verifier,
+                &rev_snap,
+                std::slice::from_ref(&handle),
+            ),
+            Err(DelegationValidityError::RevocationFailed(
+                crate::revocation::RevocationError::Revoked
+            ))
+        );
+
+        // Partition-gapped epoch registry fails closed via watermark().
+        rev_snap.insert(&handle, RevocationState::Active).unwrap();
+        registry.set_partition_gap(&domain, true).unwrap();
+        assert_eq!(
+            validate_signed_delegation_validity_v2(
+                &chain,
+                Some(&depth(2)),
+                &epochs,
+                Some(&ts(NOW)),
+                &target(),
+                &trust,
+                &verifier,
+                &rev_snap,
+                std::slice::from_ref(&handle),
+            ),
+            Err(DelegationValidityError::EpochIndeterminate)
+        );
     }
 }

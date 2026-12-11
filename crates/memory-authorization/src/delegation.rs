@@ -11,7 +11,9 @@
 use std::collections::HashSet;
 
 use memory_domain::OpaqueId;
+use serde_json::{json, Value};
 
+use crate::crypto::SignatureAlgorithm;
 use crate::delegation_validity::DelegationValidityError;
 use crate::epoch_registry::PolicyDomain;
 use crate::{
@@ -80,6 +82,69 @@ impl DelegationGrantV2 {
     pub const fn chain_epoch(&self) -> PermissionEpoch {
         self.chain_epoch
     }
+
+    /// Deterministic RFC 8785 JCS signing payload binding all v1 grant fields,
+    /// the three-dimensional [`PolicyDomain`], and `chain_epoch`.
+    pub fn canonical_signing_payload(&self) -> Value {
+        let mut operations: Vec<String> = self
+            .grant
+            .operations
+            .iter()
+            .map(|op| format!("{op:?}"))
+            .collect();
+        operations.sort();
+
+        let mut scopes: Vec<String> = self
+            .grant
+            .scopes
+            .scopes()
+            .iter()
+            .map(|scope| {
+                format!(
+                    "{:?}:{}:{}",
+                    scope.scope_kind,
+                    scope.scope_id.as_str(),
+                    scope.namespace_key
+                )
+            })
+            .collect();
+        scopes.sort();
+        scopes.dedup();
+
+        json!({
+            "grant_ref": self.grant.grant_ref.0.as_str(),
+            "grantor": self.grant.grantor.as_str(),
+            "delegate": self.grant.delegate.as_str(),
+            "audience": self.grant.audience.as_str(),
+            "operations": operations,
+            "scopes": scopes,
+            "issued_at": self.grant.issued_at.as_str(),
+            "expires_at": self.grant.expires_at.as_str(),
+            "allow_further_delegation": self.grant.allow_further_delegation,
+            "owner_preserved": self.grant.owner_preserved,
+            "domain": {
+                "tenant": self.domain.tenant.as_str(),
+                "grant_domain": self.domain.grant_domain.as_str(),
+                "issuer": self.domain.issuer.as_str(),
+            },
+            "chain_epoch": self.chain_epoch.value(),
+        })
+    }
+}
+
+/// Cryptographically signed v2 delegation grant.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SignedDelegationGrantV2 {
+    pub grant: DelegationGrantV2,
+    pub issuer_id: OpaqueId,
+    pub key_id: OpaqueId,
+    pub algorithm: SignatureAlgorithm,
+    pub signature: Vec<u8>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SignedDelegationChainV2 {
+    pub grants: Vec<SignedDelegationGrantV2>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -131,6 +196,12 @@ pub enum DelegationError {
     EmptyEffectiveAuthority,
     /// A v1 chain was offered where the v2 epoch contract is required.
     MissingEpochDimension,
+    /// A child hop claimed an operation not held by its parent hop.
+    OperationEscalation,
+    /// A child hop claimed a scope not held by its parent hop.
+    ScopeEscalation,
+    /// A child hop widened the validity window (`issued_at` earlier or `expires_at` later).
+    TtlEscalation,
 }
 
 /// Authority-injected delegation depth limit.
@@ -224,6 +295,17 @@ pub(crate) fn validate_chain_depth(
         }
         if grant.issued_at >= grant.expires_at {
             return Err(DelegationError::InvalidTimeWindow);
+        }
+        // Strict monotonic attenuation: child hops must never widen operations,
+        // scopes, or TTL beyond their parent hop.
+        if !grant.operations.is_subset(&previous.operations) {
+            return Err(DelegationError::OperationEscalation);
+        }
+        if !grant.scopes.is_subset_of(&previous.scopes) {
+            return Err(DelegationError::ScopeEscalation);
+        }
+        if grant.issued_at < previous.issued_at || grant.expires_at > previous.expires_at {
+            return Err(DelegationError::TtlEscalation);
         }
 
         operations.retain(|operation| grant.operations.contains(operation));

@@ -93,7 +93,9 @@ impl ScopeBinding {
             || raw.len() > 128
             || raw.trim() != raw
             || raw.chars().any(char::is_whitespace)
+            || raw.chars().any(char::is_control)
             || raw.contains('*')
+            || raw.contains('?')
         {
             return Err(ScopeBindingError::InvalidValue(dimension));
         }

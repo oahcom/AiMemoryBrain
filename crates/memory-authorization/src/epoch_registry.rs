@@ -66,6 +66,8 @@ pub enum EpochError {
     LinearizationStale,
     /// The authorization decision names an epoch the registry has not reached.
     EpochAhead,
+    /// Internal registry lock was poisoned; fail closed.
+    RegistryPoisoned,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -112,7 +114,7 @@ impl PermissionEpochRegistry {
         let mut state = self
             .state
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .map_err(|_| EpochError::RegistryPoisoned)?;
 
         if state.domains.contains_key(&domain) {
             return Err(EpochError::Regression);
@@ -134,7 +136,7 @@ impl PermissionEpochRegistry {
         let mut state = self
             .state
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .map_err(|_| EpochError::RegistryPoisoned)?;
 
         let entry = state
             .domains
@@ -149,15 +151,18 @@ impl PermissionEpochRegistry {
         let mut state = self
             .state
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let (current_epoch, current_sequence) = {
+            .map_err(|_| EpochError::RegistryPoisoned)?;
+        let (current_epoch, current_sequence, is_gapped) = {
             let current = state
                 .domains
                 .get(&event.domain)
                 .ok_or(EpochError::UnknownDomain)?;
-            (current.epoch, current.sequence)
+            (current.epoch, current.sequence, current.partition_gapped)
         };
 
+        if is_gapped {
+            return Err(EpochError::PartitionGap);
+        }
         if event.epoch.value() <= current_epoch.value() {
             return Err(EpochError::Regression);
         }
@@ -177,6 +182,9 @@ impl PermissionEpochRegistry {
             return Err(EpochError::PartitionGap);
         }
         if event.sequence.get() != current_sequence.get().saturating_add(1) {
+            if let Some(entry) = state.domains.get_mut(&event.domain) {
+                entry.partition_gapped = true;
+            }
             return Err(EpochError::SequenceGap);
         }
 
@@ -193,7 +201,7 @@ impl PermissionEpochRegistry {
         let state = self
             .state
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .map_err(|_| EpochError::RegistryPoisoned)?;
         let entry = state.domains.get(domain).ok_or(EpochError::UnknownDomain)?;
 
         if entry.partition_gapped {
@@ -214,12 +222,12 @@ impl PermissionEpochRegistry {
         let state = self
             .state
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        state
-            .domains
-            .get(domain)
-            .map(|entry| (entry.epoch, entry.sequence))
-            .ok_or(EpochError::UnknownDomain)
+            .map_err(|_| EpochError::RegistryPoisoned)?;
+        let entry = state.domains.get(domain).ok_or(EpochError::UnknownDomain)?;
+        if entry.partition_gapped {
+            return Err(EpochError::PartitionGap);
+        }
+        Ok((entry.epoch, entry.sequence))
     }
 
     /// Judges a decision against the domain's currently valid epoch.
@@ -235,7 +243,7 @@ impl PermissionEpochRegistry {
         let state = self
             .state
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .map_err(|_| EpochError::RegistryPoisoned)?;
 
         let entry = state.domains.get(domain).ok_or(EpochError::UnknownDomain)?;
         if entry.partition_gapped {
@@ -258,9 +266,10 @@ impl PermissionEpochRegistry {
     /// Largest sequence observed across all partitions. This is a global
     /// statistic; use [`Self::watermark`] for per-domain checks.
     pub fn high_water_mark(&self) -> u64 {
-        self.state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        let Ok(state) = self.state.lock() else {
+            return 0;
+        };
+        state
             .domains
             .values()
             .map(|entry| entry.sequence.get())
@@ -294,7 +303,7 @@ impl PermissionEpochRegistry {
         let mut state = self
             .state
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .map_err(|_| EpochError::RegistryPoisoned)?;
         let current = state
             .domains
             .get_mut(domain)
@@ -652,6 +661,9 @@ mod tests {
             }),
             Err(EpochError::PartitionGap)
         );
+        // Partition A is now gapped and fails closed on watermark reads until recovered.
+        assert_eq!(registry.watermark(&first), Err(EpochError::PartitionGap));
+        registry.set_partition_gap(&first, false).unwrap();
         registry
             .advance_epoch(InvalidationEvent {
                 domain: second.clone(),

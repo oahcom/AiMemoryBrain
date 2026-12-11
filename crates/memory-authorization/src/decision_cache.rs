@@ -35,6 +35,7 @@
 
 use crate::{AuthorizationEffect, PolicyDomain};
 use memory_domain::is_rfc3339_utc;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Mutex;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -111,7 +112,7 @@ pub struct DecisionBindings {
 ///     v2_only(key)
 /// }
 /// ```
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct PolicyDecisionCacheKey {
     fingerprint: String,
     permission_epoch: u64,
@@ -338,11 +339,171 @@ pub enum CacheLookup {
     Stale,
 }
 
-/// Bounded, epoch-aware decision cache: the least-recently-used entry is evicted
-/// when full, so the store never grows past `capacity`.
-pub struct DecisionCache {
+#[derive(Clone, Debug)]
+struct S3Slot {
+    entry: CacheEntry,
+    freq: u8,
+    in_main: bool,
+}
+
+#[derive(Debug)]
+struct S3FifoState {
     capacity: usize,
-    entries: Mutex<Vec<(PolicyDecisionCacheKey, CacheEntry)>>,
+    small_cap: usize,
+    main_cap: usize,
+    ghost_cap: usize,
+    entries: HashMap<PolicyDecisionCacheKey, S3Slot>,
+    small_queue: VecDeque<PolicyDecisionCacheKey>,
+    main_queue: VecDeque<PolicyDecisionCacheKey>,
+    ghost_queue: VecDeque<PolicyDecisionCacheKey>,
+    ghost_set: HashSet<PolicyDecisionCacheKey>,
+    /// Authoritative monotonic epoch floor per domain, checked atomically
+    /// under the cache lock to prevent TOCTOU races between concurrent
+    /// invalidations and stale inserts/lookups.
+    domain_epochs: HashMap<PolicyDomain, u64>,
+}
+
+impl S3FifoState {
+    fn new(capacity: usize) -> Self {
+        let small_cap = (capacity / 10).max(1);
+        let main_cap = capacity.saturating_sub(small_cap);
+        Self {
+            capacity,
+            small_cap,
+            main_cap,
+            ghost_cap: capacity,
+            entries: HashMap::with_capacity(capacity.min(1024)),
+            small_queue: VecDeque::new(),
+            main_queue: VecDeque::new(),
+            ghost_queue: VecDeque::new(),
+            ghost_set: HashSet::new(),
+            domain_epochs: HashMap::new(),
+        }
+    }
+
+    fn push_ghost(&mut self, key: PolicyDecisionCacheKey) {
+        if self.ghost_cap == 0 || !self.ghost_set.insert(key.clone()) {
+            return;
+        }
+        self.ghost_queue.push_back(key);
+        while self.ghost_queue.len() > self.ghost_cap {
+            if let Some(old) = self.ghost_queue.pop_front() {
+                self.ghost_set.remove(&old);
+            }
+        }
+    }
+
+    fn evict_main(&mut self) -> bool {
+        while let Some(candidate) = self.main_queue.pop_front() {
+            let Some(slot) = self.entries.get_mut(&candidate) else {
+                continue;
+            };
+            if !slot.in_main {
+                continue;
+            }
+            if slot.freq > 0 {
+                slot.freq -= 1;
+                self.main_queue.push_back(candidate);
+            } else {
+                self.entries.remove(&candidate);
+                return true;
+            }
+        }
+        false
+    }
+
+    fn evict_small(&mut self) -> bool {
+        while let Some(candidate) = self.small_queue.pop_front() {
+            let Some(slot) = self.entries.get_mut(&candidate) else {
+                continue;
+            };
+            if slot.in_main {
+                continue;
+            }
+            if slot.freq > 0 && self.main_cap > 0 {
+                slot.freq = 0;
+                slot.in_main = true;
+                self.main_queue.push_back(candidate);
+                // Keep main queue bounded if it exceeds its target share.
+                if self.main_queue.len() > self.main_cap && self.entries.len() > self.capacity {
+                    let _ = self.evict_main();
+                }
+            } else {
+                self.entries.remove(&candidate);
+                self.push_ghost(candidate);
+                return true;
+            }
+        }
+        false
+    }
+
+    fn evict_one(&mut self) {
+        if self.entries.len() < self.capacity {
+            return;
+        }
+        if !self.small_queue.is_empty()
+            && (self.small_queue.len() >= self.small_cap || self.main_queue.is_empty())
+            && self.evict_small()
+        {
+            return;
+        }
+        if self.evict_main() {
+            return;
+        }
+        if self.evict_small() {
+            return;
+        }
+        // Fallback if queues drifted from map keys: remove one arbitrary entry.
+        if let Some(key) = self.entries.keys().next().cloned() {
+            self.entries.remove(&key);
+        }
+    }
+
+    fn insert(&mut self, key: PolicyDecisionCacheKey, entry: CacheEntry) {
+        if let Some(slot) = self.entries.get_mut(&key) {
+            slot.entry = entry;
+            slot.freq = slot.freq.saturating_add(1).min(3);
+            return;
+        }
+
+        while self.entries.len() >= self.capacity {
+            self.evict_one();
+        }
+
+        let in_ghost = self.ghost_set.remove(&key);
+        if in_ghost && self.main_cap > 0 {
+            self.entries.insert(
+                key.clone(),
+                S3Slot {
+                    entry,
+                    freq: 0,
+                    in_main: true,
+                },
+            );
+            self.main_queue.push_back(key);
+        } else {
+            self.entries.insert(
+                key.clone(),
+                S3Slot {
+                    entry,
+                    freq: 0,
+                    in_main: false,
+                },
+            );
+            self.small_queue.push_back(key);
+        }
+    }
+
+    fn remove(&mut self, key: &PolicyDecisionCacheKey) -> Option<CacheEntry> {
+        self.entries.remove(key).map(|slot| slot.entry)
+    }
+}
+
+/// Bounded, epoch-aware decision cache backed by S3-FIFO eviction and atomic
+/// per-domain epoch tracking so the store never grows past `capacity` and
+/// concurrent invalidations cannot race with lookups or inserts.
+pub struct DecisionCache {
+    inner: Mutex<S3FifoState>,
 }
 
 impl DecisionCache {
@@ -351,9 +512,35 @@ impl DecisionCache {
             return Err(CacheError::InvalidCapacity);
         }
         Ok(Self {
-            capacity,
-            entries: Mutex::new(Vec::new()),
+            inner: Mutex::new(S3FifoState::new(capacity)),
         })
+    }
+
+    /// Current number of live cached entries (strictly `<= capacity`).
+    pub fn len(&self) -> usize {
+        self.inner.lock().map_or(0, |state| state.entries.len())
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Atomically advances the cache's known epoch floor for `domain` and
+    /// purges all entries in `domain` whose epoch is below `new_epoch`.
+    pub fn advance_domain_epoch(&self, domain: &PolicyDomain, new_epoch: u64) -> usize {
+        let Ok(mut inner) = self.inner.lock() else {
+            return 0;
+        };
+        let floor = inner.domain_epochs.entry(domain.clone()).or_insert(0);
+        if new_epoch > *floor {
+            *floor = new_epoch;
+        }
+        let effective_floor = *floor;
+        let before = inner.entries.len();
+        inner.entries.retain(|key, _| {
+            !(key.policy_domain.as_ref() == Some(domain) && key.permission_epoch < effective_floor)
+        });
+        before.saturating_sub(inner.entries.len())
     }
 
     /// Write path: anything uncertain is `Err`, so no caller can turn a partial
@@ -453,19 +640,34 @@ impl DecisionCache {
         }
         let mut entry = entry;
         entry.expires_at = earliest.ok_or(CacheError::ValidityUnknown("decision"))?;
-        self.store(key, entry)
+        let mut inner = self
+            .inner
+            .lock()
+            .map_err(|_| CacheError::ValidityUnknown("state"))?;
+        if let Some(&known_epoch) = inner.domain_epochs.get(state.policy_domain) {
+            if state.permission_epoch < known_epoch {
+                return Err(CacheError::ValidityInvalid("permission_epoch"));
+            }
+        }
+        inner
+            .domain_epochs
+            .entry(state.policy_domain.clone())
+            .and_modify(|floor| {
+                if state.permission_epoch > *floor {
+                    *floor = state.permission_epoch;
+                }
+            })
+            .or_insert(state.permission_epoch);
+        inner.insert(key, entry);
+        Ok(())
     }
 
     fn store(&self, key: PolicyDecisionCacheKey, entry: CacheEntry) -> Result<(), CacheError> {
-        let mut entries = self
-            .entries
+        let mut inner = self
+            .inner
             .lock()
             .map_err(|_| CacheError::ValidityUnknown("state"))?;
-        entries.retain(|(cached, _)| cached != &key);
-        entries.push((key, entry));
-        while entries.len() > self.capacity {
-            entries.remove(0);
-        }
+        inner.insert(key, entry);
         Ok(())
     }
 
@@ -484,27 +686,32 @@ impl DecisionCache {
         let Some(now) = instant(now) else {
             return CacheLookup::Miss;
         };
-        let Ok(mut entries) = self.entries.lock() else {
+        let Ok(mut inner) = self.inner.lock() else {
             return CacheLookup::Miss;
         };
-        let Some(position) = entries.iter().position(|(cached, _)| cached == key) else {
+        let Some(slot) = inner.entries.get_mut(key) else {
             return CacheLookup::Miss;
         };
-        let (_, entry) = entries.remove(position);
         if key.permission_epoch != current_epoch {
+            inner.remove(key);
             return CacheLookup::Stale;
         }
-        let Some(expiry) = instant(&entry.expires_at) else {
+        let Some(expiry) = instant(&slot.entry.expires_at) else {
+            inner.remove(key);
             return CacheLookup::Miss;
         };
-        if entry.effect == AuthorizationEffect::Indeterminate || entry.decision_ref.is_empty() {
+        if slot.entry.effect == AuthorizationEffect::Indeterminate
+            || slot.entry.decision_ref.is_empty()
+        {
+            inner.remove(key);
             return CacheLookup::Miss;
         }
         if expiry <= now {
+            inner.remove(key);
             return CacheLookup::Stale;
         }
-        entries.push((key.clone(), entry.clone()));
-        CacheLookup::Hit(entry)
+        slot.freq = slot.freq.saturating_add(1).min(3);
+        CacheLookup::Hit(slot.entry.clone())
     }
 
     /// v2 read path. An unproven epoch, a broken high-water mark, a different
@@ -525,35 +732,49 @@ impl DecisionCache {
         {
             return CacheLookup::Miss;
         }
-        let Ok(mut entries) = self.entries.lock() else {
+        let Ok(mut inner) = self.inner.lock() else {
             return CacheLookup::Miss;
         };
-        let Some(position) = entries.iter().position(|(cached, _)| cached == key) else {
+        // Atomic TOCTOU guard: reject if an epoch advance already superseded
+        // this state after the caller constructed `CacheState`.
+        if let Some(&known_epoch) = inner.domain_epochs.get(state.policy_domain) {
+            if state.permission_epoch < known_epoch {
+                inner.remove(key);
+                return CacheLookup::Miss;
+            }
+        }
+        let Some(slot) = inner.entries.get_mut(key) else {
             return CacheLookup::Miss;
         };
-        let (_, entry) = entries.remove(position);
-        let Some(expiry) = instant(&entry.expires_at) else {
+        let Some(expiry) = instant(&slot.entry.expires_at) else {
+            inner.remove(key);
             return CacheLookup::Miss;
         };
-        if entry.effect == AuthorizationEffect::Indeterminate
-            || entry.decision_ref.is_empty()
+        if slot.entry.effect == AuthorizationEffect::Indeterminate
+            || slot.entry.decision_ref.is_empty()
             || expiry <= now
         {
+            inner.remove(key);
             return CacheLookup::Miss;
         }
-        entries.push((key.clone(), entry.clone()));
-        CacheLookup::Hit(entry)
+        slot.freq = slot.freq.saturating_add(1).min(3);
+        CacheLookup::Hit(slot.entry.clone())
     }
 
     /// Receipt of an applicable revocation event invalidates the matching
     /// entries immediately, without waiting for TTL or a refresh.
     pub fn invalidate(&self, key: &PolicyDecisionCacheKey) -> bool {
-        let Ok(mut entries) = self.entries.lock() else {
+        let Ok(mut inner) = self.inner.lock() else {
             return false;
         };
-        let before = entries.len();
-        entries.retain(|(cached, _)| cached != key);
-        entries.len() != before
+        inner.remove(key).is_some()
+    }
+
+    #[cfg(test)]
+    fn inject_corrupt_for_test(&self, key: PolicyDecisionCacheKey, entry: CacheEntry) {
+        if let Ok(mut inner) = self.inner.lock() {
+            inner.insert(key, entry);
+        }
     }
 }
 
@@ -764,12 +985,12 @@ mod tests {
             expires_at: "not-a-time".into(),
             deny_declared: false,
         };
-        cache.entries.lock().unwrap().push((key(2), broken));
+        cache.inject_corrupt_for_test(key(2), broken);
         assert_eq!(cache.lookup(&key(2), 2, NOW), CacheLookup::Miss);
         assert_eq!(cache.lookup(&key(1), 1, "yesterday"), CacheLookup::Miss);
         let poisoned = std::sync::Arc::clone(&cache);
         let _ = std::thread::spawn(move || {
-            let _guard = poisoned.entries.lock().unwrap();
+            let _guard = poisoned.inner.lock().unwrap();
             panic!("poison the cache");
         })
         .join();
@@ -1113,13 +1334,9 @@ mod tests {
             deny_declared: false,
         };
         assert!(cache.invalidate(&v2_key()));
-        cache
-            .entries
-            .lock()
-            .unwrap()
-            .push((v2_key(), broken.clone()));
+        cache.inject_corrupt_for_test(v2_key(), broken.clone());
         assert_eq!(cache.lookup_v2(&v2_key(), &state()), CacheLookup::Miss);
-        cache.entries.lock().unwrap().push((v2_key(), broken));
+        cache.inject_corrupt_for_test(v2_key(), broken);
         assert_eq!(
             cache.lookup_v2(
                 &v2_key(),
@@ -1256,9 +1473,11 @@ pub use legacy::{
 };
 
 mod legacy {
-    use std::collections::{BTreeSet, HashMap};
+    use std::collections::{BTreeSet, HashMap, VecDeque};
 
     use crate::{AuthorizationEffect, PermissionEpoch, Timestamp};
+
+    const DEFAULT_LEGACY_CAPACITY: usize = 4096;
 
     #[derive(Clone, Debug, PartialEq, Eq, Hash)]
     pub struct DecisionCacheKey {
@@ -1379,14 +1598,37 @@ mod legacy {
         corrupt: bool,
     }
 
-    #[derive(Default)]
     pub struct AuthorizationDecisionCache {
+        capacity: usize,
+        order: VecDeque<DecisionCacheKey>,
         entries: HashMap<DecisionCacheKey, LegacyEntry>,
+    }
+
+    impl Default for AuthorizationDecisionCache {
+        fn default() -> Self {
+            Self::with_capacity(DEFAULT_LEGACY_CAPACITY)
+        }
     }
 
     impl AuthorizationDecisionCache {
         pub fn new() -> Self {
             Self::default()
+        }
+
+        pub fn with_capacity(capacity: usize) -> Self {
+            Self {
+                capacity: capacity.max(1),
+                order: VecDeque::new(),
+                entries: HashMap::new(),
+            }
+        }
+
+        pub fn len(&self) -> usize {
+            self.entries.len()
+        }
+
+        pub fn is_empty(&self) -> bool {
+            self.entries.is_empty()
         }
 
         pub fn insert(
@@ -1403,6 +1645,17 @@ mod legacy {
                     return Err(DecisionCacheError::IndeterminateNotCacheable);
                 }
             };
+
+            if !self.entries.contains_key(&key) {
+                while self.entries.len() >= self.capacity {
+                    if let Some(evicted) = self.order.pop_front() {
+                        self.entries.remove(&evicted);
+                    } else {
+                        break;
+                    }
+                }
+                self.order.push_back(key.clone());
+            }
 
             self.entries.insert(
                 key,
