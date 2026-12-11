@@ -112,8 +112,17 @@ pub fn memory_domain::CandidatePropositionId::validate(&self) -> core::result::R
 impl core::clone::Clone for memory_domain::CandidatePropositionId
 pub fn memory_domain::CandidatePropositionId::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::CandidatePropositionId
+impl core::cmp::Ord for memory_domain::CandidatePropositionId
+pub fn memory_domain::CandidatePropositionId::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::CandidatePropositionId
 pub fn memory_domain::CandidatePropositionId::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::CandidatePropositionId
+pub fn memory_domain::CandidatePropositionId::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::CandidatePropositionId> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::CandidatePropositionId) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::CandidatePropositionId
+pub type memory_domain::CandidatePropositionId::Error = memory_domain::DomainError
+pub fn memory_domain::CandidatePropositionId::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::CandidatePropositionId
 pub fn memory_domain::CandidatePropositionId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::CandidatePropositionId
@@ -275,6 +284,7 @@ pub fn memory_domain::ConflictSet::ensure_open(&self) -> core::result::Result<()
 pub fn memory_domain::ConflictSet::is_closed(&self) -> bool
 pub fn memory_domain::ConflictSet::members(&self) -> &[memory_domain::ConflictMember]
 pub fn memory_domain::ConflictSet::new(memory_domain::ConflictSetId, memory_domain::ScopeRef, memory_domain::TimeValue) -> core::result::Result<Self, memory_domain::DomainError>
+pub fn memory_domain::ConflictSet::reopen(&mut self) -> core::result::Result<(), memory_domain::DomainError>
 pub fn memory_domain::ConflictSet::scope(&self) -> &memory_domain::ScopeRef
 pub fn memory_domain::ConflictSet::status(&self) -> &memory_domain::ConflictSetStatus
 pub fn memory_domain::ConflictSet::validate(&self) -> core::result::Result<(), memory_domain::DomainError>
@@ -330,8 +340,17 @@ pub fn memory_domain::ConflictSetId::validate(&self) -> core::result::Result<(),
 impl core::clone::Clone for memory_domain::ConflictSetId
 pub fn memory_domain::ConflictSetId::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::ConflictSetId
+impl core::cmp::Ord for memory_domain::ConflictSetId
+pub fn memory_domain::ConflictSetId::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::ConflictSetId
 pub fn memory_domain::ConflictSetId::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::ConflictSetId
+pub fn memory_domain::ConflictSetId::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::ConflictSetId> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::ConflictSetId) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::ConflictSetId
+pub type memory_domain::ConflictSetId::Error = memory_domain::DomainError
+pub fn memory_domain::ConflictSetId::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::ConflictSetId
 pub fn memory_domain::ConflictSetId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::ConflictSetId
@@ -429,8 +448,17 @@ pub fn memory_domain::SupersedesId::validate(&self) -> core::result::Result<(), 
 impl core::clone::Clone for memory_domain::SupersedesId
 pub fn memory_domain::SupersedesId::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::SupersedesId
+impl core::cmp::Ord for memory_domain::SupersedesId
+pub fn memory_domain::SupersedesId::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::SupersedesId
 pub fn memory_domain::SupersedesId::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::SupersedesId
+pub fn memory_domain::SupersedesId::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::SupersedesId> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::SupersedesId) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::SupersedesId
+pub type memory_domain::SupersedesId::Error = memory_domain::DomainError
+pub fn memory_domain::SupersedesId::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::SupersedesId
 pub fn memory_domain::SupersedesId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::SupersedesId
@@ -529,6 +557,49 @@ pub unsafe fn memory_domain::TypedSupersedes::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_domain::TypedSupersedes
 pub fn memory_domain::TypedSupersedes::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_domain::TypedSupersedes where T: for<'de> serde_core::de::Deserialize<'de>
+pub struct memory_domain::conflict_set::TypedSupersedesGraph
+impl memory_domain::TypedSupersedesGraph
+pub fn memory_domain::TypedSupersedesGraph::add(&mut self, memory_domain::TypedSupersedes) -> core::result::Result<(), memory_domain::DomainError>
+pub fn memory_domain::TypedSupersedesGraph::is_empty(&self) -> bool
+pub fn memory_domain::TypedSupersedesGraph::len(&self) -> usize
+pub fn memory_domain::TypedSupersedesGraph::new() -> Self
+impl core::clone::Clone for memory_domain::TypedSupersedesGraph
+pub fn memory_domain::TypedSupersedesGraph::clone(&self) -> Self
+impl core::default::Default for memory_domain::TypedSupersedesGraph
+pub fn memory_domain::TypedSupersedesGraph::default() -> Self
+impl core::fmt::Debug for memory_domain::TypedSupersedesGraph
+pub fn memory_domain::TypedSupersedesGraph::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for memory_domain::TypedSupersedesGraph
+impl core::marker::Freeze for memory_domain::TypedSupersedesGraph
+impl core::marker::Move for memory_domain::TypedSupersedesGraph
+impl core::marker::Send for memory_domain::TypedSupersedesGraph
+impl core::marker::Sync for memory_domain::TypedSupersedesGraph
+impl core::marker::Unpin for memory_domain::TypedSupersedesGraph
+impl core::marker::UnsafeUnpin for memory_domain::TypedSupersedesGraph
+impl core::panic::unwind_safe::RefUnwindSafe for memory_domain::TypedSupersedesGraph
+impl core::panic::unwind_safe::UnwindSafe for memory_domain::TypedSupersedesGraph
+impl<T, U> core::convert::Into<U> for memory_domain::TypedSupersedesGraph where U: core::convert::From<T>
+pub fn memory_domain::TypedSupersedesGraph::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_domain::TypedSupersedesGraph where U: core::convert::Into<T>
+pub type memory_domain::TypedSupersedesGraph::Error = never
+pub fn memory_domain::TypedSupersedesGraph::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_domain::TypedSupersedesGraph where U: core::convert::TryFrom<T>
+pub type memory_domain::TypedSupersedesGraph::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_domain::TypedSupersedesGraph::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_domain::TypedSupersedesGraph where T: core::clone::Clone
+pub type memory_domain::TypedSupersedesGraph::Owned = T
+pub fn memory_domain::TypedSupersedesGraph::clone_into(&self, &mut T)
+pub fn memory_domain::TypedSupersedesGraph::to_owned(&self) -> T
+impl<T> core::any::Any for memory_domain::TypedSupersedesGraph where T: 'static + ?core::marker::Sized
+pub fn memory_domain::TypedSupersedesGraph::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_domain::TypedSupersedesGraph where T: ?core::marker::Sized
+pub fn memory_domain::TypedSupersedesGraph::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_domain::TypedSupersedesGraph where T: ?core::marker::Sized
+pub fn memory_domain::TypedSupersedesGraph::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_domain::TypedSupersedesGraph where T: core::clone::Clone
+pub unsafe fn memory_domain::TypedSupersedesGraph::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_domain::TypedSupersedesGraph
+pub fn memory_domain::TypedSupersedesGraph::from(T) -> T
 pub mod memory_domain::conversation
 pub enum memory_domain::conversation::AssistantSegment
 pub memory_domain::conversation::AssistantSegment::Text(alloc::string::String)
@@ -631,14 +702,23 @@ pub enum memory_domain::conversation::ToolExchangeError
 pub memory_domain::conversation::ToolExchangeError::CallIdMismatch
 pub memory_domain::conversation::ToolExchangeError::CallIdMismatch::actual: alloc::string::String
 pub memory_domain::conversation::ToolExchangeError::CallIdMismatch::expected: alloc::string::String
+pub memory_domain::conversation::ToolExchangeError::DuplicateCallId(alloc::string::String)
 pub memory_domain::conversation::ToolExchangeError::EmptyCallId
 pub memory_domain::conversation::ToolExchangeError::EmptyToolName
+pub memory_domain::conversation::ToolExchangeError::JsonDepthExceeded
+pub memory_domain::conversation::ToolExchangeError::JsonDepthExceeded::max_depth: usize
+pub memory_domain::conversation::ToolExchangeError::JsonPayloadTooLarge
+pub memory_domain::conversation::ToolExchangeError::JsonPayloadTooLarge::actual_bytes: usize
+pub memory_domain::conversation::ToolExchangeError::JsonPayloadTooLarge::max_bytes: usize
 impl core::clone::Clone for memory_domain::conversation::ToolExchangeError
 pub fn memory_domain::conversation::ToolExchangeError::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::conversation::ToolExchangeError
 impl core::cmp::PartialEq for memory_domain::conversation::ToolExchangeError
 pub fn memory_domain::conversation::ToolExchangeError::eq(&self, &Self) -> bool
+impl core::error::Error for memory_domain::conversation::ToolExchangeError
 impl core::fmt::Debug for memory_domain::conversation::ToolExchangeError
+pub fn memory_domain::conversation::ToolExchangeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for memory_domain::conversation::ToolExchangeError
 pub fn memory_domain::conversation::ToolExchangeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for memory_domain::conversation::ToolExchangeError
 impl core::marker::Forget for memory_domain::conversation::ToolExchangeError
@@ -662,6 +742,8 @@ impl<T> alloc::borrow::ToOwned for memory_domain::conversation::ToolExchangeErro
 pub type memory_domain::conversation::ToolExchangeError::Owned = T
 pub fn memory_domain::conversation::ToolExchangeError::clone_into(&self, &mut T)
 pub fn memory_domain::conversation::ToolExchangeError::to_owned(&self) -> T
+impl<T> alloc::string::ToString for memory_domain::conversation::ToolExchangeError where T: core::fmt::Display + ?core::marker::Sized
+pub fn memory_domain::conversation::ToolExchangeError::to_string(&self) -> alloc::string::String
 impl<T> core::any::Any for memory_domain::conversation::ToolExchangeError where T: 'static + ?core::marker::Sized
 pub fn memory_domain::conversation::ToolExchangeError::type_id(&self) -> core::any::TypeId
 impl<T> core::borrow::Borrow<T> for memory_domain::conversation::ToolExchangeError where T: ?core::marker::Sized
@@ -825,6 +907,7 @@ pub fn memory_domain::conversation::ToolExchange::call(&self) -> &memory_domain:
 pub fn memory_domain::conversation::ToolExchange::new(memory_domain::conversation::ToolCall, memory_domain::conversation::ToolResult) -> core::result::Result<Self, memory_domain::conversation::ToolExchangeError>
 pub fn memory_domain::conversation::ToolExchange::result(&self) -> &memory_domain::conversation::ToolResult
 pub fn memory_domain::conversation::ToolExchange::validate_pairing(&memory_domain::conversation::ToolCall, &memory_domain::conversation::ToolResult) -> core::result::Result<(), memory_domain::conversation::ToolExchangeError>
+pub fn memory_domain::conversation::ToolExchange::validate_unique_call_ids(&[memory_domain::conversation::ToolExchange]) -> core::result::Result<(), memory_domain::conversation::ToolExchangeError>
 impl core::clone::Clone for memory_domain::conversation::ToolExchange
 pub fn memory_domain::conversation::ToolExchange::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::conversation::ToolExchange
@@ -966,6 +1049,8 @@ pub unsafe fn memory_domain::conversation::UserMessage::clone_to_uninit(&self, *
 impl<T> core::convert::From<T> for memory_domain::conversation::UserMessage
 pub fn memory_domain::conversation::UserMessage::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_domain::conversation::UserMessage where T: for<'de> serde_core::de::Deserialize<'de>
+pub const memory_domain::conversation::MAX_TOOL_JSON_BYTES: usize
+pub const memory_domain::conversation::MAX_TOOL_JSON_DEPTH: usize
 pub enum memory_domain::AmbiguousReason
 pub memory_domain::AmbiguousReason::MultipleSubstantiveDimensions
 pub memory_domain::AmbiguousReason::MultipleSubstantiveDimensions::dimensions: alloc::vec::Vec<memory_domain::ChangeDimension>
@@ -1077,6 +1162,8 @@ impl core::cmp::PartialEq for memory_domain::CanonicalFenceTargetKind
 pub fn memory_domain::CanonicalFenceTargetKind::eq(&self, &Self) -> bool
 impl core::fmt::Debug for memory_domain::CanonicalFenceTargetKind
 pub fn memory_domain::CanonicalFenceTargetKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for memory_domain::CanonicalFenceTargetKind
+pub fn memory_domain::CanonicalFenceTargetKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for memory_domain::CanonicalFenceTargetKind
 impl core::marker::StructuralPartialEq for memory_domain::CanonicalFenceTargetKind
 impl core::marker::Forget for memory_domain::CanonicalFenceTargetKind
@@ -1374,14 +1461,22 @@ impl<T> core::convert::From<T> for memory_domain::ContentTrust
 pub fn memory_domain::ContentTrust::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_domain::ContentTrust where T: for<'de> serde_core::de::Deserialize<'de>
 pub enum memory_domain::DomainError
+pub memory_domain::DomainError::ClaimIdentityMismatch
 pub memory_domain::DomainError::ConflictingIdempotencyPayload
 pub memory_domain::DomainError::CrossScopeReference
+pub memory_domain::DomainError::CycleDetected
 pub memory_domain::DomainError::DuplicateClaimRevisionRef
 pub memory_domain::DomainError::DuplicateRelationType
 pub memory_domain::DomainError::EmptyId
 pub memory_domain::DomainError::EmptyRequiredField(&'static str)
+pub memory_domain::DomainError::GraphLimitExceeded
+pub memory_domain::DomainError::IllegalLifecycleTransition
+pub memory_domain::DomainError::IllegalLifecycleTransition::from: memory_domain::MemoryLifecycle
+pub memory_domain::DomainError::IllegalLifecycleTransition::to: memory_domain::MemoryLifecycle
 pub memory_domain::DomainError::IncompleteProvenanceLineage
 pub memory_domain::DomainError::InvalidCanonicalCommitField(&'static str)
+pub memory_domain::DomainError::InvalidConfidenceBound
+pub memory_domain::DomainError::InvalidIdentifier
 pub memory_domain::DomainError::InvalidMergeState
 pub memory_domain::DomainError::InvalidParent
 pub memory_domain::DomainError::InvalidRelationEndpoint
@@ -1397,13 +1492,17 @@ pub memory_domain::DomainError::ReinstatementRequiresAppend
 pub memory_domain::DomainError::ReinstatementRequiresNewProvenance
 pub memory_domain::DomainError::StaleVersion
 pub memory_domain::DomainError::UnknownClaimRevision
+pub memory_domain::DomainError::UnknownProvenance
 pub memory_domain::DomainError::UnregisteredRelationType
 impl core::clone::Clone for memory_domain::DomainError
 pub fn memory_domain::DomainError::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::DomainError
 impl core::cmp::PartialEq for memory_domain::DomainError
 pub fn memory_domain::DomainError::eq(&self, &Self) -> bool
+impl core::error::Error for memory_domain::DomainError
 impl core::fmt::Debug for memory_domain::DomainError
+pub fn memory_domain::DomainError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for memory_domain::DomainError
 pub fn memory_domain::DomainError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for memory_domain::DomainError
 impl serde_core::de::Deserialize<'static> for memory_domain::DomainError
@@ -1431,6 +1530,8 @@ impl<T> alloc::borrow::ToOwned for memory_domain::DomainError where T: core::clo
 pub type memory_domain::DomainError::Owned = T
 pub fn memory_domain::DomainError::clone_into(&self, &mut T)
 pub fn memory_domain::DomainError::to_owned(&self) -> T
+impl<T> alloc::string::ToString for memory_domain::DomainError where T: core::fmt::Display + ?core::marker::Sized
+pub fn memory_domain::DomainError::to_string(&self) -> alloc::string::String
 impl<T> core::any::Any for memory_domain::DomainError where T: 'static + ?core::marker::Sized
 pub fn memory_domain::DomainError::type_id(&self) -> core::any::TypeId
 impl<T> core::borrow::Borrow<T> for memory_domain::DomainError where T: ?core::marker::Sized
@@ -1798,6 +1899,8 @@ pub memory_domain::MemoryLifecycle::Candidate
 pub memory_domain::MemoryLifecycle::Consolidated
 pub memory_domain::MemoryLifecycle::Forgotten
 pub memory_domain::MemoryLifecycle::Superseded
+impl memory_domain::MemoryLifecycle
+pub const fn memory_domain::MemoryLifecycle::can_transition_to(self, Self) -> bool
 impl core::clone::Clone for memory_domain::MemoryLifecycle
 pub fn memory_domain::MemoryLifecycle::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::MemoryLifecycle
@@ -1805,6 +1908,9 @@ impl core::cmp::PartialEq for memory_domain::MemoryLifecycle
 pub fn memory_domain::MemoryLifecycle::eq(&self, &Self) -> bool
 impl core::fmt::Debug for memory_domain::MemoryLifecycle
 pub fn memory_domain::MemoryLifecycle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for memory_domain::MemoryLifecycle
+pub fn memory_domain::MemoryLifecycle::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for memory_domain::MemoryLifecycle
 impl core::marker::StructuralPartialEq for memory_domain::MemoryLifecycle
 impl serde_core::ser::Serialize for memory_domain::MemoryLifecycle
 pub fn memory_domain::MemoryLifecycle::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
@@ -1894,13 +2000,19 @@ pub enum memory_domain::ProvenanceRecordError
 pub memory_domain::ProvenanceRecordError::EmptyBindingId
 pub memory_domain::ProvenanceRecordError::EmptySourceSubject
 pub memory_domain::ProvenanceRecordError::EmptyVerificationReference
+pub memory_domain::ProvenanceRecordError::InvalidContentDigest
 pub memory_domain::ProvenanceRecordError::MissingVerificationReference
+pub memory_domain::ProvenanceRecordError::UntrustedSourceLevel
+pub memory_domain::ProvenanceRecordError::UnverifiedSignatureStatus
 impl core::clone::Clone for memory_domain::ProvenanceRecordError
 pub fn memory_domain::ProvenanceRecordError::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::ProvenanceRecordError
 impl core::cmp::PartialEq for memory_domain::ProvenanceRecordError
 pub fn memory_domain::ProvenanceRecordError::eq(&self, &Self) -> bool
+impl core::error::Error for memory_domain::ProvenanceRecordError
 impl core::fmt::Debug for memory_domain::ProvenanceRecordError
+pub fn memory_domain::ProvenanceRecordError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for memory_domain::ProvenanceRecordError
 pub fn memory_domain::ProvenanceRecordError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for memory_domain::ProvenanceRecordError
 impl core::marker::StructuralPartialEq for memory_domain::ProvenanceRecordError
@@ -1925,6 +2037,8 @@ impl<T> alloc::borrow::ToOwned for memory_domain::ProvenanceRecordError where T:
 pub type memory_domain::ProvenanceRecordError::Owned = T
 pub fn memory_domain::ProvenanceRecordError::clone_into(&self, &mut T)
 pub fn memory_domain::ProvenanceRecordError::to_owned(&self) -> T
+impl<T> alloc::string::ToString for memory_domain::ProvenanceRecordError where T: core::fmt::Display + ?core::marker::Sized
+pub fn memory_domain::ProvenanceRecordError::to_string(&self) -> alloc::string::String
 impl<T> core::any::Any for memory_domain::ProvenanceRecordError where T: 'static + ?core::marker::Sized
 pub fn memory_domain::ProvenanceRecordError::type_id(&self) -> core::any::TypeId
 impl<T> core::borrow::Borrow<T> for memory_domain::ProvenanceRecordError where T: ?core::marker::Sized
@@ -2431,6 +2545,7 @@ pub fn memory_domain::ActorRef::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_domain::ActorRef where T: for<'de> serde_core::de::Deserialize<'de>
 pub struct memory_domain::AggregateRevision(_)
 impl memory_domain::AggregateRevision
+pub const fn memory_domain::AggregateRevision::checked_next(self) -> core::option::Option<Self>
 pub const fn memory_domain::AggregateRevision::new(u64) -> Self
 pub const fn memory_domain::AggregateRevision::value(self) -> u64
 impl core::clone::Clone for memory_domain::AggregateRevision
@@ -2444,6 +2559,8 @@ impl core::cmp::PartialOrd for memory_domain::AggregateRevision
 pub fn memory_domain::AggregateRevision::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
 impl core::fmt::Debug for memory_domain::AggregateRevision
 pub fn memory_domain::AggregateRevision::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for memory_domain::AggregateRevision
+pub fn memory_domain::AggregateRevision::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for memory_domain::AggregateRevision
 impl core::marker::StructuralPartialEq for memory_domain::AggregateRevision
 impl core::marker::Forget for memory_domain::AggregateRevision
@@ -2582,6 +2699,8 @@ pub memory_domain::AuthorizationDecisionData::decision_kind: memory_domain::Auth
 pub memory_domain::AuthorizationDecisionData::issued_at: alloc::string::String
 pub memory_domain::AuthorizationDecisionData::issuer: memory_domain::IssuerId
 pub memory_domain::AuthorizationDecisionData::subject_digest: memory_domain::OpaqueId
+impl memory_domain::AuthorizationDecisionData
+pub fn memory_domain::AuthorizationDecisionData::new(memory_domain::OpaqueId, memory_domain::IssuerId, memory_domain::OpaqueId, alloc::string::String, memory_domain::AuthorizationDecisionKind) -> core::result::Result<Self, memory_domain::DomainError>
 impl core::clone::Clone for memory_domain::AuthorizationDecisionData
 pub fn memory_domain::AuthorizationDecisionData::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::AuthorizationDecisionData
@@ -2593,7 +2712,7 @@ impl core::marker::StructuralPartialEq for memory_domain::AuthorizationDecisionD
 impl serde_core::ser::Serialize for memory_domain::AuthorizationDecisionData
 pub fn memory_domain::AuthorizationDecisionData::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for memory_domain::AuthorizationDecisionData
-pub fn memory_domain::AuthorizationDecisionData::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn memory_domain::AuthorizationDecisionData::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
 impl core::marker::Forget for memory_domain::AuthorizationDecisionData
 impl core::marker::Freeze for memory_domain::AuthorizationDecisionData
 impl core::marker::Move for memory_domain::AuthorizationDecisionData
@@ -2632,7 +2751,9 @@ pub const fn memory_domain::AuthorizationDecisionRef::absent() -> Self
 pub fn memory_domain::AuthorizationDecisionRef::data(&self) -> core::option::Option<&memory_domain::AuthorizationDecisionData>
 pub fn memory_domain::AuthorizationDecisionRef::from_issued_data(memory_domain::AuthorizationDecisionData) -> core::result::Result<Self, memory_domain::DomainError>
 pub const fn memory_domain::AuthorizationDecisionRef::is_absent(&self) -> bool
+pub fn memory_domain::AuthorizationDecisionRef::is_approved(&self) -> bool
 pub const fn memory_domain::AuthorizationDecisionRef::is_pending(&self) -> bool
+pub const fn memory_domain::AuthorizationDecisionRef::is_unbound(&self) -> bool
 pub fn memory_domain::AuthorizationDecisionRef::issued(memory_domain::OpaqueId) -> Self
 pub const fn memory_domain::AuthorizationDecisionRef::pending_i() -> Self
 impl core::clone::Clone for memory_domain::AuthorizationDecisionRef
@@ -2679,6 +2800,57 @@ pub unsafe fn memory_domain::AuthorizationDecisionRef::clone_to_uninit(&self, *m
 impl<T> core::convert::From<T> for memory_domain::AuthorizationDecisionRef
 pub fn memory_domain::AuthorizationDecisionRef::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_domain::AuthorizationDecisionRef where T: for<'de> serde_core::de::Deserialize<'de>
+pub struct memory_domain::BitemporalBounds
+pub memory_domain::BitemporalBounds::recorded_from: alloc::string::String
+pub memory_domain::BitemporalBounds::recorded_to: core::option::Option<alloc::string::String>
+pub memory_domain::BitemporalBounds::valid_from: alloc::string::String
+pub memory_domain::BitemporalBounds::valid_to: core::option::Option<alloc::string::String>
+impl memory_domain::BitemporalBounds
+pub fn memory_domain::BitemporalBounds::validate(&self) -> core::result::Result<(), memory_domain::DomainError>
+impl core::clone::Clone for memory_domain::BitemporalBounds
+pub fn memory_domain::BitemporalBounds::clone(&self) -> Self
+impl core::cmp::Eq for memory_domain::BitemporalBounds
+impl core::cmp::PartialEq for memory_domain::BitemporalBounds
+pub fn memory_domain::BitemporalBounds::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_domain::BitemporalBounds
+pub fn memory_domain::BitemporalBounds::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_domain::BitemporalBounds
+impl serde_core::ser::Serialize for memory_domain::BitemporalBounds
+pub fn memory_domain::BitemporalBounds::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_domain::BitemporalBounds
+pub fn memory_domain::BitemporalBounds::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for memory_domain::BitemporalBounds
+impl core::marker::Freeze for memory_domain::BitemporalBounds
+impl core::marker::Move for memory_domain::BitemporalBounds
+impl core::marker::Send for memory_domain::BitemporalBounds
+impl core::marker::Sync for memory_domain::BitemporalBounds
+impl core::marker::Unpin for memory_domain::BitemporalBounds
+impl core::marker::UnsafeUnpin for memory_domain::BitemporalBounds
+impl core::panic::unwind_safe::RefUnwindSafe for memory_domain::BitemporalBounds
+impl core::panic::unwind_safe::UnwindSafe for memory_domain::BitemporalBounds
+impl<T, U> core::convert::Into<U> for memory_domain::BitemporalBounds where U: core::convert::From<T>
+pub fn memory_domain::BitemporalBounds::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_domain::BitemporalBounds where U: core::convert::Into<T>
+pub type memory_domain::BitemporalBounds::Error = never
+pub fn memory_domain::BitemporalBounds::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_domain::BitemporalBounds where U: core::convert::TryFrom<T>
+pub type memory_domain::BitemporalBounds::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_domain::BitemporalBounds::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_domain::BitemporalBounds where T: core::clone::Clone
+pub type memory_domain::BitemporalBounds::Owned = T
+pub fn memory_domain::BitemporalBounds::clone_into(&self, &mut T)
+pub fn memory_domain::BitemporalBounds::to_owned(&self) -> T
+impl<T> core::any::Any for memory_domain::BitemporalBounds where T: 'static + ?core::marker::Sized
+pub fn memory_domain::BitemporalBounds::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_domain::BitemporalBounds where T: ?core::marker::Sized
+pub fn memory_domain::BitemporalBounds::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_domain::BitemporalBounds where T: ?core::marker::Sized
+pub fn memory_domain::BitemporalBounds::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_domain::BitemporalBounds where T: core::clone::Clone
+pub unsafe fn memory_domain::BitemporalBounds::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_domain::BitemporalBounds
+pub fn memory_domain::BitemporalBounds::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_domain::BitemporalBounds where T: for<'de> serde_core::de::Deserialize<'de>
 pub struct memory_domain::CandidateProposition
 pub memory_domain::CandidateProposition::claim_revision_ref: memory_domain::ClaimRevisionRef
 pub memory_domain::CandidateProposition::evidence_refs: alloc::vec::Vec<memory_domain::EvidenceRef>
@@ -2742,8 +2914,17 @@ pub fn memory_domain::CandidatePropositionId::validate(&self) -> core::result::R
 impl core::clone::Clone for memory_domain::CandidatePropositionId
 pub fn memory_domain::CandidatePropositionId::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::CandidatePropositionId
+impl core::cmp::Ord for memory_domain::CandidatePropositionId
+pub fn memory_domain::CandidatePropositionId::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::CandidatePropositionId
 pub fn memory_domain::CandidatePropositionId::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::CandidatePropositionId
+pub fn memory_domain::CandidatePropositionId::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::CandidatePropositionId> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::CandidatePropositionId) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::CandidatePropositionId
+pub type memory_domain::CandidatePropositionId::Error = memory_domain::DomainError
+pub fn memory_domain::CandidatePropositionId::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::CandidatePropositionId
 pub fn memory_domain::CandidatePropositionId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::CandidatePropositionId
@@ -2787,19 +2968,20 @@ pub fn memory_domain::CandidatePropositionId::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_domain::CandidatePropositionId where T: for<'de> serde_core::de::Deserialize<'de>
 pub struct memory_domain::CanonicalCommitCursor(_)
 impl memory_domain::CanonicalCommitCursor
+pub const fn memory_domain::CanonicalCommitCursor::checked_next(self) -> core::option::Option<Self>
+pub const fn memory_domain::CanonicalCommitCursor::cmp_same_partition(self, Self) -> core::cmp::Ordering
+pub fn memory_domain::CanonicalCommitCursor::compare_within_partition(self, Self, &memory_domain::OpaqueId, &memory_domain::OpaqueId) -> core::result::Result<core::cmp::Ordering, memory_domain::DomainError>
 pub const fn memory_domain::CanonicalCommitCursor::new(u64) -> Self
 pub const fn memory_domain::CanonicalCommitCursor::value(self) -> u64
 impl core::clone::Clone for memory_domain::CanonicalCommitCursor
 pub fn memory_domain::CanonicalCommitCursor::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::CanonicalCommitCursor
-impl core::cmp::Ord for memory_domain::CanonicalCommitCursor
-pub fn memory_domain::CanonicalCommitCursor::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::CanonicalCommitCursor
 pub fn memory_domain::CanonicalCommitCursor::eq(&self, &Self) -> bool
-impl core::cmp::PartialOrd for memory_domain::CanonicalCommitCursor
-pub fn memory_domain::CanonicalCommitCursor::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
 impl core::fmt::Debug for memory_domain::CanonicalCommitCursor
 pub fn memory_domain::CanonicalCommitCursor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for memory_domain::CanonicalCommitCursor
+pub fn memory_domain::CanonicalCommitCursor::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for memory_domain::CanonicalCommitCursor
 impl core::marker::StructuralPartialEq for memory_domain::CanonicalCommitCursor
 impl core::marker::Forget for memory_domain::CanonicalCommitCursor
@@ -3087,8 +3269,17 @@ pub fn memory_domain::ClaimRef::validate(&self) -> core::result::Result<(), memo
 impl core::clone::Clone for memory_domain::ClaimRef
 pub fn memory_domain::ClaimRef::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::ClaimRef
+impl core::cmp::Ord for memory_domain::ClaimRef
+pub fn memory_domain::ClaimRef::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::ClaimRef
 pub fn memory_domain::ClaimRef::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::ClaimRef
+pub fn memory_domain::ClaimRef::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::ClaimRef> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::ClaimRef) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::ClaimRef
+pub type memory_domain::ClaimRef::Error = memory_domain::DomainError
+pub fn memory_domain::ClaimRef::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::ClaimRef
 pub fn memory_domain::ClaimRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::ClaimRef
@@ -3201,8 +3392,17 @@ pub fn memory_domain::ClaimRevisionRef::validate(&self) -> core::result::Result<
 impl core::clone::Clone for memory_domain::ClaimRevisionRef
 pub fn memory_domain::ClaimRevisionRef::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::ClaimRevisionRef
+impl core::cmp::Ord for memory_domain::ClaimRevisionRef
+pub fn memory_domain::ClaimRevisionRef::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::ClaimRevisionRef
 pub fn memory_domain::ClaimRevisionRef::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::ClaimRevisionRef
+pub fn memory_domain::ClaimRevisionRef::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::ClaimRevisionRef> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::ClaimRevisionRef) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::ClaimRevisionRef
+pub type memory_domain::ClaimRevisionRef::Error = memory_domain::DomainError
+pub fn memory_domain::ClaimRevisionRef::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::ClaimRevisionRef
 pub fn memory_domain::ClaimRevisionRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::ClaimRevisionRef
@@ -3247,9 +3447,11 @@ impl<T> serde_core::de::DeserializeOwned for memory_domain::ClaimRevisionRef whe
 pub struct memory_domain::ClaimRevisionRegistry
 impl memory_domain::ClaimRevisionRegistry
 pub fn memory_domain::ClaimRevisionRegistry::accept(&mut self, &memory_domain::ClaimRevisionRef) -> core::result::Result<(), memory_domain::DomainError>
+pub fn memory_domain::ClaimRevisionRegistry::accept_with_provenance_graph(&mut self, &memory_domain::ClaimRevisionRef, &memory_domain::ProvenanceGraph) -> core::result::Result<(), memory_domain::DomainError>
 pub fn memory_domain::ClaimRevisionRegistry::is_accepted(&self, &memory_domain::ClaimRevisionRef) -> bool
 pub fn memory_domain::ClaimRevisionRegistry::register(&mut self, memory_domain::ClaimRevision) -> core::result::Result<(), memory_domain::DomainError>
 pub fn memory_domain::ClaimRevisionRegistry::reinstate_in_place(&mut self, &memory_domain::ClaimRevisionRef) -> core::result::Result<(), memory_domain::DomainError>
+pub fn memory_domain::ClaimRevisionRegistry::resolve_draft(&self, &memory_domain::ClaimRevisionRef) -> core::option::Option<&memory_domain::ClaimRevision>
 pub fn memory_domain::ClaimRevisionRegistry::resolve_exact(&self, &memory_domain::ClaimRevisionRef) -> core::option::Option<&memory_domain::ClaimRevision>
 pub fn memory_domain::ClaimRevisionRegistry::resolve_head(&self, &memory_domain::ClaimRef) -> core::option::Option<&memory_domain::ClaimRevision>
 pub fn memory_domain::ClaimRevisionRegistry::revision(&self, &memory_domain::ClaimRevisionRef) -> core::option::Option<&memory_domain::ClaimRevision>
@@ -3285,6 +3487,121 @@ impl<T> core::borrow::BorrowMut<T> for memory_domain::ClaimRevisionRegistry wher
 pub fn memory_domain::ClaimRevisionRegistry::borrow_mut(&mut self) -> &mut T
 impl<T> core::convert::From<T> for memory_domain::ClaimRevisionRegistry
 pub fn memory_domain::ClaimRevisionRegistry::from(T) -> T
+pub struct memory_domain::ConfidenceBasisPoints(_)
+impl memory_domain::ConfidenceBasisPoints
+pub const memory_domain::ConfidenceBasisPoints::MAX: u16
+pub const memory_domain::ConfidenceBasisPoints::MIN: u16
+pub fn memory_domain::ConfidenceBasisPoints::decay(self, u32, u32) -> Self
+pub fn memory_domain::ConfidenceBasisPoints::new(u16) -> core::result::Result<Self, memory_domain::DomainError>
+pub const fn memory_domain::ConfidenceBasisPoints::value(self) -> u16
+impl core::clone::Clone for memory_domain::ConfidenceBasisPoints
+pub fn memory_domain::ConfidenceBasisPoints::clone(&self) -> Self
+impl core::cmp::Eq for memory_domain::ConfidenceBasisPoints
+impl core::cmp::Ord for memory_domain::ConfidenceBasisPoints
+pub fn memory_domain::ConfidenceBasisPoints::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for memory_domain::ConfidenceBasisPoints
+pub fn memory_domain::ConfidenceBasisPoints::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::ConfidenceBasisPoints
+pub fn memory_domain::ConfidenceBasisPoints::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::ConfidenceBasisPoints> for u16
+pub fn u16::from(memory_domain::ConfidenceBasisPoints) -> Self
+impl core::convert::TryFrom<u16> for memory_domain::ConfidenceBasisPoints
+pub type memory_domain::ConfidenceBasisPoints::Error = memory_domain::DomainError
+pub fn memory_domain::ConfidenceBasisPoints::try_from(u16) -> core::result::Result<Self, Self::Error>
+impl core::fmt::Debug for memory_domain::ConfidenceBasisPoints
+pub fn memory_domain::ConfidenceBasisPoints::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for memory_domain::ConfidenceBasisPoints
+pub fn memory_domain::ConfidenceBasisPoints::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for memory_domain::ConfidenceBasisPoints
+impl core::marker::StructuralPartialEq for memory_domain::ConfidenceBasisPoints
+impl serde_core::ser::Serialize for memory_domain::ConfidenceBasisPoints
+pub fn memory_domain::ConfidenceBasisPoints::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_domain::ConfidenceBasisPoints
+pub fn memory_domain::ConfidenceBasisPoints::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for memory_domain::ConfidenceBasisPoints
+impl core::marker::Freeze for memory_domain::ConfidenceBasisPoints
+impl core::marker::Move for memory_domain::ConfidenceBasisPoints
+impl core::marker::Send for memory_domain::ConfidenceBasisPoints
+impl core::marker::Sync for memory_domain::ConfidenceBasisPoints
+impl core::marker::Unpin for memory_domain::ConfidenceBasisPoints
+impl core::marker::UnsafeUnpin for memory_domain::ConfidenceBasisPoints
+impl core::panic::unwind_safe::RefUnwindSafe for memory_domain::ConfidenceBasisPoints
+impl core::panic::unwind_safe::UnwindSafe for memory_domain::ConfidenceBasisPoints
+impl<T, U> core::convert::Into<U> for memory_domain::ConfidenceBasisPoints where U: core::convert::From<T>
+pub fn memory_domain::ConfidenceBasisPoints::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_domain::ConfidenceBasisPoints where U: core::convert::Into<T>
+pub type memory_domain::ConfidenceBasisPoints::Error = never
+pub fn memory_domain::ConfidenceBasisPoints::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_domain::ConfidenceBasisPoints where U: core::convert::TryFrom<T>
+pub type memory_domain::ConfidenceBasisPoints::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_domain::ConfidenceBasisPoints::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_domain::ConfidenceBasisPoints where T: core::clone::Clone
+pub type memory_domain::ConfidenceBasisPoints::Owned = T
+pub fn memory_domain::ConfidenceBasisPoints::clone_into(&self, &mut T)
+pub fn memory_domain::ConfidenceBasisPoints::to_owned(&self) -> T
+impl<T> core::any::Any for memory_domain::ConfidenceBasisPoints where T: 'static + ?core::marker::Sized
+pub fn memory_domain::ConfidenceBasisPoints::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_domain::ConfidenceBasisPoints where T: ?core::marker::Sized
+pub fn memory_domain::ConfidenceBasisPoints::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_domain::ConfidenceBasisPoints where T: ?core::marker::Sized
+pub fn memory_domain::ConfidenceBasisPoints::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_domain::ConfidenceBasisPoints where T: core::clone::Clone
+pub unsafe fn memory_domain::ConfidenceBasisPoints::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_domain::ConfidenceBasisPoints
+pub fn memory_domain::ConfidenceBasisPoints::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_domain::ConfidenceBasisPoints where T: for<'de> serde_core::de::Deserialize<'de>
+pub struct memory_domain::ConfidenceRecord
+pub memory_domain::ConfidenceRecord::calibrated_confidence: memory_domain::ConfidenceBasisPoints
+pub memory_domain::ConfidenceRecord::evidence_strength: memory_domain::ConfidenceBasisPoints
+pub memory_domain::ConfidenceRecord::source_trust: memory_domain::ConfidenceBasisPoints
+pub memory_domain::ConfidenceRecord::temporal_freshness: memory_domain::ConfidenceBasisPoints
+impl memory_domain::ConfidenceRecord
+pub fn memory_domain::ConfidenceRecord::provenance_capped_confidence(&self) -> memory_domain::ConfidenceBasisPoints
+impl core::clone::Clone for memory_domain::ConfidenceRecord
+pub fn memory_domain::ConfidenceRecord::clone(&self) -> Self
+impl core::cmp::Eq for memory_domain::ConfidenceRecord
+impl core::cmp::PartialEq for memory_domain::ConfidenceRecord
+pub fn memory_domain::ConfidenceRecord::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_domain::ConfidenceRecord
+pub fn memory_domain::ConfidenceRecord::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for memory_domain::ConfidenceRecord
+impl core::marker::StructuralPartialEq for memory_domain::ConfidenceRecord
+impl serde_core::ser::Serialize for memory_domain::ConfidenceRecord
+pub fn memory_domain::ConfidenceRecord::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_domain::ConfidenceRecord
+pub fn memory_domain::ConfidenceRecord::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for memory_domain::ConfidenceRecord
+impl core::marker::Freeze for memory_domain::ConfidenceRecord
+impl core::marker::Move for memory_domain::ConfidenceRecord
+impl core::marker::Send for memory_domain::ConfidenceRecord
+impl core::marker::Sync for memory_domain::ConfidenceRecord
+impl core::marker::Unpin for memory_domain::ConfidenceRecord
+impl core::marker::UnsafeUnpin for memory_domain::ConfidenceRecord
+impl core::panic::unwind_safe::RefUnwindSafe for memory_domain::ConfidenceRecord
+impl core::panic::unwind_safe::UnwindSafe for memory_domain::ConfidenceRecord
+impl<T, U> core::convert::Into<U> for memory_domain::ConfidenceRecord where U: core::convert::From<T>
+pub fn memory_domain::ConfidenceRecord::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_domain::ConfidenceRecord where U: core::convert::Into<T>
+pub type memory_domain::ConfidenceRecord::Error = never
+pub fn memory_domain::ConfidenceRecord::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_domain::ConfidenceRecord where U: core::convert::TryFrom<T>
+pub type memory_domain::ConfidenceRecord::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_domain::ConfidenceRecord::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_domain::ConfidenceRecord where T: core::clone::Clone
+pub type memory_domain::ConfidenceRecord::Owned = T
+pub fn memory_domain::ConfidenceRecord::clone_into(&self, &mut T)
+pub fn memory_domain::ConfidenceRecord::to_owned(&self) -> T
+impl<T> core::any::Any for memory_domain::ConfidenceRecord where T: 'static + ?core::marker::Sized
+pub fn memory_domain::ConfidenceRecord::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_domain::ConfidenceRecord where T: ?core::marker::Sized
+pub fn memory_domain::ConfidenceRecord::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_domain::ConfidenceRecord where T: ?core::marker::Sized
+pub fn memory_domain::ConfidenceRecord::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_domain::ConfidenceRecord where T: core::clone::Clone
+pub unsafe fn memory_domain::ConfidenceRecord::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_domain::ConfidenceRecord
+pub fn memory_domain::ConfidenceRecord::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_domain::ConfidenceRecord where T: for<'de> serde_core::de::Deserialize<'de>
 pub struct memory_domain::ConflictAdjudication
 pub memory_domain::ConflictAdjudication::adjudicated_at: memory_domain::TimeValue
 pub memory_domain::ConflictAdjudication::adjudicator: memory_domain::ActorRef
@@ -3405,6 +3722,7 @@ pub fn memory_domain::ConflictSet::ensure_open(&self) -> core::result::Result<()
 pub fn memory_domain::ConflictSet::is_closed(&self) -> bool
 pub fn memory_domain::ConflictSet::members(&self) -> &[memory_domain::ConflictMember]
 pub fn memory_domain::ConflictSet::new(memory_domain::ConflictSetId, memory_domain::ScopeRef, memory_domain::TimeValue) -> core::result::Result<Self, memory_domain::DomainError>
+pub fn memory_domain::ConflictSet::reopen(&mut self) -> core::result::Result<(), memory_domain::DomainError>
 pub fn memory_domain::ConflictSet::scope(&self) -> &memory_domain::ScopeRef
 pub fn memory_domain::ConflictSet::status(&self) -> &memory_domain::ConflictSetStatus
 pub fn memory_domain::ConflictSet::validate(&self) -> core::result::Result<(), memory_domain::DomainError>
@@ -3460,8 +3778,17 @@ pub fn memory_domain::ConflictSetId::validate(&self) -> core::result::Result<(),
 impl core::clone::Clone for memory_domain::ConflictSetId
 pub fn memory_domain::ConflictSetId::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::ConflictSetId
+impl core::cmp::Ord for memory_domain::ConflictSetId
+pub fn memory_domain::ConflictSetId::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::ConflictSetId
 pub fn memory_domain::ConflictSetId::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::ConflictSetId
+pub fn memory_domain::ConflictSetId::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::ConflictSetId> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::ConflictSetId) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::ConflictSetId
+pub type memory_domain::ConflictSetId::Error = memory_domain::DomainError
+pub fn memory_domain::ConflictSetId::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::ConflictSetId
 pub fn memory_domain::ConflictSetId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::ConflictSetId
@@ -3551,11 +3878,70 @@ impl<T> core::clone::CloneToUninit for memory_domain::ConflictSetRegistry where 
 pub unsafe fn memory_domain::ConflictSetRegistry::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_domain::ConflictSetRegistry
 pub fn memory_domain::ConflictSetRegistry::from(T) -> T
+pub struct memory_domain::ContentDigest(_)
+impl memory_domain::ContentDigest
+pub fn memory_domain::ContentDigest::as_str(&self) -> &str
+pub fn memory_domain::ContentDigest::new(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, memory_domain::DomainError>
+impl core::clone::Clone for memory_domain::ContentDigest
+pub fn memory_domain::ContentDigest::clone(&self) -> Self
+impl core::cmp::Eq for memory_domain::ContentDigest
+impl core::cmp::Ord for memory_domain::ContentDigest
+pub fn memory_domain::ContentDigest::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for memory_domain::ContentDigest
+pub fn memory_domain::ContentDigest::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::ContentDigest
+pub fn memory_domain::ContentDigest::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::ContentDigest> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::ContentDigest) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::ContentDigest
+pub type memory_domain::ContentDigest::Error = memory_domain::DomainError
+pub fn memory_domain::ContentDigest::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
+impl core::fmt::Debug for memory_domain::ContentDigest
+pub fn memory_domain::ContentDigest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for memory_domain::ContentDigest
+pub fn memory_domain::ContentDigest::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for memory_domain::ContentDigest
+impl serde_core::ser::Serialize for memory_domain::ContentDigest
+pub fn memory_domain::ContentDigest::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_domain::ContentDigest
+pub fn memory_domain::ContentDigest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for memory_domain::ContentDigest
+impl core::marker::Freeze for memory_domain::ContentDigest
+impl core::marker::Move for memory_domain::ContentDigest
+impl core::marker::Send for memory_domain::ContentDigest
+impl core::marker::Sync for memory_domain::ContentDigest
+impl core::marker::Unpin for memory_domain::ContentDigest
+impl core::marker::UnsafeUnpin for memory_domain::ContentDigest
+impl core::panic::unwind_safe::RefUnwindSafe for memory_domain::ContentDigest
+impl core::panic::unwind_safe::UnwindSafe for memory_domain::ContentDigest
+impl<T, U> core::convert::Into<U> for memory_domain::ContentDigest where U: core::convert::From<T>
+pub fn memory_domain::ContentDigest::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_domain::ContentDigest where U: core::convert::Into<T>
+pub type memory_domain::ContentDigest::Error = never
+pub fn memory_domain::ContentDigest::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_domain::ContentDigest where U: core::convert::TryFrom<T>
+pub type memory_domain::ContentDigest::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_domain::ContentDigest::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_domain::ContentDigest where T: core::clone::Clone
+pub type memory_domain::ContentDigest::Owned = T
+pub fn memory_domain::ContentDigest::clone_into(&self, &mut T)
+pub fn memory_domain::ContentDigest::to_owned(&self) -> T
+impl<T> core::any::Any for memory_domain::ContentDigest where T: 'static + ?core::marker::Sized
+pub fn memory_domain::ContentDigest::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_domain::ContentDigest where T: ?core::marker::Sized
+pub fn memory_domain::ContentDigest::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_domain::ContentDigest where T: ?core::marker::Sized
+pub fn memory_domain::ContentDigest::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_domain::ContentDigest where T: core::clone::Clone
+pub unsafe fn memory_domain::ContentDigest::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_domain::ContentDigest
+pub fn memory_domain::ContentDigest::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_domain::ContentDigest where T: for<'de> serde_core::de::Deserialize<'de>
 pub struct memory_domain::ContentTrustState
-pub memory_domain::ContentTrustState::taint: memory_domain::TaintSet
-pub memory_domain::ContentTrustState::trust: memory_domain::ContentTrust
 impl memory_domain::ContentTrustState
 pub const fn memory_domain::ContentTrustState::new(memory_domain::ContentTrust, memory_domain::TaintSet) -> Self
+pub const fn memory_domain::ContentTrustState::taint(self) -> memory_domain::TaintSet
+pub const fn memory_domain::ContentTrustState::trust(self) -> memory_domain::ContentTrust
 pub const fn memory_domain::ContentTrustState::undeclared() -> Self
 impl core::clone::Clone for memory_domain::ContentTrustState
 pub fn memory_domain::ContentTrustState::clone(&self) -> Self
@@ -3650,6 +4036,56 @@ pub unsafe fn memory_domain::ContextEntry::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_domain::ContextEntry
 pub fn memory_domain::ContextEntry::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_domain::ContextEntry where T: for<'de> serde_core::de::Deserialize<'de>
+pub struct memory_domain::DataPlaneContent<T>(_)
+impl<T> memory_domain::DataPlaneContent<T>
+pub const fn memory_domain::DataPlaneContent<T>::as_data(&self) -> &T
+pub fn memory_domain::DataPlaneContent<T>::into_data(self) -> T
+pub fn memory_domain::DataPlaneContent<T>::map_data<U>(self, impl core::ops::function::FnOnce(T) -> U) -> memory_domain::DataPlaneContent<U>
+pub const fn memory_domain::DataPlaneContent<T>::new(T) -> Self
+impl<'de, T> serde_core::de::Deserialize<'de> for memory_domain::DataPlaneContent<T> where T: serde_core::de::Deserialize<'de>
+pub fn memory_domain::DataPlaneContent<T>::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl<T: core::clone::Clone> core::clone::Clone for memory_domain::DataPlaneContent<T>
+pub fn memory_domain::DataPlaneContent<T>::clone(&self) -> Self
+impl<T: core::cmp::Eq> core::cmp::Eq for memory_domain::DataPlaneContent<T>
+impl<T: core::cmp::PartialEq> core::cmp::PartialEq for memory_domain::DataPlaneContent<T>
+pub fn memory_domain::DataPlaneContent<T>::eq(&self, &Self) -> bool
+impl<T: core::cmp::PartialEq> core::marker::StructuralPartialEq for memory_domain::DataPlaneContent<T>
+impl<T: core::fmt::Debug> core::fmt::Debug for memory_domain::DataPlaneContent<T>
+pub fn memory_domain::DataPlaneContent<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<T> serde_core::ser::Serialize for memory_domain::DataPlaneContent<T> where T: serde_core::ser::Serialize
+pub fn memory_domain::DataPlaneContent<T>::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<T> core::marker::Forget for memory_domain::DataPlaneContent<T>
+impl<T> core::marker::Freeze for memory_domain::DataPlaneContent<T> where T: core::marker::Freeze
+impl<T> core::marker::Move for memory_domain::DataPlaneContent<T>
+impl<T> core::marker::Send for memory_domain::DataPlaneContent<T> where T: core::marker::Send
+impl<T> core::marker::Sync for memory_domain::DataPlaneContent<T> where T: core::marker::Sync
+impl<T> core::marker::Unpin for memory_domain::DataPlaneContent<T> where T: core::marker::Unpin
+impl<T> core::marker::UnsafeUnpin for memory_domain::DataPlaneContent<T> where T: core::marker::UnsafeUnpin
+impl<T> core::panic::unwind_safe::RefUnwindSafe for memory_domain::DataPlaneContent<T> where T: core::panic::unwind_safe::RefUnwindSafe
+impl<T> core::panic::unwind_safe::UnwindSafe for memory_domain::DataPlaneContent<T> where T: core::panic::unwind_safe::UnwindSafe
+impl<T, U> core::convert::Into<U> for memory_domain::DataPlaneContent<T> where U: core::convert::From<T>
+pub fn memory_domain::DataPlaneContent<T>::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_domain::DataPlaneContent<T> where U: core::convert::Into<T>
+pub type memory_domain::DataPlaneContent<T>::Error = never
+pub fn memory_domain::DataPlaneContent<T>::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_domain::DataPlaneContent<T> where U: core::convert::TryFrom<T>
+pub type memory_domain::DataPlaneContent<T>::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_domain::DataPlaneContent<T>::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_domain::DataPlaneContent<T> where T: core::clone::Clone
+pub type memory_domain::DataPlaneContent<T>::Owned = T
+pub fn memory_domain::DataPlaneContent<T>::clone_into(&self, &mut T)
+pub fn memory_domain::DataPlaneContent<T>::to_owned(&self) -> T
+impl<T> core::any::Any for memory_domain::DataPlaneContent<T> where T: 'static + ?core::marker::Sized
+pub fn memory_domain::DataPlaneContent<T>::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_domain::DataPlaneContent<T> where T: ?core::marker::Sized
+pub fn memory_domain::DataPlaneContent<T>::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_domain::DataPlaneContent<T> where T: ?core::marker::Sized
+pub fn memory_domain::DataPlaneContent<T>::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_domain::DataPlaneContent<T> where T: core::clone::Clone
+pub unsafe fn memory_domain::DataPlaneContent<T>::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_domain::DataPlaneContent<T>
+pub fn memory_domain::DataPlaneContent<T>::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_domain::DataPlaneContent<T> where T: for<'de> serde_core::de::Deserialize<'de>
 pub struct memory_domain::DerivationEdge
 pub memory_domain::DerivationEdge::from: memory_domain::ProvenanceRef
 pub memory_domain::DerivationEdge::to: memory_domain::ProvenanceRef
@@ -3899,8 +4335,17 @@ pub fn memory_domain::EntityRef::validate(&self) -> core::result::Result<(), mem
 impl core::clone::Clone for memory_domain::EntityRef
 pub fn memory_domain::EntityRef::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::EntityRef
+impl core::cmp::Ord for memory_domain::EntityRef
+pub fn memory_domain::EntityRef::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::EntityRef
 pub fn memory_domain::EntityRef::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::EntityRef
+pub fn memory_domain::EntityRef::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::EntityRef> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::EntityRef) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::EntityRef
+pub type memory_domain::EntityRef::Error = memory_domain::DomainError
+pub fn memory_domain::EntityRef::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::EntityRef
 pub fn memory_domain::EntityRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::EntityRef
@@ -4008,8 +4453,17 @@ pub fn memory_domain::EventRef::validate(&self) -> core::result::Result<(), memo
 impl core::clone::Clone for memory_domain::EventRef
 pub fn memory_domain::EventRef::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::EventRef
+impl core::cmp::Ord for memory_domain::EventRef
+pub fn memory_domain::EventRef::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::EventRef
 pub fn memory_domain::EventRef::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::EventRef
+pub fn memory_domain::EventRef::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::EventRef> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::EventRef) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::EventRef
+pub type memory_domain::EventRef::Error = memory_domain::DomainError
+pub fn memory_domain::EventRef::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::EventRef
 pub fn memory_domain::EventRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::EventRef
@@ -4188,6 +4642,59 @@ impl<T> core::borrow::BorrowMut<T> for memory_domain::EvidenceIndependence where
 pub fn memory_domain::EvidenceIndependence::borrow_mut(&mut self) -> &mut T
 impl<T> core::convert::From<T> for memory_domain::EvidenceIndependence
 pub fn memory_domain::EvidenceIndependence::from(T) -> T
+pub struct memory_domain::EvidenceLink
+pub memory_domain::EvidenceLink::evidence_ref: memory_domain::EvidenceRef
+pub memory_domain::EvidenceLink::link_id: memory_domain::OpaqueId
+pub memory_domain::EvidenceLink::recorded_at: alloc::string::String
+pub memory_domain::EvidenceLink::role: memory_domain::EvidenceRole
+pub memory_domain::EvidenceLink::target_ref: memory_domain::OpaqueId
+pub memory_domain::EvidenceLink::weight: memory_domain::ConfidenceBasisPoints
+impl memory_domain::EvidenceLink
+pub fn memory_domain::EvidenceLink::validate(&self) -> core::result::Result<(), memory_domain::DomainError>
+impl core::clone::Clone for memory_domain::EvidenceLink
+pub fn memory_domain::EvidenceLink::clone(&self) -> Self
+impl core::cmp::Eq for memory_domain::EvidenceLink
+impl core::cmp::PartialEq for memory_domain::EvidenceLink
+pub fn memory_domain::EvidenceLink::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_domain::EvidenceLink
+pub fn memory_domain::EvidenceLink::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_domain::EvidenceLink
+impl serde_core::ser::Serialize for memory_domain::EvidenceLink
+pub fn memory_domain::EvidenceLink::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_domain::EvidenceLink
+pub fn memory_domain::EvidenceLink::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for memory_domain::EvidenceLink
+impl core::marker::Freeze for memory_domain::EvidenceLink
+impl core::marker::Move for memory_domain::EvidenceLink
+impl core::marker::Send for memory_domain::EvidenceLink
+impl core::marker::Sync for memory_domain::EvidenceLink
+impl core::marker::Unpin for memory_domain::EvidenceLink
+impl core::marker::UnsafeUnpin for memory_domain::EvidenceLink
+impl core::panic::unwind_safe::RefUnwindSafe for memory_domain::EvidenceLink
+impl core::panic::unwind_safe::UnwindSafe for memory_domain::EvidenceLink
+impl<T, U> core::convert::Into<U> for memory_domain::EvidenceLink where U: core::convert::From<T>
+pub fn memory_domain::EvidenceLink::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_domain::EvidenceLink where U: core::convert::Into<T>
+pub type memory_domain::EvidenceLink::Error = never
+pub fn memory_domain::EvidenceLink::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_domain::EvidenceLink where U: core::convert::TryFrom<T>
+pub type memory_domain::EvidenceLink::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_domain::EvidenceLink::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_domain::EvidenceLink where T: core::clone::Clone
+pub type memory_domain::EvidenceLink::Owned = T
+pub fn memory_domain::EvidenceLink::clone_into(&self, &mut T)
+pub fn memory_domain::EvidenceLink::to_owned(&self) -> T
+impl<T> core::any::Any for memory_domain::EvidenceLink where T: 'static + ?core::marker::Sized
+pub fn memory_domain::EvidenceLink::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_domain::EvidenceLink where T: ?core::marker::Sized
+pub fn memory_domain::EvidenceLink::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_domain::EvidenceLink where T: ?core::marker::Sized
+pub fn memory_domain::EvidenceLink::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_domain::EvidenceLink where T: core::clone::Clone
+pub unsafe fn memory_domain::EvidenceLink::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_domain::EvidenceLink
+pub fn memory_domain::EvidenceLink::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_domain::EvidenceLink where T: for<'de> serde_core::de::Deserialize<'de>
 pub struct memory_domain::EvidenceRef(_)
 impl memory_domain::EvidenceRef
 pub fn memory_domain::EvidenceRef::as_str(&self) -> &str
@@ -4196,8 +4703,17 @@ pub fn memory_domain::EvidenceRef::validate(&self) -> core::result::Result<(), m
 impl core::clone::Clone for memory_domain::EvidenceRef
 pub fn memory_domain::EvidenceRef::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::EvidenceRef
+impl core::cmp::Ord for memory_domain::EvidenceRef
+pub fn memory_domain::EvidenceRef::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::EvidenceRef
 pub fn memory_domain::EvidenceRef::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::EvidenceRef
+pub fn memory_domain::EvidenceRef::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::EvidenceRef> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::EvidenceRef) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::EvidenceRef
+pub type memory_domain::EvidenceRef::Error = memory_domain::DomainError
+pub fn memory_domain::EvidenceRef::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::EvidenceRef
 pub fn memory_domain::EvidenceRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::EvidenceRef
@@ -4247,8 +4763,17 @@ pub fn memory_domain::ExternalSourceRef::validate(&self) -> core::result::Result
 impl core::clone::Clone for memory_domain::ExternalSourceRef
 pub fn memory_domain::ExternalSourceRef::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::ExternalSourceRef
+impl core::cmp::Ord for memory_domain::ExternalSourceRef
+pub fn memory_domain::ExternalSourceRef::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::ExternalSourceRef
 pub fn memory_domain::ExternalSourceRef::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::ExternalSourceRef
+pub fn memory_domain::ExternalSourceRef::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::ExternalSourceRef> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::ExternalSourceRef) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::ExternalSourceRef
+pub type memory_domain::ExternalSourceRef::Error = memory_domain::DomainError
+pub fn memory_domain::ExternalSourceRef::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::ExternalSourceRef
 pub fn memory_domain::ExternalSourceRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::ExternalSourceRef
@@ -4347,8 +4872,17 @@ pub fn memory_domain::FactRef::validate(&self) -> core::result::Result<(), memor
 impl core::clone::Clone for memory_domain::FactRef
 pub fn memory_domain::FactRef::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::FactRef
+impl core::cmp::Ord for memory_domain::FactRef
+pub fn memory_domain::FactRef::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::FactRef
 pub fn memory_domain::FactRef::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::FactRef
+pub fn memory_domain::FactRef::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::FactRef> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::FactRef) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::FactRef
+pub type memory_domain::FactRef::Error = memory_domain::DomainError
+pub fn memory_domain::FactRef::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::FactRef
 pub fn memory_domain::FactRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::FactRef
@@ -4453,8 +4987,17 @@ pub fn memory_domain::FactRevisionRef::validate(&self) -> core::result::Result<(
 impl core::clone::Clone for memory_domain::FactRevisionRef
 pub fn memory_domain::FactRevisionRef::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::FactRevisionRef
+impl core::cmp::Ord for memory_domain::FactRevisionRef
+pub fn memory_domain::FactRevisionRef::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::FactRevisionRef
 pub fn memory_domain::FactRevisionRef::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::FactRevisionRef
+pub fn memory_domain::FactRevisionRef::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::FactRevisionRef> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::FactRevisionRef) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::FactRevisionRef
+pub type memory_domain::FactRevisionRef::Error = memory_domain::DomainError
+pub fn memory_domain::FactRevisionRef::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::FactRevisionRef
 pub fn memory_domain::FactRevisionRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::FactRevisionRef
@@ -4498,6 +5041,7 @@ pub fn memory_domain::FactRevisionRef::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_domain::FactRevisionRef where T: for<'de> serde_core::de::Deserialize<'de>
 pub struct memory_domain::ForgetFenceCursor(_)
 impl memory_domain::ForgetFenceCursor
+pub const fn memory_domain::ForgetFenceCursor::checked_next(self) -> core::option::Option<Self>
 pub const fn memory_domain::ForgetFenceCursor::new(u64) -> Self
 pub const fn memory_domain::ForgetFenceCursor::value(self) -> u64
 impl core::clone::Clone for memory_domain::ForgetFenceCursor
@@ -4511,6 +5055,8 @@ impl core::cmp::PartialOrd for memory_domain::ForgetFenceCursor
 pub fn memory_domain::ForgetFenceCursor::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
 impl core::fmt::Debug for memory_domain::ForgetFenceCursor
 pub fn memory_domain::ForgetFenceCursor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for memory_domain::ForgetFenceCursor
+pub fn memory_domain::ForgetFenceCursor::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for memory_domain::ForgetFenceCursor
 impl core::marker::StructuralPartialEq for memory_domain::ForgetFenceCursor
 impl core::marker::Forget for memory_domain::ForgetFenceCursor
@@ -4546,15 +5092,34 @@ impl<T> core::convert::From<T> for memory_domain::ForgetFenceCursor
 pub fn memory_domain::ForgetFenceCursor::from(T) -> T
 pub struct memory_domain::ForgetFenceGeneration(_)
 impl memory_domain::ForgetFenceGeneration
+pub fn memory_domain::ForgetFenceGeneration::as_str(&self) -> &str
+pub fn memory_domain::ForgetFenceGeneration::checked_next(&self) -> core::option::Option<Self>
 pub fn memory_domain::ForgetFenceGeneration::new(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, memory_domain::GenerationFormatError>
 impl core::clone::Clone for memory_domain::ForgetFenceGeneration
 pub fn memory_domain::ForgetFenceGeneration::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::ForgetFenceGeneration
+impl core::cmp::Ord for memory_domain::ForgetFenceGeneration
+pub fn memory_domain::ForgetFenceGeneration::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::ForgetFenceGeneration
 pub fn memory_domain::ForgetFenceGeneration::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::ForgetFenceGeneration
+pub fn memory_domain::ForgetFenceGeneration::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::ForgetFenceGeneration> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::ForgetFenceGeneration) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::ForgetFenceGeneration
+pub type memory_domain::ForgetFenceGeneration::Error = memory_domain::GenerationFormatError
+pub fn memory_domain::ForgetFenceGeneration::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::ForgetFenceGeneration
 pub fn memory_domain::ForgetFenceGeneration::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for memory_domain::ForgetFenceGeneration
+pub fn memory_domain::ForgetFenceGeneration::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for memory_domain::ForgetFenceGeneration
+pub fn memory_domain::ForgetFenceGeneration::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::StructuralPartialEq for memory_domain::ForgetFenceGeneration
+impl serde_core::ser::Serialize for memory_domain::ForgetFenceGeneration
+pub fn memory_domain::ForgetFenceGeneration::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_domain::ForgetFenceGeneration
+pub fn memory_domain::ForgetFenceGeneration::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 impl core::marker::Forget for memory_domain::ForgetFenceGeneration
 impl core::marker::Freeze for memory_domain::ForgetFenceGeneration
 impl core::marker::Move for memory_domain::ForgetFenceGeneration
@@ -4576,6 +5141,8 @@ impl<T> alloc::borrow::ToOwned for memory_domain::ForgetFenceGeneration where T:
 pub type memory_domain::ForgetFenceGeneration::Owned = T
 pub fn memory_domain::ForgetFenceGeneration::clone_into(&self, &mut T)
 pub fn memory_domain::ForgetFenceGeneration::to_owned(&self) -> T
+impl<T> alloc::string::ToString for memory_domain::ForgetFenceGeneration where T: core::fmt::Display + ?core::marker::Sized
+pub fn memory_domain::ForgetFenceGeneration::to_string(&self) -> alloc::string::String
 impl<T> core::any::Any for memory_domain::ForgetFenceGeneration where T: 'static + ?core::marker::Sized
 pub fn memory_domain::ForgetFenceGeneration::type_id(&self) -> core::any::TypeId
 impl<T> core::borrow::Borrow<T> for memory_domain::ForgetFenceGeneration where T: ?core::marker::Sized
@@ -4586,6 +5153,7 @@ impl<T> core::clone::CloneToUninit for memory_domain::ForgetFenceGeneration wher
 pub unsafe fn memory_domain::ForgetFenceGeneration::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_domain::ForgetFenceGeneration
 pub fn memory_domain::ForgetFenceGeneration::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_domain::ForgetFenceGeneration where T: for<'de> serde_core::de::Deserialize<'de>
 pub struct memory_domain::GenerationFormatError
 impl core::clone::Clone for memory_domain::GenerationFormatError
 pub fn memory_domain::GenerationFormatError::clone(&self) -> Self
@@ -4632,6 +5200,52 @@ impl<T> core::clone::CloneToUninit for memory_domain::GenerationFormatError wher
 pub unsafe fn memory_domain::GenerationFormatError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_domain::GenerationFormatError
 pub fn memory_domain::GenerationFormatError::from(T) -> T
+pub struct memory_domain::GraphLimits
+pub memory_domain::GraphLimits::max_depth: usize
+pub memory_domain::GraphLimits::max_edges: usize
+pub memory_domain::GraphLimits::max_nodes: usize
+impl core::clone::Clone for memory_domain::GraphLimits
+pub fn memory_domain::GraphLimits::clone(&self) -> Self
+impl core::cmp::Eq for memory_domain::GraphLimits
+impl core::cmp::PartialEq for memory_domain::GraphLimits
+pub fn memory_domain::GraphLimits::eq(&self, &Self) -> bool
+impl core::default::Default for memory_domain::GraphLimits
+pub fn memory_domain::GraphLimits::default() -> Self
+impl core::fmt::Debug for memory_domain::GraphLimits
+pub fn memory_domain::GraphLimits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for memory_domain::GraphLimits
+impl core::marker::StructuralPartialEq for memory_domain::GraphLimits
+impl core::marker::Forget for memory_domain::GraphLimits
+impl core::marker::Freeze for memory_domain::GraphLimits
+impl core::marker::Move for memory_domain::GraphLimits
+impl core::marker::Send for memory_domain::GraphLimits
+impl core::marker::Sync for memory_domain::GraphLimits
+impl core::marker::Unpin for memory_domain::GraphLimits
+impl core::marker::UnsafeUnpin for memory_domain::GraphLimits
+impl core::panic::unwind_safe::RefUnwindSafe for memory_domain::GraphLimits
+impl core::panic::unwind_safe::UnwindSafe for memory_domain::GraphLimits
+impl<T, U> core::convert::Into<U> for memory_domain::GraphLimits where U: core::convert::From<T>
+pub fn memory_domain::GraphLimits::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_domain::GraphLimits where U: core::convert::Into<T>
+pub type memory_domain::GraphLimits::Error = never
+pub fn memory_domain::GraphLimits::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_domain::GraphLimits where U: core::convert::TryFrom<T>
+pub type memory_domain::GraphLimits::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_domain::GraphLimits::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_domain::GraphLimits where T: core::clone::Clone
+pub type memory_domain::GraphLimits::Owned = T
+pub fn memory_domain::GraphLimits::clone_into(&self, &mut T)
+pub fn memory_domain::GraphLimits::to_owned(&self) -> T
+impl<T> core::any::Any for memory_domain::GraphLimits where T: 'static + ?core::marker::Sized
+pub fn memory_domain::GraphLimits::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_domain::GraphLimits where T: ?core::marker::Sized
+pub fn memory_domain::GraphLimits::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_domain::GraphLimits where T: ?core::marker::Sized
+pub fn memory_domain::GraphLimits::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_domain::GraphLimits where T: core::clone::Clone
+pub unsafe fn memory_domain::GraphLimits::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_domain::GraphLimits
+pub fn memory_domain::GraphLimits::from(T) -> T
 pub struct memory_domain::IdempotencyIndex
 impl memory_domain::IdempotencyIndex
 pub fn memory_domain::IdempotencyIndex::accept(&mut self, &str, &str) -> core::result::Result<bool, memory_domain::DomainError>
@@ -4738,14 +5352,36 @@ pub fn memory_domain::IssuerId::clone(&self) -> Self
 pub fn memory_domain::IssuerId::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::IssuerId
 impl core::cmp::Eq for memory_domain::IssuerId
+impl core::cmp::Ord for memory_domain::IssuerId
+impl core::cmp::Ord for memory_domain::IssuerId
+pub fn memory_domain::IssuerId::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn memory_domain::IssuerId::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::IssuerId
 impl core::cmp::PartialEq for memory_domain::IssuerId
 pub fn memory_domain::IssuerId::eq(&self, &Self) -> bool
 pub fn memory_domain::IssuerId::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::IssuerId
+impl core::cmp::PartialOrd for memory_domain::IssuerId
+pub fn memory_domain::IssuerId::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn memory_domain::IssuerId::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::IssuerId> for alloc::string::String
+impl core::convert::From<memory_domain::IssuerId> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::IssuerId) -> Self
+pub fn alloc::string::String::from(memory_domain::IssuerId) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::IssuerId
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::IssuerId
+pub type memory_domain::IssuerId::Error = memory_domain::DomainError
+pub type memory_domain::IssuerId::Error = memory_domain::DomainError
+pub fn memory_domain::IssuerId::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
+pub fn memory_domain::IssuerId::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::IssuerId
 impl core::fmt::Debug for memory_domain::IssuerId
 pub fn memory_domain::IssuerId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn memory_domain::IssuerId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for memory_domain::IssuerId
+impl core::hash::Hash for memory_domain::IssuerId
+pub fn memory_domain::IssuerId::hash<__H: core::hash::Hasher>(&self, &mut __H)
+pub fn memory_domain::IssuerId::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::StructuralPartialEq for memory_domain::IssuerId
 impl core::marker::StructuralPartialEq for memory_domain::IssuerId
 impl serde_core::ser::Serialize for memory_domain::IssuerId
@@ -4822,6 +5458,7 @@ impl<T> serde_core::de::DeserializeOwned for memory_domain::IssuerId where T: fo
 impl<T> serde_core::de::DeserializeOwned for memory_domain::IssuerId where T: for<'de> serde_core::de::Deserialize<'de>
 pub struct memory_domain::LifecycleEventCursor(_)
 impl memory_domain::LifecycleEventCursor
+pub const fn memory_domain::LifecycleEventCursor::checked_next(self) -> core::option::Option<Self>
 pub const fn memory_domain::LifecycleEventCursor::new(u64) -> Self
 pub const fn memory_domain::LifecycleEventCursor::value(self) -> u64
 impl core::clone::Clone for memory_domain::LifecycleEventCursor
@@ -4835,6 +5472,8 @@ impl core::cmp::PartialOrd for memory_domain::LifecycleEventCursor
 pub fn memory_domain::LifecycleEventCursor::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
 impl core::fmt::Debug for memory_domain::LifecycleEventCursor
 pub fn memory_domain::LifecycleEventCursor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for memory_domain::LifecycleEventCursor
+pub fn memory_domain::LifecycleEventCursor::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for memory_domain::LifecycleEventCursor
 impl core::marker::StructuralPartialEq for memory_domain::LifecycleEventCursor
 impl core::marker::Forget for memory_domain::LifecycleEventCursor
@@ -4871,13 +5510,17 @@ pub fn memory_domain::LifecycleEventCursor::from(T) -> T
 pub struct memory_domain::Memory
 pub memory_domain::Memory::created_at: alloc::string::String
 pub memory_domain::Memory::current_version_id: core::option::Option<memory_domain::OpaqueId>
-pub memory_domain::Memory::lifecycle_state: memory_domain::MemoryLifecycle
 pub memory_domain::Memory::memory_id: memory_domain::OpaqueId
 pub memory_domain::Memory::memory_kind: alloc::string::String
 pub memory_domain::Memory::retention_class: alloc::string::String
 pub memory_domain::Memory::scope_refs: alloc::vec::Vec<memory_domain::ScopeRef>
 pub memory_domain::Memory::sensitivity: alloc::string::String
 pub memory_domain::Memory::updated_at: alloc::string::String
+impl memory_domain::Memory
+pub fn memory_domain::Memory::from_parts_unchecked(memory_domain::OpaqueId, alloc::string::String, alloc::vec::Vec<memory_domain::ScopeRef>, core::option::Option<memory_domain::OpaqueId>, memory_domain::MemoryLifecycle, alloc::string::String, alloc::string::String, alloc::string::String, alloc::string::String) -> Self
+pub const fn memory_domain::Memory::lifecycle_state(&self) -> memory_domain::MemoryLifecycle
+pub fn memory_domain::Memory::new(memory_domain::OpaqueId, alloc::string::String, alloc::vec::Vec<memory_domain::ScopeRef>, core::option::Option<memory_domain::OpaqueId>, memory_domain::MemoryLifecycle, alloc::string::String, alloc::string::String, alloc::string::String, alloc::string::String) -> core::result::Result<Self, memory_domain::DomainError>
+pub fn memory_domain::Memory::transition_lifecycle(&mut self, memory_domain::MemoryLifecycle) -> core::result::Result<(), memory_domain::DomainError>
 impl memory_domain::Memory
 pub fn memory_domain::Memory::validate(&self) -> core::result::Result<(), memory_domain::DomainError>
 impl core::clone::Clone for memory_domain::Memory
@@ -4983,8 +5626,17 @@ pub fn memory_domain::MemoryRef::validate(&self) -> core::result::Result<(), mem
 impl core::clone::Clone for memory_domain::MemoryRef
 pub fn memory_domain::MemoryRef::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::MemoryRef
+impl core::cmp::Ord for memory_domain::MemoryRef
+pub fn memory_domain::MemoryRef::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::MemoryRef
 pub fn memory_domain::MemoryRef::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::MemoryRef
+pub fn memory_domain::MemoryRef::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::MemoryRef> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::MemoryRef) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::MemoryRef
+pub type memory_domain::MemoryRef::Error = memory_domain::DomainError
+pub fn memory_domain::MemoryRef::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::MemoryRef
 pub fn memory_domain::MemoryRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::MemoryRef
@@ -5150,6 +5802,11 @@ impl core::cmp::PartialEq for memory_domain::OpaqueId
 pub fn memory_domain::OpaqueId::eq(&self, &Self) -> bool
 impl core::cmp::PartialOrd for memory_domain::OpaqueId
 pub fn memory_domain::OpaqueId::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::OpaqueId> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::OpaqueId) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::OpaqueId
+pub type memory_domain::OpaqueId::Error = memory_domain::DomainError
+pub fn memory_domain::OpaqueId::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::OpaqueId
 pub fn memory_domain::OpaqueId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::OpaqueId
@@ -5193,6 +5850,7 @@ pub fn memory_domain::OpaqueId::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_domain::OpaqueId where T: for<'de> serde_core::de::Deserialize<'de>
 pub struct memory_domain::PermissionEpoch(_)
 impl memory_domain::PermissionEpoch
+pub const fn memory_domain::PermissionEpoch::checked_next(self) -> core::option::Option<Self>
 pub const fn memory_domain::PermissionEpoch::new(u64) -> Self
 pub const fn memory_domain::PermissionEpoch::value(self) -> u64
 impl core::clone::Clone for memory_domain::PermissionEpoch
@@ -5206,6 +5864,8 @@ impl core::cmp::PartialOrd for memory_domain::PermissionEpoch
 pub fn memory_domain::PermissionEpoch::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
 impl core::fmt::Debug for memory_domain::PermissionEpoch
 pub fn memory_domain::PermissionEpoch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for memory_domain::PermissionEpoch
+pub fn memory_domain::PermissionEpoch::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for memory_domain::PermissionEpoch
 impl core::marker::StructuralPartialEq for memory_domain::PermissionEpoch
 impl core::marker::Forget for memory_domain::PermissionEpoch
@@ -5299,8 +5959,15 @@ pub struct memory_domain::ProvenanceGraph
 impl memory_domain::ProvenanceGraph
 pub fn memory_domain::ProvenanceGraph::add(&mut self, memory_domain::Provenance) -> core::result::Result<(), memory_domain::DomainError>
 pub fn memory_domain::ProvenanceGraph::ancestors(&self, &memory_domain::ProvenanceRef) -> core::result::Result<alloc::vec::Vec<memory_domain::ProvenanceRef>, memory_domain::DomainError>
+pub fn memory_domain::ProvenanceGraph::descendants(&self, &memory_domain::ProvenanceRef) -> core::result::Result<alloc::vec::Vec<memory_domain::ProvenanceRef>, memory_domain::DomainError>
+pub fn memory_domain::ProvenanceGraph::edge_count(&self) -> usize
+pub fn memory_domain::ProvenanceGraph::get(&self, &memory_domain::ProvenanceRef) -> core::option::Option<&memory_domain::Provenance>
+pub fn memory_domain::ProvenanceGraph::has_dangling_ancestor(&self, &memory_domain::ProvenanceRef) -> core::result::Result<bool, memory_domain::DomainError>
+pub const fn memory_domain::ProvenanceGraph::limits(&self) -> memory_domain::GraphLimits
 pub fn memory_domain::ProvenanceGraph::new() -> Self
+pub fn memory_domain::ProvenanceGraph::node_count(&self) -> usize
 pub fn memory_domain::ProvenanceGraph::shares_ancestor(&self, &memory_domain::ProvenanceRef, &memory_domain::ProvenanceRef) -> core::result::Result<bool, memory_domain::DomainError>
+pub fn memory_domain::ProvenanceGraph::with_limits(memory_domain::GraphLimits) -> Self
 impl core::clone::Clone for memory_domain::ProvenanceGraph
 pub fn memory_domain::ProvenanceGraph::clone(&self) -> Self
 impl core::default::Default for memory_domain::ProvenanceGraph
@@ -5341,6 +6008,7 @@ pub fn memory_domain::ProvenanceGraph::from(T) -> T
 pub struct memory_domain::ProvenanceRecord
 pub memory_domain::ProvenanceRecord::binding_id: alloc::string::String
 pub memory_domain::ProvenanceRecord::binding_kind: memory_domain::ProvenanceBindingKind
+pub memory_domain::ProvenanceRecord::content_digest: core::option::Option<memory_domain::ContentDigest>
 pub memory_domain::ProvenanceRecord::signature_ref: core::option::Option<alloc::string::String>
 pub memory_domain::ProvenanceRecord::signature_status: memory_domain::ProvenanceVerificationStatus
 pub memory_domain::ProvenanceRecord::source_level: memory_domain::ProvenanceSourceLevel
@@ -5359,7 +6027,7 @@ impl core::marker::StructuralPartialEq for memory_domain::ProvenanceRecord
 impl serde_core::ser::Serialize for memory_domain::ProvenanceRecord
 pub fn memory_domain::ProvenanceRecord::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for memory_domain::ProvenanceRecord
-pub fn memory_domain::ProvenanceRecord::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+pub fn memory_domain::ProvenanceRecord::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
 impl core::marker::Forget for memory_domain::ProvenanceRecord
 impl core::marker::Freeze for memory_domain::ProvenanceRecord
 impl core::marker::Move for memory_domain::ProvenanceRecord
@@ -5400,8 +6068,17 @@ pub fn memory_domain::ProvenanceRef::validate(&self) -> core::result::Result<(),
 impl core::clone::Clone for memory_domain::ProvenanceRef
 pub fn memory_domain::ProvenanceRef::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::ProvenanceRef
+impl core::cmp::Ord for memory_domain::ProvenanceRef
+pub fn memory_domain::ProvenanceRef::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::ProvenanceRef
 pub fn memory_domain::ProvenanceRef::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::ProvenanceRef
+pub fn memory_domain::ProvenanceRef::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::ProvenanceRef> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::ProvenanceRef) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::ProvenanceRef
+pub type memory_domain::ProvenanceRef::Error = memory_domain::DomainError
+pub fn memory_domain::ProvenanceRef::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::ProvenanceRef
 pub fn memory_domain::ProvenanceRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::ProvenanceRef
@@ -5443,6 +6120,55 @@ pub unsafe fn memory_domain::ProvenanceRef::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_domain::ProvenanceRef
 pub fn memory_domain::ProvenanceRef::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_domain::ProvenanceRef where T: for<'de> serde_core::de::Deserialize<'de>
+pub struct memory_domain::ReinstatementLink
+pub memory_domain::ReinstatementLink::independent_provenance_ref: memory_domain::ProvenanceRef
+pub memory_domain::ReinstatementLink::recorded_at: alloc::string::String
+pub memory_domain::ReinstatementLink::reinstated_revision_ref: memory_domain::ClaimRevisionRef
+pub memory_domain::ReinstatementLink::retracted_revision_ref: memory_domain::ClaimRevisionRef
+impl core::clone::Clone for memory_domain::ReinstatementLink
+pub fn memory_domain::ReinstatementLink::clone(&self) -> Self
+impl core::cmp::Eq for memory_domain::ReinstatementLink
+impl core::cmp::PartialEq for memory_domain::ReinstatementLink
+pub fn memory_domain::ReinstatementLink::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_domain::ReinstatementLink
+pub fn memory_domain::ReinstatementLink::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_domain::ReinstatementLink
+impl serde_core::ser::Serialize for memory_domain::ReinstatementLink
+pub fn memory_domain::ReinstatementLink::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_domain::ReinstatementLink
+pub fn memory_domain::ReinstatementLink::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for memory_domain::ReinstatementLink
+impl core::marker::Freeze for memory_domain::ReinstatementLink
+impl core::marker::Move for memory_domain::ReinstatementLink
+impl core::marker::Send for memory_domain::ReinstatementLink
+impl core::marker::Sync for memory_domain::ReinstatementLink
+impl core::marker::Unpin for memory_domain::ReinstatementLink
+impl core::marker::UnsafeUnpin for memory_domain::ReinstatementLink
+impl core::panic::unwind_safe::RefUnwindSafe for memory_domain::ReinstatementLink
+impl core::panic::unwind_safe::UnwindSafe for memory_domain::ReinstatementLink
+impl<T, U> core::convert::Into<U> for memory_domain::ReinstatementLink where U: core::convert::From<T>
+pub fn memory_domain::ReinstatementLink::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_domain::ReinstatementLink where U: core::convert::Into<T>
+pub type memory_domain::ReinstatementLink::Error = never
+pub fn memory_domain::ReinstatementLink::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_domain::ReinstatementLink where U: core::convert::TryFrom<T>
+pub type memory_domain::ReinstatementLink::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_domain::ReinstatementLink::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_domain::ReinstatementLink where T: core::clone::Clone
+pub type memory_domain::ReinstatementLink::Owned = T
+pub fn memory_domain::ReinstatementLink::clone_into(&self, &mut T)
+pub fn memory_domain::ReinstatementLink::to_owned(&self) -> T
+impl<T> core::any::Any for memory_domain::ReinstatementLink where T: 'static + ?core::marker::Sized
+pub fn memory_domain::ReinstatementLink::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_domain::ReinstatementLink where T: ?core::marker::Sized
+pub fn memory_domain::ReinstatementLink::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_domain::ReinstatementLink where T: ?core::marker::Sized
+pub fn memory_domain::ReinstatementLink::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_domain::ReinstatementLink where T: core::clone::Clone
+pub unsafe fn memory_domain::ReinstatementLink::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_domain::ReinstatementLink
+pub fn memory_domain::ReinstatementLink::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_domain::ReinstatementLink where T: for<'de> serde_core::de::Deserialize<'de>
 pub struct memory_domain::Relation
 pub memory_domain::Relation::object_ref: memory_domain::OpaqueId
 pub memory_domain::Relation::relation_id: memory_domain::OpaqueId
@@ -5602,9 +6328,11 @@ pub struct memory_domain::RelationTypeRegistry
 impl memory_domain::RelationTypeRegistry
 pub fn memory_domain::RelationTypeRegistry::contains_relation_type(&self, &str) -> bool
 pub fn memory_domain::RelationTypeRegistry::lookup(&self, &str) -> core::option::Option<&memory_domain::RelationDefinition>
+pub fn memory_domain::RelationTypeRegistry::lookup_version(&self, &str, u64) -> core::option::Option<&memory_domain::RelationDefinition>
 pub fn memory_domain::RelationTypeRegistry::new() -> Self
 pub fn memory_domain::RelationTypeRegistry::register(&mut self, u64, memory_domain::RelationDefinition) -> core::result::Result<(), memory_domain::DomainError>
 pub fn memory_domain::RelationTypeRegistry::validate_against_registry(&self, &str, &memory_domain::RelationExtension) -> core::result::Result<(), memory_domain::DomainError>
+pub fn memory_domain::RelationTypeRegistry::validate_against_version(&self, &str, u64, &memory_domain::RelationExtension) -> core::result::Result<(), memory_domain::DomainError>
 pub fn memory_domain::RelationTypeRegistry::version(&self, &str) -> core::option::Option<u64>
 impl core::clone::Clone for memory_domain::RelationTypeRegistry
 pub fn memory_domain::RelationTypeRegistry::clone(&self) -> Self
@@ -5648,6 +6376,7 @@ pub memory_domain::ScopeRef::namespace_key: alloc::string::String
 pub memory_domain::ScopeRef::scope_id: memory_domain::OpaqueId
 pub memory_domain::ScopeRef::scope_kind: memory_domain::ScopeKind
 impl memory_domain::ScopeRef
+pub fn memory_domain::ScopeRef::new(memory_domain::OpaqueId, memory_domain::ScopeKind, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, memory_domain::DomainError>
 pub fn memory_domain::ScopeRef::validate(&self) -> core::result::Result<(), memory_domain::DomainError>
 impl core::clone::Clone for memory_domain::ScopeRef
 pub fn memory_domain::ScopeRef::clone(&self) -> Self
@@ -5749,8 +6478,17 @@ pub fn memory_domain::SupersedesId::validate(&self) -> core::result::Result<(), 
 impl core::clone::Clone for memory_domain::SupersedesId
 pub fn memory_domain::SupersedesId::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::SupersedesId
+impl core::cmp::Ord for memory_domain::SupersedesId
+pub fn memory_domain::SupersedesId::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for memory_domain::SupersedesId
 pub fn memory_domain::SupersedesId::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for memory_domain::SupersedesId
+pub fn memory_domain::SupersedesId::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<memory_domain::SupersedesId> for alloc::string::String
+pub fn alloc::string::String::from(memory_domain::SupersedesId) -> Self
+impl core::convert::TryFrom<alloc::string::String> for memory_domain::SupersedesId
+pub type memory_domain::SupersedesId::Error = memory_domain::DomainError
+pub fn memory_domain::SupersedesId::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
 impl core::fmt::Debug for memory_domain::SupersedesId
 pub fn memory_domain::SupersedesId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::hash::Hash for memory_domain::SupersedesId
@@ -5793,22 +6531,26 @@ impl<T> core::convert::From<T> for memory_domain::SupersedesId
 pub fn memory_domain::SupersedesId::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_domain::SupersedesId where T: for<'de> serde_core::de::Deserialize<'de>
 pub struct memory_domain::TaintSet
-pub memory_domain::TaintSet::derived_from_untrusted: bool
-pub memory_domain::TaintSet::untrusted_source: bool
 impl memory_domain::TaintSet
 pub const fn memory_domain::TaintSet::clean() -> Self
 pub fn memory_domain::TaintSet::derived_from(impl core::iter::traits::collect::IntoIterator<Item = Self>) -> Self
+pub const fn memory_domain::TaintSet::derived_from_untrusted() -> Self
+pub const fn memory_domain::TaintSet::from_all_flags(bool, bool, bool) -> Self
+pub const fn memory_domain::TaintSet::from_flags(bool, bool) -> Self
+pub const fn memory_domain::TaintSet::is_derived_from_untrusted(self) -> bool
 pub const fn memory_domain::TaintSet::is_tainted(self) -> bool
+pub const fn memory_domain::TaintSet::is_untrusted_query_triggered(self) -> bool
+pub const fn memory_domain::TaintSet::is_untrusted_source(self) -> bool
 pub const fn memory_domain::TaintSet::merge(self, Self) -> Self
 pub fn memory_domain::TaintSet::require_untainted(self) -> core::result::Result<(), memory_domain::TaintedInputError>
+pub const fn memory_domain::TaintSet::untrusted_query_triggered() -> Self
 pub const fn memory_domain::TaintSet::untrusted_source() -> Self
+pub const fn memory_domain::TaintSet::unverified() -> Self
 impl core::clone::Clone for memory_domain::TaintSet
 pub fn memory_domain::TaintSet::clone(&self) -> Self
 impl core::cmp::Eq for memory_domain::TaintSet
 impl core::cmp::PartialEq for memory_domain::TaintSet
 pub fn memory_domain::TaintSet::eq(&self, &Self) -> bool
-impl core::default::Default for memory_domain::TaintSet
-pub fn memory_domain::TaintSet::default() -> Self
 impl core::fmt::Debug for memory_domain::TaintSet
 pub fn memory_domain::TaintSet::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for memory_domain::TaintSet
@@ -5942,6 +6684,54 @@ pub unsafe fn memory_domain::TemporalRef::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_domain::TemporalRef
 pub fn memory_domain::TemporalRef::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_domain::TemporalRef where T: for<'de> serde_core::de::Deserialize<'de>
+pub struct memory_domain::TrustedIssuerPolicy
+impl memory_domain::TrustedIssuerPolicy
+pub fn memory_domain::TrustedIssuerPolicy::allow(self, memory_domain::IssuerId) -> core::result::Result<Self, memory_domain::DomainError>
+pub fn memory_domain::TrustedIssuerPolicy::dev_baseline_attestor() -> Self
+pub fn memory_domain::TrustedIssuerPolicy::dev_baseline_decision() -> Self
+pub fn memory_domain::TrustedIssuerPolicy::new() -> Self
+pub fn memory_domain::TrustedIssuerPolicy::validate_issuer(&self, &memory_domain::IssuerId) -> core::result::Result<(), memory_domain::DomainError>
+impl core::clone::Clone for memory_domain::TrustedIssuerPolicy
+pub fn memory_domain::TrustedIssuerPolicy::clone(&self) -> Self
+impl core::cmp::Eq for memory_domain::TrustedIssuerPolicy
+impl core::cmp::PartialEq for memory_domain::TrustedIssuerPolicy
+pub fn memory_domain::TrustedIssuerPolicy::eq(&self, &Self) -> bool
+impl core::default::Default for memory_domain::TrustedIssuerPolicy
+pub fn memory_domain::TrustedIssuerPolicy::default() -> Self
+impl core::fmt::Debug for memory_domain::TrustedIssuerPolicy
+pub fn memory_domain::TrustedIssuerPolicy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_domain::TrustedIssuerPolicy
+impl core::marker::Forget for memory_domain::TrustedIssuerPolicy
+impl core::marker::Freeze for memory_domain::TrustedIssuerPolicy
+impl core::marker::Move for memory_domain::TrustedIssuerPolicy
+impl core::marker::Send for memory_domain::TrustedIssuerPolicy
+impl core::marker::Sync for memory_domain::TrustedIssuerPolicy
+impl core::marker::Unpin for memory_domain::TrustedIssuerPolicy
+impl core::marker::UnsafeUnpin for memory_domain::TrustedIssuerPolicy
+impl core::panic::unwind_safe::RefUnwindSafe for memory_domain::TrustedIssuerPolicy
+impl core::panic::unwind_safe::UnwindSafe for memory_domain::TrustedIssuerPolicy
+impl<T, U> core::convert::Into<U> for memory_domain::TrustedIssuerPolicy where U: core::convert::From<T>
+pub fn memory_domain::TrustedIssuerPolicy::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_domain::TrustedIssuerPolicy where U: core::convert::Into<T>
+pub type memory_domain::TrustedIssuerPolicy::Error = never
+pub fn memory_domain::TrustedIssuerPolicy::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_domain::TrustedIssuerPolicy where U: core::convert::TryFrom<T>
+pub type memory_domain::TrustedIssuerPolicy::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_domain::TrustedIssuerPolicy::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_domain::TrustedIssuerPolicy where T: core::clone::Clone
+pub type memory_domain::TrustedIssuerPolicy::Owned = T
+pub fn memory_domain::TrustedIssuerPolicy::clone_into(&self, &mut T)
+pub fn memory_domain::TrustedIssuerPolicy::to_owned(&self) -> T
+impl<T> core::any::Any for memory_domain::TrustedIssuerPolicy where T: 'static + ?core::marker::Sized
+pub fn memory_domain::TrustedIssuerPolicy::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_domain::TrustedIssuerPolicy where T: ?core::marker::Sized
+pub fn memory_domain::TrustedIssuerPolicy::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_domain::TrustedIssuerPolicy where T: ?core::marker::Sized
+pub fn memory_domain::TrustedIssuerPolicy::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_domain::TrustedIssuerPolicy where T: core::clone::Clone
+pub unsafe fn memory_domain::TrustedIssuerPolicy::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_domain::TrustedIssuerPolicy
+pub fn memory_domain::TrustedIssuerPolicy::from(T) -> T
 pub struct memory_domain::TypedSupersedes
 impl memory_domain::TypedSupersedes
 pub fn memory_domain::TypedSupersedes::adjudicator(&self) -> &memory_domain::ActorRef
@@ -5999,10 +6789,152 @@ pub unsafe fn memory_domain::TypedSupersedes::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_domain::TypedSupersedes
 pub fn memory_domain::TypedSupersedes::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_domain::TypedSupersedes where T: for<'de> serde_core::de::Deserialize<'de>
+pub struct memory_domain::TypedSupersedesGraph
+impl memory_domain::TypedSupersedesGraph
+pub fn memory_domain::TypedSupersedesGraph::add(&mut self, memory_domain::TypedSupersedes) -> core::result::Result<(), memory_domain::DomainError>
+pub fn memory_domain::TypedSupersedesGraph::is_empty(&self) -> bool
+pub fn memory_domain::TypedSupersedesGraph::len(&self) -> usize
+pub fn memory_domain::TypedSupersedesGraph::new() -> Self
+impl core::clone::Clone for memory_domain::TypedSupersedesGraph
+pub fn memory_domain::TypedSupersedesGraph::clone(&self) -> Self
+impl core::default::Default for memory_domain::TypedSupersedesGraph
+pub fn memory_domain::TypedSupersedesGraph::default() -> Self
+impl core::fmt::Debug for memory_domain::TypedSupersedesGraph
+pub fn memory_domain::TypedSupersedesGraph::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for memory_domain::TypedSupersedesGraph
+impl core::marker::Freeze for memory_domain::TypedSupersedesGraph
+impl core::marker::Move for memory_domain::TypedSupersedesGraph
+impl core::marker::Send for memory_domain::TypedSupersedesGraph
+impl core::marker::Sync for memory_domain::TypedSupersedesGraph
+impl core::marker::Unpin for memory_domain::TypedSupersedesGraph
+impl core::marker::UnsafeUnpin for memory_domain::TypedSupersedesGraph
+impl core::panic::unwind_safe::RefUnwindSafe for memory_domain::TypedSupersedesGraph
+impl core::panic::unwind_safe::UnwindSafe for memory_domain::TypedSupersedesGraph
+impl<T, U> core::convert::Into<U> for memory_domain::TypedSupersedesGraph where U: core::convert::From<T>
+pub fn memory_domain::TypedSupersedesGraph::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_domain::TypedSupersedesGraph where U: core::convert::Into<T>
+pub type memory_domain::TypedSupersedesGraph::Error = never
+pub fn memory_domain::TypedSupersedesGraph::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_domain::TypedSupersedesGraph where U: core::convert::TryFrom<T>
+pub type memory_domain::TypedSupersedesGraph::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_domain::TypedSupersedesGraph::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_domain::TypedSupersedesGraph where T: core::clone::Clone
+pub type memory_domain::TypedSupersedesGraph::Owned = T
+pub fn memory_domain::TypedSupersedesGraph::clone_into(&self, &mut T)
+pub fn memory_domain::TypedSupersedesGraph::to_owned(&self) -> T
+impl<T> core::any::Any for memory_domain::TypedSupersedesGraph where T: 'static + ?core::marker::Sized
+pub fn memory_domain::TypedSupersedesGraph::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_domain::TypedSupersedesGraph where T: ?core::marker::Sized
+pub fn memory_domain::TypedSupersedesGraph::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_domain::TypedSupersedesGraph where T: ?core::marker::Sized
+pub fn memory_domain::TypedSupersedesGraph::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_domain::TypedSupersedesGraph where T: core::clone::Clone
+pub unsafe fn memory_domain::TypedSupersedesGraph::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_domain::TypedSupersedesGraph
+pub fn memory_domain::TypedSupersedesGraph::from(T) -> T
+pub struct memory_domain::VerifiedAuthorizationProof
+impl memory_domain::VerifiedAuthorizationProof
+pub fn memory_domain::VerifiedAuthorizationProof::decision_id(&self) -> &memory_domain::OpaqueId
+pub const fn memory_domain::VerifiedAuthorizationProof::decision_kind(&self) -> memory_domain::AuthorizationDecisionKind
+pub fn memory_domain::VerifiedAuthorizationProof::expires_at(&self) -> core::option::Option<&str>
+pub fn memory_domain::VerifiedAuthorizationProof::issued_at(&self) -> &str
+pub fn memory_domain::VerifiedAuthorizationProof::issuer(&self) -> &memory_domain::IssuerId
+pub fn memory_domain::VerifiedAuthorizationProof::subject_digest(&self) -> &memory_domain::OpaqueId
+pub fn memory_domain::VerifiedAuthorizationProof::verify_against_policy(&memory_domain::AuthorizationDecisionRef, &memory_domain::TrustedIssuerPolicy, core::option::Option<&str>, &str) -> core::result::Result<Self, memory_domain::DomainError>
+impl core::clone::Clone for memory_domain::VerifiedAuthorizationProof
+pub fn memory_domain::VerifiedAuthorizationProof::clone(&self) -> Self
+impl core::cmp::Eq for memory_domain::VerifiedAuthorizationProof
+impl core::cmp::PartialEq for memory_domain::VerifiedAuthorizationProof
+pub fn memory_domain::VerifiedAuthorizationProof::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_domain::VerifiedAuthorizationProof
+pub fn memory_domain::VerifiedAuthorizationProof::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_domain::VerifiedAuthorizationProof
+impl core::marker::Forget for memory_domain::VerifiedAuthorizationProof
+impl core::marker::Freeze for memory_domain::VerifiedAuthorizationProof
+impl core::marker::Move for memory_domain::VerifiedAuthorizationProof
+impl core::marker::Send for memory_domain::VerifiedAuthorizationProof
+impl core::marker::Sync for memory_domain::VerifiedAuthorizationProof
+impl core::marker::Unpin for memory_domain::VerifiedAuthorizationProof
+impl core::marker::UnsafeUnpin for memory_domain::VerifiedAuthorizationProof
+impl core::panic::unwind_safe::RefUnwindSafe for memory_domain::VerifiedAuthorizationProof
+impl core::panic::unwind_safe::UnwindSafe for memory_domain::VerifiedAuthorizationProof
+impl<T, U> core::convert::Into<U> for memory_domain::VerifiedAuthorizationProof where U: core::convert::From<T>
+pub fn memory_domain::VerifiedAuthorizationProof::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_domain::VerifiedAuthorizationProof where U: core::convert::Into<T>
+pub type memory_domain::VerifiedAuthorizationProof::Error = never
+pub fn memory_domain::VerifiedAuthorizationProof::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_domain::VerifiedAuthorizationProof where U: core::convert::TryFrom<T>
+pub type memory_domain::VerifiedAuthorizationProof::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_domain::VerifiedAuthorizationProof::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_domain::VerifiedAuthorizationProof where T: core::clone::Clone
+pub type memory_domain::VerifiedAuthorizationProof::Owned = T
+pub fn memory_domain::VerifiedAuthorizationProof::clone_into(&self, &mut T)
+pub fn memory_domain::VerifiedAuthorizationProof::to_owned(&self) -> T
+impl<T> core::any::Any for memory_domain::VerifiedAuthorizationProof where T: 'static + ?core::marker::Sized
+pub fn memory_domain::VerifiedAuthorizationProof::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_domain::VerifiedAuthorizationProof where T: ?core::marker::Sized
+pub fn memory_domain::VerifiedAuthorizationProof::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_domain::VerifiedAuthorizationProof where T: ?core::marker::Sized
+pub fn memory_domain::VerifiedAuthorizationProof::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_domain::VerifiedAuthorizationProof where T: core::clone::Clone
+pub unsafe fn memory_domain::VerifiedAuthorizationProof::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_domain::VerifiedAuthorizationProof
+pub fn memory_domain::VerifiedAuthorizationProof::from(T) -> T
+pub struct memory_domain::VerifiedProvenanceRecord
+impl memory_domain::VerifiedProvenanceRecord
+pub fn memory_domain::VerifiedProvenanceRecord::binding_id(&self) -> &str
+pub const fn memory_domain::VerifiedProvenanceRecord::binding_kind(&self) -> memory_domain::ProvenanceBindingKind
+pub fn memory_domain::VerifiedProvenanceRecord::content_digest(&self) -> &memory_domain::ContentDigest
+pub const fn memory_domain::VerifiedProvenanceRecord::content_trust(&self) -> memory_domain::ContentTrust
+pub fn memory_domain::VerifiedProvenanceRecord::signature_ref(&self) -> &str
+pub const fn memory_domain::VerifiedProvenanceRecord::source_level(&self) -> memory_domain::ProvenanceSourceLevel
+pub fn memory_domain::VerifiedProvenanceRecord::source_subject(&self) -> &str
+pub fn memory_domain::VerifiedProvenanceRecord::verify(memory_domain::UnverifiedProvenanceRecord) -> core::result::Result<Self, memory_domain::ProvenanceRecordError>
+impl core::clone::Clone for memory_domain::VerifiedProvenanceRecord
+pub fn memory_domain::VerifiedProvenanceRecord::clone(&self) -> Self
+impl core::cmp::Eq for memory_domain::VerifiedProvenanceRecord
+impl core::cmp::PartialEq for memory_domain::VerifiedProvenanceRecord
+pub fn memory_domain::VerifiedProvenanceRecord::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_domain::VerifiedProvenanceRecord
+pub fn memory_domain::VerifiedProvenanceRecord::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_domain::VerifiedProvenanceRecord
+impl core::marker::Forget for memory_domain::VerifiedProvenanceRecord
+impl core::marker::Freeze for memory_domain::VerifiedProvenanceRecord
+impl core::marker::Move for memory_domain::VerifiedProvenanceRecord
+impl core::marker::Send for memory_domain::VerifiedProvenanceRecord
+impl core::marker::Sync for memory_domain::VerifiedProvenanceRecord
+impl core::marker::Unpin for memory_domain::VerifiedProvenanceRecord
+impl core::marker::UnsafeUnpin for memory_domain::VerifiedProvenanceRecord
+impl core::panic::unwind_safe::RefUnwindSafe for memory_domain::VerifiedProvenanceRecord
+impl core::panic::unwind_safe::UnwindSafe for memory_domain::VerifiedProvenanceRecord
+impl<T, U> core::convert::Into<U> for memory_domain::VerifiedProvenanceRecord where U: core::convert::From<T>
+pub fn memory_domain::VerifiedProvenanceRecord::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_domain::VerifiedProvenanceRecord where U: core::convert::Into<T>
+pub type memory_domain::VerifiedProvenanceRecord::Error = never
+pub fn memory_domain::VerifiedProvenanceRecord::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_domain::VerifiedProvenanceRecord where U: core::convert::TryFrom<T>
+pub type memory_domain::VerifiedProvenanceRecord::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_domain::VerifiedProvenanceRecord::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_domain::VerifiedProvenanceRecord where T: core::clone::Clone
+pub type memory_domain::VerifiedProvenanceRecord::Owned = T
+pub fn memory_domain::VerifiedProvenanceRecord::clone_into(&self, &mut T)
+pub fn memory_domain::VerifiedProvenanceRecord::to_owned(&self) -> T
+impl<T> core::any::Any for memory_domain::VerifiedProvenanceRecord where T: 'static + ?core::marker::Sized
+pub fn memory_domain::VerifiedProvenanceRecord::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_domain::VerifiedProvenanceRecord where T: ?core::marker::Sized
+pub fn memory_domain::VerifiedProvenanceRecord::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_domain::VerifiedProvenanceRecord where T: ?core::marker::Sized
+pub fn memory_domain::VerifiedProvenanceRecord::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_domain::VerifiedProvenanceRecord where T: core::clone::Clone
+pub unsafe fn memory_domain::VerifiedProvenanceRecord::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_domain::VerifiedProvenanceRecord
+pub fn memory_domain::VerifiedProvenanceRecord::from(T) -> T
 pub const memory_domain::CANONICAL_COMMIT_SUBJECT_VERSION: &str
 pub const memory_domain::DEV_BASELINE_ISSUER: &str
 pub const memory_domain::I_DEV_BASELINE_ATTESTOR: &str
 pub const memory_domain::I_DEV_BASELINE_ISSUER: &str
+pub const memory_domain::MAX_FORGET_FENCE_GENERATION_DIGITS: usize
+pub const memory_domain::MAX_IDENTIFIER_BYTES: usize
 pub trait memory_domain::ClaimRevisionResolver
 pub fn memory_domain::ClaimRevisionResolver::resolve_exact(&self, &memory_domain::ClaimRevisionRef) -> core::option::Option<&memory_domain::ClaimRevision>
 pub fn memory_domain::ClaimRevisionResolver::resolve_head(&self, &memory_domain::ClaimRef) -> core::option::Option<&memory_domain::ClaimRevision>
@@ -6010,9 +6942,11 @@ impl memory_domain::ClaimRevisionResolver for memory_domain::ClaimRevisionRegist
 pub fn memory_domain::ClaimRevisionRegistry::resolve_exact(&self, &memory_domain::ClaimRevisionRef) -> core::option::Option<&memory_domain::ClaimRevision>
 pub fn memory_domain::ClaimRevisionRegistry::resolve_head(&self, &memory_domain::ClaimRef) -> core::option::Option<&memory_domain::ClaimRevision>
 pub fn memory_domain::classify(&memory_domain::ClaimRevision, &memory_domain::ClaimRevision) -> memory_domain::ClaimIdentityDecision
+pub fn memory_domain::evaluate_temporal_overlap(&memory_domain::BitemporalBounds, &memory_domain::BitemporalBounds) -> core::result::Result<bool, memory_domain::DomainError>
 pub fn memory_domain::is_rfc3339_utc(&str) -> bool
 pub fn memory_domain::is_sha256_hex(&str) -> bool
 pub fn memory_domain::scope_set_contains_all(&[memory_domain::ScopeRef], &[memory_domain::ScopeRef]) -> bool
 pub fn memory_domain::scopes_intersect(&[memory_domain::ScopeRef], &[memory_domain::ScopeRef]) -> bool
 pub fn memory_domain::validate_cross_scope_reference(&[memory_domain::ScopeRef], &[memory_domain::ScopeRef], bool) -> core::result::Result<(), memory_domain::DomainError>
 pub fn memory_domain::validate_outcome_claim(&str, &[memory_domain::OpaqueId]) -> core::result::Result<(), memory_domain::DomainError>
+pub type memory_domain::UnverifiedProvenanceRecord = memory_domain::ProvenanceRecord

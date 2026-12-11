@@ -588,6 +588,50 @@ impl<T> core::clone::CloneToUninit for memory_event_store::publication_fence::Fe
 pub unsafe fn memory_event_store::publication_fence::FenceLookupError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_event_store::publication_fence::FenceLookupError
 pub fn memory_event_store::publication_fence::FenceLookupError::from(T) -> T
+pub enum memory_event_store::publication_fence::FenceVerificationError
+pub memory_event_store::publication_fence::FenceVerificationError::InvalidSignature
+pub memory_event_store::publication_fence::FenceVerificationError::MissingSignature
+pub memory_event_store::publication_fence::FenceVerificationError::UnknownKeyId
+impl core::clone::Clone for memory_event_store::publication_fence::FenceVerificationError
+pub fn memory_event_store::publication_fence::FenceVerificationError::clone(&self) -> Self
+impl core::cmp::Eq for memory_event_store::publication_fence::FenceVerificationError
+impl core::cmp::PartialEq for memory_event_store::publication_fence::FenceVerificationError
+pub fn memory_event_store::publication_fence::FenceVerificationError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_event_store::publication_fence::FenceVerificationError
+pub fn memory_event_store::publication_fence::FenceVerificationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for memory_event_store::publication_fence::FenceVerificationError
+impl core::marker::StructuralPartialEq for memory_event_store::publication_fence::FenceVerificationError
+impl core::marker::Forget for memory_event_store::publication_fence::FenceVerificationError
+impl core::marker::Freeze for memory_event_store::publication_fence::FenceVerificationError
+impl core::marker::Move for memory_event_store::publication_fence::FenceVerificationError
+impl core::marker::Send for memory_event_store::publication_fence::FenceVerificationError
+impl core::marker::Sync for memory_event_store::publication_fence::FenceVerificationError
+impl core::marker::Unpin for memory_event_store::publication_fence::FenceVerificationError
+impl core::marker::UnsafeUnpin for memory_event_store::publication_fence::FenceVerificationError
+impl core::panic::unwind_safe::RefUnwindSafe for memory_event_store::publication_fence::FenceVerificationError
+impl core::panic::unwind_safe::UnwindSafe for memory_event_store::publication_fence::FenceVerificationError
+impl<T, U> core::convert::Into<U> for memory_event_store::publication_fence::FenceVerificationError where U: core::convert::From<T>
+pub fn memory_event_store::publication_fence::FenceVerificationError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store::publication_fence::FenceVerificationError where U: core::convert::Into<T>
+pub type memory_event_store::publication_fence::FenceVerificationError::Error = never
+pub fn memory_event_store::publication_fence::FenceVerificationError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store::publication_fence::FenceVerificationError where U: core::convert::TryFrom<T>
+pub type memory_event_store::publication_fence::FenceVerificationError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store::publication_fence::FenceVerificationError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_event_store::publication_fence::FenceVerificationError where T: core::clone::Clone
+pub type memory_event_store::publication_fence::FenceVerificationError::Owned = T
+pub fn memory_event_store::publication_fence::FenceVerificationError::clone_into(&self, &mut T)
+pub fn memory_event_store::publication_fence::FenceVerificationError::to_owned(&self) -> T
+impl<T> core::any::Any for memory_event_store::publication_fence::FenceVerificationError where T: 'static + ?core::marker::Sized
+pub fn memory_event_store::publication_fence::FenceVerificationError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store::publication_fence::FenceVerificationError where T: ?core::marker::Sized
+pub fn memory_event_store::publication_fence::FenceVerificationError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store::publication_fence::FenceVerificationError where T: ?core::marker::Sized
+pub fn memory_event_store::publication_fence::FenceVerificationError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_event_store::publication_fence::FenceVerificationError where T: core::clone::Clone
+pub unsafe fn memory_event_store::publication_fence::FenceVerificationError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_event_store::publication_fence::FenceVerificationError
+pub fn memory_event_store::publication_fence::FenceVerificationError::from(T) -> T
 pub struct memory_event_store::publication_fence::FenceProjection
 pub memory_event_store::publication_fence::FenceProjection::d_fence_generation: u64
 pub memory_event_store::publication_fence::FenceProjection::i_permission_epoch: u64
@@ -631,6 +675,9 @@ impl<T> core::clone::CloneToUninit for memory_event_store::publication_fence::Fe
 pub unsafe fn memory_event_store::publication_fence::FenceProjection::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_event_store::publication_fence::FenceProjection
 pub fn memory_event_store::publication_fence::FenceProjection::from(T) -> T
+pub trait memory_event_store::publication_fence::FenceSignatureVerifier
+pub fn memory_event_store::publication_fence::FenceSignatureVerifier::verify_namespace_fence(&self, &str, &str, &str, &str, u64, u64, u64, &str) -> core::result::Result<(), memory_event_store::publication_fence::FenceVerificationError>
+pub fn memory_event_store::publication_fence::FenceSignatureVerifier::verify_target_fence(&self, &str, &str, &str, &str, &str, &str, u64, u64, u64, &str) -> core::result::Result<(), memory_event_store::publication_fence::FenceVerificationError>
 pub trait memory_event_store::publication_fence::PublicationFencePort
 pub fn memory_event_store::publication_fence::PublicationFencePort::fence_projection(&self, &str) -> core::result::Result<core::option::Option<memory_event_store::publication_fence::FenceProjection>, memory_event_store::publication_fence::FenceLookupError>
 pub mod memory_event_store::testing
@@ -1313,8 +1360,13 @@ impl<T> core::clone::CloneToUninit for memory_event_store::acceptance::ExistingA
 pub unsafe fn memory_event_store::acceptance::ExistingAcceptance::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_event_store::acceptance::ExistingAcceptance
 pub fn memory_event_store::acceptance::ExistingAcceptance::from(T) -> T
+pub const memory_event_store::MAX_IDENTIFIER_BYTES: usize
 pub trait memory_event_store::EventStore
 pub fn memory_event_store::EventStore::accept(&mut self, memory_event_store::EventEnvelope, &[memory_domain::ScopeRef]) -> core::result::Result<memory_event_store::AcceptedReceipt, memory_event_store::EventStoreError>
 pub fn memory_event_store::EventStore::replay(&mut self, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<memory_event_store::AcceptedReceipt, memory_event_store::EventStoreError>
 pub fn memory_event_store::EventStore::status(&self, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_event_store::AcceptedReceipt>, memory_event_store::EventStoreError>
 pub fn memory_event_store::decide_acceptance(&memory_event_store::EventEnvelope, &[memory_domain::ScopeRef], &[memory_event_store::acceptance::ExistingAcceptance]) -> core::result::Result<memory_event_store::acceptance::AcceptanceDecision, memory_event_store::EventStoreError>
+pub fn memory_event_store::is_disallowed_control_or_bidi(char) -> bool
+pub fn memory_event_store::validate_event_envelope(&memory_event_store::EventEnvelope) -> core::result::Result<(), memory_event_store::EventStoreError>
+pub fn memory_event_store::validate_identifier_str(&str) -> core::result::Result<(), memory_event_store::EventStoreError>
+pub fn memory_event_store::validate_scope_ref(&memory_domain::ScopeRef) -> core::result::Result<(), memory_event_store::EventStoreError>
