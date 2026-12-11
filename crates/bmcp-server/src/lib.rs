@@ -1,6 +1,7 @@
+use std::collections::HashSet;
 use std::fmt;
 use std::io::{self, Read};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
@@ -26,19 +27,24 @@ pub use memory_read::{
 };
 
 pub use transport_auth::{
-    AuthenticatedTransportIdentity, TransportAuthenticationError, TransportAuthenticator,
+    AuthenticatedTransportIdentity, ReplayGuard, TransportAuthPolicy, TransportAuthenticationError,
+    TransportAuthenticator,
 };
+
+pub use tool_catalog::{AdmissionConfig, RuntimeAdmissionController, WorkloadClass};
 
 pub const DEFAULT_MAX_CONCURRENCY: usize = 4;
 pub const DEFAULT_REQUEST_DEADLINE_MS: u64 = 5_000;
 
 const MAX_REQUEST_BYTES: usize = 1024 * 1024;
+const MAX_JSON_DEPTH: usize = 128;
 
 #[derive(Clone, Debug)]
 pub struct ServerConfig {
     pub bind_addr: String,
     pub max_concurrency: usize,
     pub request_deadline_ms: u64,
+    pub allow_non_loopback_bind: bool,
 }
 
 impl ServerConfig {
@@ -47,6 +53,7 @@ impl ServerConfig {
             bind_addr: bind_addr.into(),
             max_concurrency: DEFAULT_MAX_CONCURRENCY,
             request_deadline_ms: DEFAULT_REQUEST_DEADLINE_MS,
+            allow_non_loopback_bind: false,
         }
     }
 
@@ -57,6 +64,11 @@ impl ServerConfig {
 
     pub fn with_request_deadline_ms(mut self, ms: u64) -> Self {
         self.request_deadline_ms = ms;
+        self
+    }
+
+    pub fn with_allow_non_loopback_bind(mut self, allow: bool) -> Self {
+        self.allow_non_loopback_bind = allow;
         self
     }
 }
@@ -72,6 +84,7 @@ pub enum RequestOutcome {
 pub enum StartError {
     Bind { addr: String, source: io::Error },
     Io(io::Error),
+    InsecureConfiguration { reason: String },
 }
 
 impl fmt::Display for StartError {
@@ -81,6 +94,9 @@ impl fmt::Display for StartError {
                 write!(f, "failed to bind BMCP server to {addr}: {source}")
             }
             Self::Io(source) => write!(f, "BMCP server I/O error: {source}"),
+            Self::InsecureConfiguration { reason } => {
+                write!(f, "insecure BMCP server configuration: {reason}")
+            }
         }
     }
 }
@@ -89,6 +105,7 @@ impl std::error::Error for StartError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Bind { source, .. } | Self::Io(source) => Some(source),
+            Self::InsecureConfiguration { .. } => None,
         }
     }
 }
@@ -113,6 +130,14 @@ pub enum TestServerEvent {
     RequestDeadlineStarted(std::time::Instant),
 }
 
+#[derive(Clone)]
+struct ProductionTcpWiring {
+    authenticator: Arc<dyn TransportAuthenticator>,
+    memory_port: Arc<dyn MemoryReadPort>,
+    auth_policy: Arc<TransportAuthPolicy>,
+    admission: Arc<RuntimeAdmissionController>,
+}
+
 impl RunningServer {
     pub fn start(config: ServerConfig) -> Result<Self, StartError> {
         Self::start_with_tools_list_hash_enforcement(config, false)
@@ -122,7 +147,26 @@ impl RunningServer {
         config: ServerConfig,
         enforce: bool,
     ) -> Result<Self, StartError> {
-        Self::start_inner(config, enforce, None)
+        Self::start_inner(config, enforce, None, None)
+    }
+
+    /// Starts a zero-trust production BMCP server over TCP with transport
+    /// authentication, read-only SQLite memory read port, tools-list hash
+    /// enforcement, anti-enumeration catalog, and P0–P3/CoDel admission control.
+    pub fn start_with_production_composition(
+        config: ServerConfig,
+        authenticator: Arc<dyn TransportAuthenticator>,
+        memory_port: Arc<dyn MemoryReadPort>,
+        auth_policy: Arc<TransportAuthPolicy>,
+        admission: Arc<RuntimeAdmissionController>,
+    ) -> Result<Self, StartError> {
+        let wiring = ProductionTcpWiring {
+            authenticator,
+            memory_port,
+            auth_policy,
+            admission,
+        };
+        Self::start_inner(config, true, None, Some(wiring))
     }
 
     /// Starts a server that reports [`TestServerEvent`] on `receiver`.
@@ -133,7 +177,7 @@ impl RunningServer {
         config: ServerConfig,
     ) -> Result<(Self, Receiver<TestServerEvent>), StartError> {
         let (sender, receiver) = mpsc::channel();
-        let server = Self::start_inner(config, false, Some(sender))?;
+        let server = Self::start_inner(config, false, Some(sender), None)?;
         Ok((server, receiver))
     }
 
@@ -141,13 +185,52 @@ impl RunningServer {
         config: ServerConfig,
         enforce: bool,
         observer: Option<Sender<TestServerEvent>>,
+        wiring: Option<ProductionTcpWiring>,
     ) -> Result<Self, StartError> {
+        if let Ok(parsed_addr) = config.bind_addr.parse::<SocketAddr>() {
+            if !parsed_addr.ip().is_loopback() {
+                if !config.allow_non_loopback_bind {
+                    return Err(StartError::InsecureConfiguration {
+                        reason: format!(
+                            "refusing non-loopback bind {} when allow_non_loopback_bind is false",
+                            config.bind_addr
+                        ),
+                    });
+                }
+                if wiring.is_none() {
+                    return Err(StartError::InsecureConfiguration {
+                        reason: format!(
+                            "refusing non-loopback bind {} without a TransportAuthenticator",
+                            config.bind_addr
+                        ),
+                    });
+                }
+            }
+        }
+
         let listener = TcpListener::bind(&config.bind_addr).map_err(|source| StartError::Bind {
             addr: config.bind_addr.clone(),
             source,
         })?;
 
         let local_addr = listener.local_addr().map_err(StartError::Io)?;
+        if !local_addr.ip().is_loopback() {
+            if !config.allow_non_loopback_bind {
+                return Err(StartError::InsecureConfiguration {
+                    reason: format!(
+                        "refusing resolved non-loopback bind {local_addr} when allow_non_loopback_bind is false"
+                    ),
+                });
+            }
+            if wiring.is_none() {
+                return Err(StartError::InsecureConfiguration {
+                    reason: format!(
+                        "refusing resolved non-loopback bind {local_addr} without a TransportAuthenticator"
+                    ),
+                });
+            }
+        }
+
         listener.set_nonblocking(true).map_err(StartError::Io)?;
 
         let shutdown = Arc::new(AtomicBool::new(false));
@@ -166,6 +249,7 @@ impl RunningServer {
                     request_deadline_ms,
                     enforce,
                     observer,
+                    wiring,
                 );
             })
             .map_err(StartError::Io)?;
@@ -211,11 +295,14 @@ fn accept_loop(
     request_deadline_ms: u64,
     enforce_tools_list_hash: bool,
     observer: Option<Sender<TestServerEvent>>,
+    wiring: Option<ProductionTcpWiring>,
 ) {
     let active = Arc::new(AtomicUsize::new(0));
     let mut workers: Vec<JoinHandle<()>> = Vec::new();
 
     while !shutdown.load(Ordering::Acquire) {
+        workers.retain(|handle| !handle.is_finished());
+
         if active.load(Ordering::Acquire) >= max_concurrency {
             thread::sleep(Duration::from_millis(5));
             continue;
@@ -241,6 +328,7 @@ fn accept_loop(
                 let worker_active = Arc::clone(&active);
                 let worker_deadline_ms = request_deadline_ms;
                 let worker_observer = observer.clone();
+                let worker_wiring = wiring.clone();
 
                 match thread::Builder::new()
                     .name("bmcp-server-client".to_owned())
@@ -254,6 +342,7 @@ fn accept_loop(
                             worker_deadline_ms,
                             enforce_tools_list_hash,
                             worker_observer,
+                            worker_wiring,
                         );
                     }) {
                     Ok(handle) => workers.push(handle),
@@ -298,6 +387,7 @@ fn handle_connection(
     request_deadline_ms: u64,
     enforce_tools_list_hash: bool,
     observer: Option<Sender<TestServerEvent>>,
+    wiring: Option<ProductionTcpWiring>,
 ) {
     let timeout = Duration::from_millis(request_deadline_ms);
     let deadline = match std::time::Instant::now().checked_add(timeout) {
@@ -356,16 +446,42 @@ fn handle_connection(
         body.truncate(newline);
     }
 
-    let outcome =
-        handle_request_body_with_policy(&body, request_deadline_ms, enforce_tools_list_hash);
+    let outcome = if let Some(wiring) = wiring {
+        // Out-of-band transport credential prefix: `AUTH <credential>\t<json-rpc>`
+        // Credentials are stripped before JSON-RPC parsing so they never enter params.
+        let (credential, json_body): (&[u8], &[u8]) =
+            if let Some(rest) = body.strip_prefix(b"AUTH ") {
+                match rest.iter().position(|b| *b == b'\t') {
+                    Some(tab) => (&rest[..tab], &rest[tab + 1..]),
+                    None => (b"", body.as_slice()),
+                }
+            } else {
+                (b"", body.as_slice())
+            };
+        handle_request_body_with_production_wiring(
+            json_body,
+            request_deadline_ms,
+            credential,
+            wiring.authenticator.as_ref(),
+            wiring.auth_policy.as_ref(),
+            Some(wiring.memory_port.as_ref()),
+            Some(wiring.admission.as_ref()),
+        )
+    } else {
+        handle_request_body_with_policy(&body, request_deadline_ms, enforce_tools_list_hash)
+    };
 
     if let RequestOutcome::Responded { body } = outcome {
-        let _ = response_writer::write_response_until(
+        if response_writer::write_response_until(
             &mut stream,
             body.as_bytes(),
             deadline,
             std::time::Instant::now,
-        );
+        )
+        .is_err()
+        {
+            let _ = stream.shutdown(Shutdown::Both);
+        }
     }
 }
 
@@ -417,13 +533,81 @@ pub fn handle_request_body_with_transport_authenticator_and_memory_port(
 ) -> RequestOutcome {
     let caller = transport_auth::authenticate(authenticator, credential)
         .map(tool_catalog::AuthenticatedCaller::from_transport);
+    let catalog = tools_catalog();
 
     handle_request_body_with_deadline_catalog_caller_and_memory_port(
         body,
         DEFAULT_REQUEST_DEADLINE_MS,
-        None,
+        Some(&catalog),
         caller.as_ref(),
         memory_port,
+    )
+}
+
+/// Zero-trust production request handler enforcing `TransportAuthPolicy`,
+/// `APPROVED_TOOLS_CATALOG_SHA256`, anti-enumeration catalog visibility,
+/// and optional P0–P3/CoDel admission control.
+pub fn handle_request_body_with_production_policy(
+    body: &[u8],
+    request_deadline_ms: u64,
+    credential: &[u8],
+    authenticator: &dyn TransportAuthenticator,
+    auth_policy: &TransportAuthPolicy,
+    memory_port: Option<&dyn memory_read::MemoryReadPort>,
+) -> RequestOutcome {
+    handle_request_body_with_production_wiring(
+        body,
+        request_deadline_ms,
+        credential,
+        authenticator,
+        auth_policy,
+        memory_port,
+        None,
+    )
+}
+
+/// Zero-trust production request handler with explicit admission controller.
+pub fn handle_request_body_with_admission(
+    body: &[u8],
+    request_deadline_ms: u64,
+    credential: &[u8],
+    authenticator: &dyn TransportAuthenticator,
+    auth_policy: &TransportAuthPolicy,
+    memory_port: Option<&dyn memory_read::MemoryReadPort>,
+    admission: &RuntimeAdmissionController,
+) -> RequestOutcome {
+    handle_request_body_with_production_wiring(
+        body,
+        request_deadline_ms,
+        credential,
+        authenticator,
+        auth_policy,
+        memory_port,
+        Some(admission),
+    )
+}
+
+fn handle_request_body_with_production_wiring(
+    body: &[u8],
+    request_deadline_ms: u64,
+    credential: &[u8],
+    authenticator: &dyn TransportAuthenticator,
+    auth_policy: &TransportAuthPolicy,
+    memory_port: Option<&dyn memory_read::MemoryReadPort>,
+    admission: Option<&RuntimeAdmissionController>,
+) -> RequestOutcome {
+    let caller = transport_auth::authenticate_with_policy(authenticator, credential, auth_policy)
+        .map(tool_catalog::AuthenticatedCaller::from_transport);
+    let catalog = tools_catalog();
+
+    handle_request_body_full(
+        body,
+        request_deadline_ms,
+        Some(&catalog),
+        caller.as_ref(),
+        memory_port,
+        admission,
+        true,
     )
 }
 
@@ -459,6 +643,26 @@ fn handle_request_body_with_deadline_catalog_caller_and_memory_port(
     caller: Option<&tool_catalog::AuthenticatedCaller>,
     memory_port: Option<&dyn MemoryReadPort>,
 ) -> RequestOutcome {
+    handle_request_body_full(
+        body,
+        request_deadline_ms,
+        catalog,
+        caller,
+        memory_port,
+        None,
+        false,
+    )
+}
+
+fn handle_request_body_full(
+    body: &[u8],
+    request_deadline_ms: u64,
+    catalog: Option<&str>,
+    caller: Option<&tool_catalog::AuthenticatedCaller>,
+    memory_port: Option<&dyn MemoryReadPort>,
+    admission: Option<&RuntimeAdmissionController>,
+    anti_enumeration: bool,
+) -> RequestOutcome {
     let request = match parse_request(body) {
         Ok(request) => request,
         Err(reason) => return RequestOutcome::Rejected { reason },
@@ -472,6 +676,14 @@ fn handle_request_body_with_deadline_catalog_caller_and_memory_port(
             };
         }
     };
+
+    // JSON-RPC 2.0 notifications (e.g. `notifications/cancelled`) carry no `id`
+    // and must not produce a response frame.
+    if method == "notifications/cancelled" && request.id_raw.is_none() {
+        return RequestOutcome::Unknown {
+            reason: "cancellation notification acknowledged".to_owned(),
+        };
+    }
 
     if let Some(probe_ms) = request.deadline_probe_ms {
         if probe_ms > request_deadline_ms {
@@ -504,7 +716,11 @@ fn handle_request_body_with_deadline_catalog_caller_and_memory_port(
             ),
         },
         "tools/list" => {
-            let catalog = catalog.map(str::to_owned).unwrap_or_else(tools_catalog);
+            let catalog = if anti_enumeration {
+                tool_catalog::phase1_tools_json_for_caller(caller)
+            } else {
+                catalog.map(str::to_owned).unwrap_or_else(tools_catalog)
+            };
             RequestOutcome::Responded {
                 body: format!(
                     "{{\"jsonrpc\":\"2.0\",\"id\":{id},\"result\":{{\"tools\":{catalog}}}}}"
@@ -516,6 +732,8 @@ fn handle_request_body_with_deadline_catalog_caller_and_memory_port(
             request.params_range.map(|(s, e)| &body[s..e]),
             caller,
             memory_port,
+            admission,
+            anti_enumeration,
         ),
         _ => RequestOutcome::Responded {
             body: format!(
@@ -554,6 +772,8 @@ fn handle_tool_call(
     params: Option<&[u8]>,
     caller: Option<&tool_catalog::AuthenticatedCaller>,
     memory_port: Option<&dyn MemoryReadPort>,
+    admission: Option<&RuntimeAdmissionController>,
+    anti_enumeration: bool,
 ) -> RequestOutcome {
     let params = match params {
         Some(params) => params,
@@ -567,7 +787,14 @@ fn handle_tool_call(
 
     let arguments = object_value(params, "arguments");
 
-    match tool_catalog::dispatch_with_memory_port(&name, arguments, caller, memory_port) {
+    match tool_catalog::dispatch_with_options(
+        &name,
+        arguments,
+        caller,
+        memory_port,
+        admission,
+        anti_enumeration,
+    ) {
         Ok(result) => tool_result(id, &result.text, result.is_error),
         Err(tool_catalog::ToolError::UnknownTool) => {
             invalid_params(id, &format!("unknown tool: {name}"))
@@ -575,7 +802,7 @@ fn handle_tool_call(
         Err(tool_catalog::ToolError::InvalidArguments { detail }) => {
             invalid_params(id, &format!("invalid arguments for tool {name}: {detail}"))
         }
-        Err(error) => tool_result(id, &format!("{{\"error\":\"{}\"}}", error.code()), true),
+        Err(error) => tool_result(id, &error.to_tool_error_json(), true),
     }
 }
 
@@ -613,9 +840,15 @@ fn object_value<'a>(object: &'a [u8], key: &str) -> Option<&'a [u8]> {
         return None;
     }
 
+    let mut seen_keys = HashSet::new();
+    let mut matched: Option<&'a [u8]> = None;
+
     loop {
         parser.skip_whitespace();
         let current = parser.parse_string().ok()?;
+        if !seen_keys.insert(current.clone()) {
+            return None;
+        }
         parser.skip_whitespace();
         parser.expect(b':').ok()?;
         parser.skip_whitespace();
@@ -625,13 +858,14 @@ fn object_value<'a>(object: &'a [u8], key: &str) -> Option<&'a [u8]> {
         let end = parser.position;
 
         if current == key {
-            return Some(&object[start..end]);
+            matched = Some(&object[start..end]);
         }
 
         parser.skip_whitespace();
 
         match parser.peek() {
             Some(b',') => parser.position += 1,
+            Some(b'}') => return matched,
             _ => return None,
         }
     }
@@ -698,9 +932,13 @@ fn parse_request(body: &[u8]) -> Result<ParsedRequest, String> {
     if parser.peek() == Some(b'}') {
         parser.position += 1;
     } else {
+        let mut seen_keys = HashSet::new();
         loop {
             parser.skip_whitespace();
             let key = parser.parse_string()?;
+            if !seen_keys.insert(key.clone()) {
+                return Err(format!("duplicate key in JSON-RPC request: {key}"));
+            }
             parser.skip_whitespace();
             parser.expect(b':')?;
             parser.skip_whitespace();
@@ -777,10 +1015,14 @@ fn parse_deadline_probe(params: &[u8]) -> Result<Option<u64>, String> {
     }
 
     let mut result = None;
+    let mut seen_keys = HashSet::new();
 
     loop {
         parser.skip_whitespace();
         let key = parser.parse_string()?;
+        if !seen_keys.insert(key.clone()) {
+            return Err(format!("duplicate key in JSON-RPC params: {key}"));
+        }
         parser.skip_whitespace();
         parser.expect(b':')?;
         parser.skip_whitespace();
@@ -816,11 +1058,16 @@ fn parse_deadline_probe(params: &[u8]) -> Result<Option<u64>, String> {
 struct JsonParser<'a> {
     bytes: &'a [u8],
     position: usize,
+    depth: usize,
 }
 
 impl<'a> JsonParser<'a> {
     fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, position: 0 }
+        Self {
+            bytes,
+            position: 0,
+            depth: 0,
+        }
     }
 
     fn peek(&self) -> Option<u8> {
@@ -1010,11 +1257,16 @@ impl<'a> JsonParser<'a> {
                 Ok(())
             }
             Some(b'{') => {
+                self.depth += 1;
+                if self.depth > MAX_JSON_DEPTH {
+                    return Err("JSON nesting depth exceeds maximum allowed".to_owned());
+                }
                 self.position += 1;
                 self.skip_whitespace();
 
                 if self.peek() == Some(b'}') {
                     self.position += 1;
+                    self.depth -= 1;
                     return Ok(());
                 }
 
@@ -1030,6 +1282,7 @@ impl<'a> JsonParser<'a> {
                         Some(b',') => self.position += 1,
                         Some(b'}') => {
                             self.position += 1;
+                            self.depth -= 1;
                             return Ok(());
                         }
                         _ => {
@@ -1039,11 +1292,16 @@ impl<'a> JsonParser<'a> {
                 }
             }
             Some(b'[') => {
+                self.depth += 1;
+                if self.depth > MAX_JSON_DEPTH {
+                    return Err("JSON nesting depth exceeds maximum allowed".to_owned());
+                }
                 self.position += 1;
                 self.skip_whitespace();
 
                 if self.peek() == Some(b']') {
                     self.position += 1;
+                    self.depth -= 1;
                     return Ok(());
                 }
 
@@ -1055,6 +1313,7 @@ impl<'a> JsonParser<'a> {
                         Some(b',') => self.position += 1,
                         Some(b']') => {
                             self.position += 1;
+                            self.depth -= 1;
                             return Ok(());
                         }
                         _ => {

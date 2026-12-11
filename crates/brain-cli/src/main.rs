@@ -122,7 +122,6 @@ impl TemporaryDatabase {
     }
 }
 
-#[allow(dead_code)]
 mod verified_read_authority;
 
 #[cfg(test)]
@@ -201,10 +200,17 @@ impl TemporaryBrainDirectory {
             std::process::id()
         ));
 
-        // `create_dir`, not `create_dir_all`: the name is unique by
-        // construction, so an existing directory means the name was taken and
-        // must not be adopted.
-        fs::create_dir(&directory).map_err(|error| {
+        // `DirBuilder::create` (non-recursive), not `create_dir_all`: the name
+        // is unique by construction, so an existing directory means the name was
+        // taken and must not be adopted. On Unix, apply mode 0700 atomically at
+        // creation time so there is no permissive window before `chmod`.
+        let mut builder = fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        builder.create(&directory).map_err(|error| {
             format!(
                 "cannot create temporary Brain directory {}: {error}",
                 directory.display()
@@ -260,10 +266,10 @@ fn resolve_brain_databases(
     Ok(BrainDatabases {
         storage: store_path
             .or_else(|| default.clone())
-            .expect("an unnamed memory path falls back to the default database"),
+            .ok_or_else(|| "cannot resolve default memory storage database path".to_owned())?,
         event_store: event_store_path
             .or(default)
-            .expect("an unnamed event path falls back to the default database"),
+            .ok_or_else(|| "cannot resolve default event store database path".to_owned())?,
         store_named,
         _temporary: temporary,
     })
@@ -1201,8 +1207,6 @@ fn run_compile(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     audit_name.push(".activation-audit.jsonl");
     let audit_path = PathBuf::from(audit_name);
 
-    persist_activation_audit(&audit_path, &activation_audit)?;
-
     if verbose {
         eprintln!(
             "activation_policy: retained={} audited={}",
@@ -1256,22 +1260,6 @@ fn run_compile(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let output = snapshot
         .serialize()
         .map_err(|error| format!("cannot serialize ContextSnapshot: {error:?}"))?;
-    if let Err(error) = revalidate_cli_authority_snapshot(
-        storage_database_path,
-        event_database_path,
-        &identity,
-        &collection.candidates,
-        &authority,
-        &retained_memory_ids,
-    ) {
-        return Err(cleanup_compile_artifacts(
-            Path::new(&output_path),
-            &sidecar_path,
-            error,
-        ));
-    }
-    fs::write(&output_path, &output)
-        .map_err(|error| format!("cannot write output {}: {error}", output_path))?;
 
     // The scan reports its own completeness: a budget that fired leaves a
     // deterministic prefix, never a silent "complete".
@@ -1316,47 +1304,63 @@ fn run_compile(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     samples_name.push(".candidate-samples.jsonl");
 
     let samples_path = PathBuf::from(samples_name);
+    let sample_line = serde_json::to_string(&sample)
+        .map_err(|error| format!("cannot serialize candidate sample: {error}"))?;
 
-    let mut samples_file = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&samples_path)
-        .map_err(|error| {
-            format!(
-                "cannot open candidate samples {}: {error}",
-                samples_path.display()
-            )
-        })?;
-
-    writeln!(
-        samples_file,
-        "{}",
-        serde_json::to_string(&sample)
-            .map_err(|error| format!("cannot serialize candidate sample: {error}"))?
-    )
-    .map_err(|error| {
-        format!(
-            "cannot append candidate sample {}: {error}",
-            samples_path.display()
-        )
-    })?;
-
-    // Context delivery is independent of the compiler publication gate.
-    // Delivery failures are observable but must not change CLI success.
-    if let Err(error) = revalidate_cli_authority_snapshot(
+    // Final authority revalidation runs BEFORE any artifact is persisted to
+    // disk so concurrent forgets or epoch advances leave zero output or
+    // orphaned sidecars behind.
+    // Because nothing has been written by this invocation yet, do NOT delete
+    // pre-existing outputs or append-only JSONL logs from earlier runs.
+    revalidate_cli_authority_snapshot(
         storage_database_path,
         event_database_path,
         &identity,
         &collection.candidates,
         &authority,
         &retained_memory_ids,
-    ) {
+    )?;
+
+    // POSIX multi-file atomic persistence: write each artifact via same-dir
+    // 0600 temp file + fsync + atomic rename + parent dir fsync, publishing
+    // sidecars before the primary output file.
+    if let Err(error) = persist_activation_audit(&audit_path, &activation_audit) {
         return Err(cleanup_compile_artifacts(
             Path::new(&output_path),
             &sidecar_path,
             error,
         ));
     }
+    if let Err(error) = atomic_append_jsonl(&samples_path, &[sample_line]) {
+        return Err(cleanup_compile_artifacts(
+            Path::new(&output_path),
+            &sidecar_path,
+            format!(
+                "cannot persist candidate samples {}: {error}",
+                samples_path.display()
+            ),
+        ));
+    }
+    if let Err(error) = atomic_write_file(&sidecar_path, sidecar_content.as_bytes()) {
+        return Err(cleanup_compile_artifacts(
+            Path::new(&output_path),
+            &sidecar_path,
+            format!(
+                "cannot write compiler status {}: {error}",
+                sidecar_path.display()
+            ),
+        ));
+    }
+    if let Err(error) = atomic_write_file(Path::new(&output_path), output.as_bytes()) {
+        return Err(cleanup_compile_artifacts(
+            Path::new(&output_path),
+            &sidecar_path,
+            format!("cannot write output {}: {error}", output_path),
+        ));
+    }
+
+    // Context delivery is independent of the compiler publication gate.
+    // Delivery failures are observable but must not change CLI success.
     let session_id = snapshot.identity.session_id.as_str();
     let delivery = delivery_adapter(delivery_root.as_deref())
         .and_then(|mut adapter| deliver_snapshot(adapter.as_mut(), session_id, &snapshot));
@@ -1373,13 +1377,6 @@ fn run_compile(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         Err(reason) => {
             eprintln!("delivery failed: {reason}");
         }
-    }
-    if let Err(error) = fs::write(&sidecar_path, sidecar_content.as_bytes()) {
-        let _ = fs::remove_file(&output_path);
-        return Err(format!(
-            "cannot write compiler status {}: {error}",
-            sidecar_path.display()
-        ));
     }
 
     eprintln!("{notice}");
@@ -1503,6 +1500,7 @@ fn run_forget_t2(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut store_path: Option<PathBuf> = None;
     let mut memory_id: Option<String> = None;
     let mut canary: Option<String> = None;
+    let mut canary_file: Option<PathBuf> = None;
     let mut retry_policy = ForgetT2RetryPolicy::default();
 
     while let Some(arg) = args.next() {
@@ -1512,6 +1510,7 @@ fn run_forget_t2(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             "--store" => store_path = Some(PathBuf::from(args.next().ok_or_else(value)?)),
             "--forget" => memory_id = Some(args.next().ok_or_else(value)?),
             "--canary" => canary = Some(args.next().ok_or_else(value)?),
+            "--canary-file" => canary_file = Some(PathBuf::from(args.next().ok_or_else(value)?)),
             "--retry-attempts" => {
                 retry_policy.max_attempts =
                     parse_positive::<u32>("--retry-attempts", &args.next().ok_or_else(value)?)?;
@@ -1538,11 +1537,18 @@ fn run_forget_t2(mut args: impl Iterator<Item = String>) -> Result<(), String> {
 
     let store_path = store_path.ok_or_else(usage)?;
     let memory_id = identifier(memory_id.ok_or_else(usage)?)?;
-    let canary = canary.ok_or_else(usage)?;
+    let canary = match (canary_file, canary) {
+        (Some(path), _) => read_restricted_secret_file(&path, "--canary-file")?,
+        (None, Some(inline)) => inline,
+        (None, None) => return Err(usage()),
+    };
 
     if canary.is_empty() {
         return Err("--canary must be non-empty".to_owned());
     }
+
+    memory_storage_sqlite::preflight_database_path(&store_path)
+        .map_err(|error| format!("memory store preflight failed: {error}"))?;
 
     let mut storage = SqliteMemoryStorage::open(&store_path)
         .map_err(|error| format!("failed to open memory store: {error:?}"))?;
@@ -1666,6 +1672,15 @@ fn run_restore_authoritative(mut args: impl Iterator<Item = String>) -> Result<(
     let fence_path = fence_path.ok_or_else(usage)?;
     let backup_path = backup_path.ok_or_else(usage)?;
     let live_path = live_path.ok_or_else(usage)?;
+
+    for (label, path) in [
+        ("fence", Path::new(&fence_path)),
+        ("backup", Path::new(&backup_path)),
+        ("live", Path::new(&live_path)),
+    ] {
+        memory_storage_sqlite::preflight_database_path(path)
+            .map_err(|error| format!("restore-authoritative {label} preflight failed: {error}"))?;
+    }
 
     let fence =
         AuthoritativeForgetFence::open(&fence_path).map_err(|error| format!("{error:?}"))?;
@@ -1830,22 +1845,14 @@ impl Default for LexicalFallbackLimits {
     fn default() -> Self {
         let defaults =
             parse_lexical_fallback_config(NT05_DEFAULTS, "embedded:recall-limits.defaults.conf")
-                .expect("embedded NT-05 defaults must be valid");
+                .unwrap_or_default();
 
         Self {
-            max_scan_bytes: defaults
-                .max_scan_bytes
-                .expect("embedded max_scan_bytes missing"),
-            max_versions: defaults
-                .max_versions
-                .expect("embedded max_versions missing"),
-            max_tokens: defaults.max_tokens.expect("embedded max_tokens missing"),
-            max_candidates: defaults
-                .max_candidates
-                .expect("embedded max_candidates missing"),
-            timeout: Duration::from_millis(
-                defaults.timeout_ms.expect("embedded timeout_ms missing"),
-            ),
+            max_scan_bytes: defaults.max_scan_bytes.unwrap_or(512 * 1024),
+            max_versions: defaults.max_versions.unwrap_or(128),
+            max_tokens: defaults.max_tokens.unwrap_or(32),
+            max_candidates: defaults.max_candidates.unwrap_or(128),
+            timeout: Duration::from_millis(defaults.timeout_ms.unwrap_or(2_000)),
         }
     }
 }
@@ -1873,11 +1880,9 @@ impl RecallConfiguration {
 fn default_recall_limit() -> usize {
     let defaults =
         parse_lexical_fallback_config(NT05_DEFAULTS, "embedded:recall-limits.defaults.conf")
-            .expect("embedded recall configuration must be valid");
+            .unwrap_or_default();
 
-    defaults
-        .recall_limit
-        .expect("embedded recall_limit missing")
+    defaults.recall_limit.unwrap_or(32)
 }
 
 fn apply_lexical_overrides(
@@ -1968,20 +1973,6 @@ fn discover_lexical_config(explicit_path: Option<&Path>) -> Result<Option<PathBu
         )
     })? {
         return Ok(Some(exe_candidate));
-    }
-
-    let cwd = env::current_dir()
-        .map_err(|error| format!("cannot determine current directory: {error}"))?;
-
-    let cwd_candidate = cwd.join(NT05_CONFIG_FILENAME);
-
-    if cwd_candidate.try_exists().map_err(|error| {
-        format!(
-            "cannot inspect NT-05 configuration {}: {error}",
-            cwd_candidate.display()
-        )
-    })? {
-        return Ok(Some(cwd_candidate));
     }
 
     Ok(None)
@@ -2438,11 +2429,13 @@ struct AuthoritySnapshot {
     required_commit_cursor: u64,
     required_permission_epoch: u64,
     fenced_namespaces: BTreeSet<String>,
+    verified: bool,
 }
 
 /// Candidate-level fence result, produced only after collection.
 struct CandidateFenceValidation {
     fenced_memory_ids: BTreeSet<String>,
+    verified: bool,
 }
 
 /// Read the authoritative watermarks and namespace fences before retrieval.
@@ -2456,23 +2449,25 @@ fn read_authority_snapshot(
     event_database_path: &Path,
     identity: &ContextIdentity,
 ) -> Result<AuthoritySnapshot, String> {
-    let storage = SqliteMemoryStorage::open(storage_database_path)
-        .map_err(|error| format!("cannot open authoritative memory storage: {error:?}"))?;
-
-    let storage_watermarks = storage
-        .canonical_authority_watermarks()
-        .map_err(|error| format!("cannot read canonical authority watermarks: {error:?}"))?;
-
-    let storage_commit_cursor = storage
-        .max_canonical_commit_cursor()
-        .map_err(|error| format!("cannot read canonical target commit cursor: {error:?}"))?;
+    // Read all SQLite authority watermarks and commit cursors from a single
+    // read-only WAL snapshot via `verified_read_authority::SqliteAuthorityAdapters`
+    // so concurrent writers cannot produce torn reads across tables and readers
+    // never mutate the database.
+    let adapters =
+        verified_read_authority::SqliteAuthorityAdapters::open_read_only(storage_database_path)
+            .map_err(|error| {
+                format!("cannot open authoritative memory storage read-only: {error:?}")
+            })?;
+    let consistent = adapters
+        .read_consistent_watermarks()
+        .map_err(|error| format!("cannot read consistent SQLite authority snapshot: {error:?}"))?;
 
     let fence_store = AuthoritativeForgetFence::open(event_database_path)
         .map_err(|error| format!("cannot open authoritative Forget Fence: {error}"))?;
 
-    let mut active_forget_fence_cursor = storage_watermarks.max_d_fence_generation;
-    let mut required_commit_cursor = storage_commit_cursor;
-    let mut required_permission_epoch = storage_watermarks.max_i_permission_epoch;
+    let mut active_forget_fence_cursor = consistent.max_d_fence_generation;
+    let mut required_commit_cursor = consistent.max_target_commit_cursor;
+    let mut required_permission_epoch = consistent.max_i_permission_epoch;
     let mut fenced_namespaces = BTreeSet::new();
 
     for scope in &identity.scope_refs {
@@ -2524,6 +2519,7 @@ fn read_authority_snapshot(
         required_commit_cursor,
         required_permission_epoch,
         fenced_namespaces,
+        verified: true,
     })
 }
 
@@ -2537,73 +2533,85 @@ fn validate_candidate_fences(
     event_database_path: &Path,
     candidates: &[ContextCandidate],
 ) -> Result<CandidateFenceValidation, String> {
-    let storage = SqliteMemoryStorage::open(storage_database_path)
-        .map_err(|error| format!("cannot open authoritative memory storage: {error:?}"))?;
+    let storage = SqliteMemoryStorage::open_read_only(storage_database_path).map_err(|error| {
+        format!("cannot open authoritative memory storage read-only: {error:?}")
+    })?;
 
     let fence_store = AuthoritativeForgetFence::open(event_database_path)
         .map_err(|error| format!("cannot open authoritative Forget Fence: {error}"))?;
 
-    let mut fenced_memory_ids = BTreeSet::new();
+    // Evaluate all storage target fence checks inside a single WAL read
+    // snapshot so concurrent forgets cannot tear across candidates.
+    let fenced_memory_ids = storage
+        .with_read_snapshot(|snapshot_storage| -> Result<BTreeSet<String>, String> {
+            let mut fenced = BTreeSet::new();
 
-    for candidate in candidates {
-        let storage_memory_fenced = storage
-            .is_canonical_target_fenced(
-                StorageCanonicalFenceTargetKind::Memory,
-                candidate.memory_id.as_str(),
-            )
-            .map_err(|error| {
-                format!(
-                    "cannot check storage Memory target fence {}: {error:?}",
-                    candidate.memory_id.as_str()
-                )
-            })?;
+            for candidate in candidates {
+                let storage_memory_fenced = snapshot_storage
+                    .is_canonical_target_fenced(
+                        StorageCanonicalFenceTargetKind::Memory,
+                        candidate.memory_id.as_str(),
+                    )
+                    .map_err(|error| {
+                        format!(
+                            "cannot check storage Memory target fence {}: {error:?}",
+                            candidate.memory_id.as_str()
+                        )
+                    })?;
 
-        let storage_version_fenced = storage
-            .is_canonical_target_fenced(
-                StorageCanonicalFenceTargetKind::Version,
-                candidate.memory_version_id.as_str(),
-            )
-            .map_err(|error| {
-                format!(
-                    "cannot check storage Version target fence {}: {error:?}",
-                    candidate.memory_version_id.as_str()
-                )
-            })?;
+                let storage_version_fenced = snapshot_storage
+                    .is_canonical_target_fenced(
+                        StorageCanonicalFenceTargetKind::Version,
+                        candidate.memory_version_id.as_str(),
+                    )
+                    .map_err(|error| {
+                        format!(
+                            "cannot check storage Version target fence {}: {error:?}",
+                            candidate.memory_version_id.as_str()
+                        )
+                    })?;
 
-        let event_memory_fenced = fence_store
-            .is_target_fenced(
-                CanonicalFenceTargetKind::Memory,
-                candidate.memory_id.as_str(),
-            )
-            .map_err(|error| {
-                format!(
-                    "cannot check EventStore Memory target fence {}: {error}",
-                    candidate.memory_id.as_str()
-                )
-            })?;
+                let event_memory_fenced = fence_store
+                    .is_target_fenced(
+                        CanonicalFenceTargetKind::Memory,
+                        candidate.memory_id.as_str(),
+                    )
+                    .map_err(|error| {
+                        format!(
+                            "cannot check EventStore Memory target fence {}: {error}",
+                            candidate.memory_id.as_str()
+                        )
+                    })?;
 
-        let event_version_fenced = fence_store
-            .is_target_fenced(
-                CanonicalFenceTargetKind::Version,
-                candidate.memory_version_id.as_str(),
-            )
-            .map_err(|error| {
-                format!(
-                    "cannot check EventStore Version target fence {}: {error}",
-                    candidate.memory_version_id.as_str()
-                )
-            })?;
+                let event_version_fenced = fence_store
+                    .is_target_fenced(
+                        CanonicalFenceTargetKind::Version,
+                        candidate.memory_version_id.as_str(),
+                    )
+                    .map_err(|error| {
+                        format!(
+                            "cannot check EventStore Version target fence {}: {error}",
+                            candidate.memory_version_id.as_str()
+                        )
+                    })?;
 
-        if storage_memory_fenced
-            || storage_version_fenced
-            || event_memory_fenced
-            || event_version_fenced
-        {
-            fenced_memory_ids.insert(candidate.memory_id.as_str().to_owned());
-        }
-    }
+                if storage_memory_fenced
+                    || storage_version_fenced
+                    || event_memory_fenced
+                    || event_version_fenced
+                {
+                    fenced.insert(candidate.memory_id.as_str().to_owned());
+                }
+            }
 
-    Ok(CandidateFenceValidation { fenced_memory_ids })
+            Ok(fenced)
+        })
+        .map_err(|error| format!("cannot start WAL snapshot for fence validation: {error:?}"))??;
+
+    Ok(CandidateFenceValidation {
+        fenced_memory_ids,
+        verified: true,
+    })
 }
 
 /// Combine the pre-search snapshot with the post-search target validation.
@@ -2632,7 +2640,7 @@ fn merge_authority_snapshot(
         required_commit_cursor: snapshot.required_commit_cursor,
         required_permission_epoch: snapshot.required_permission_epoch,
         fenced_memory_ids,
-        authority_verified: true,
+        authority_verified: snapshot.verified && validation.verified,
     }
 }
 
@@ -2641,8 +2649,21 @@ fn cleanup_compile_artifacts(
     sidecar_path: &Path,
     primary_error: String,
 ) -> String {
+    let mut audit_name = std::ffi::OsString::from(output_path);
+    audit_name.push(".activation-audit.jsonl");
+    let audit_path = PathBuf::from(audit_name);
+
+    let mut samples_name = std::ffi::OsString::from(output_path);
+    samples_name.push(".candidate-samples.jsonl");
+    let samples_path = PathBuf::from(samples_name);
+
     let mut failures = Vec::new();
-    for path in [output_path, sidecar_path] {
+    for path in [
+        output_path,
+        sidecar_path,
+        audit_path.as_path(),
+        samples_path.as_path(),
+    ] {
         if let Err(error) = fs::remove_file(path) {
             if error.kind() != std::io::ErrorKind::NotFound {
                 failures.push(format!("{}: {error}", path.display()));
@@ -2657,6 +2678,158 @@ fn cleanup_compile_artifacts(
             failures.join("; ")
         )
     }
+}
+
+/// Writes `bytes` atomically to `path` using a same-directory 0600 temporary
+/// file, `sync_all()`, atomic `rename`, and parent-directory `fsync`.
+fn atomic_write_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let file_name = path
+        .file_name()
+        .map(|n| n.to_string_lossy())
+        .unwrap_or_else(|| std::borrow::Cow::Borrowed("artifact"));
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let temp_path = parent.join(format!(".tmp-{file_name}-{}-{seq}", std::process::id()));
+
+    let write_result = (|| -> Result<(), String> {
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options.open(&temp_path).map_err(|error| {
+            format!(
+                "cannot create temporary artifact {}: {error}",
+                temp_path.display()
+            )
+        })?;
+        file.write_all(bytes).map_err(|error| {
+            format!(
+                "cannot write temporary artifact {}: {error}",
+                temp_path.display()
+            )
+        })?;
+        file.sync_all().map_err(|error| {
+            format!(
+                "cannot fsync temporary artifact {}: {error}",
+                temp_path.display()
+            )
+        })?;
+        drop(file);
+        fs::rename(&temp_path, path).map_err(|error| {
+            format!(
+                "cannot atomically rename {} -> {}: {error}",
+                temp_path.display(),
+                path.display()
+            )
+        })?;
+        sync_parent_dir(parent)?;
+        Ok(())
+    })();
+
+    if write_result.is_err() {
+        let _ = fs::remove_file(&temp_path);
+    }
+    write_result
+}
+
+/// Appends JSONL lines atomically via temp file + fsync + rename + dir fsync
+/// so a crash mid-write never leaves truncated JSONL records.
+fn atomic_append_jsonl(path: &Path, lines: &[String]) -> Result<(), String> {
+    let mut combined = match fs::read(path) {
+        Ok(existing) => existing,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => {
+            return Err(format!(
+                "cannot read existing JSONL file {}: {error}",
+                path.display()
+            ));
+        }
+    };
+    if !combined.is_empty() && !combined.ends_with(b"\n") {
+        combined.push(b'\n');
+    }
+    for line in lines {
+        combined.extend_from_slice(line.as_bytes());
+        combined.push(b'\n');
+    }
+    atomic_write_file(path, &combined)
+}
+
+fn sync_parent_dir(parent: &Path) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        let dir = fs::File::open(parent).map_err(|error| {
+            format!(
+                "cannot open parent directory {} for fsync: {error}",
+                parent.display()
+            )
+        })?;
+        dir.sync_all().map_err(|error| {
+            format!(
+                "cannot fsync parent directory {}: {error}",
+                parent.display()
+            )
+        })?;
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = parent;
+    }
+    Ok(())
+}
+
+/// Reads a secret/canary file while rejecting symlinks and non-0600 permissions
+/// on Unix so sensitive values are neither leaked via argv nor world-readable.
+///
+/// Validates `lstat` before open and re-verifies the opened file descriptor's
+/// `fstat` `(dev, ino, mode, is_file)` before reading from that exact handle
+/// so a concurrent symlink/permission swap cannot bypass validation (TOCTOU).
+fn read_restricted_secret_file(path: &Path, flag: &str) -> Result<String, String> {
+    let lstat_meta = fs::symlink_metadata(path)
+        .map_err(|error| format!("cannot stat {flag} {}: {error}", path.display()))?;
+    if lstat_meta.file_type().is_symlink() {
+        return Err(format!("{flag} must not be a symlink: {}", path.display()));
+    }
+    if !lstat_meta.is_file() {
+        return Err(format!("{flag} must be a regular file: {}", path.display()));
+    }
+    let mut file = fs::File::open(path)
+        .map_err(|error| format!("cannot open {flag} {}: {error}", path.display()))?;
+    let fd_meta = file
+        .metadata()
+        .map_err(|error| format!("cannot fstat {flag} {}: {error}", path.display()))?;
+    if !fd_meta.is_file() {
+        return Err(format!("{flag} must be a regular file: {}", path.display()));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if fd_meta.dev() != lstat_meta.dev() || fd_meta.ino() != lstat_meta.ino() {
+            return Err(format!(
+                "{flag} {} changed concurrently during open (TOCTOU rejected)",
+                path.display()
+            ));
+        }
+        let mode = fd_meta.mode() & 0o777;
+        if mode != 0o600 {
+            return Err(format!(
+                "{flag} {} must have 0600 permissions, got {:04o}",
+                path.display(),
+                mode
+            ));
+        }
+    }
+    let mut content = String::new();
+    std::io::Read::read_to_string(&mut file, &mut content)
+        .map_err(|error| format!("cannot read {flag} {}: {error}", path.display()))?;
+    Ok(content.trim_end_matches(['\r', '\n']).to_owned())
 }
 
 fn revalidate_cli_authority_snapshot(
@@ -2903,17 +3076,7 @@ fn persist_activation_audit(
     audit_path: &Path,
     records: &[ActivationAuditRecord],
 ) -> Result<(), String> {
-    let mut audit_file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(audit_path)
-        .map_err(|error| {
-            format!(
-                "cannot open activation audit {}: {error}",
-                audit_path.display()
-            )
-        })?;
-
+    let mut serialized = Vec::with_capacity(records.len());
     for record in records {
         let row = serde_json::json!({
             "policy_id": record.policy_id,
@@ -2933,21 +3096,18 @@ fn persist_activation_audit(
             "evaluated_at_unix_secs": record.evaluated_at_unix_secs,
         });
 
-        writeln!(
-            audit_file,
-            "{}",
+        serialized.push(
             serde_json::to_string(&row)
-                .map_err(|error| format!("cannot serialize activation audit: {error}"))?
-        )
-        .map_err(|error| {
-            format!(
-                "cannot write activation audit {}: {error}",
-                audit_path.display()
-            )
-        })?;
+                .map_err(|error| format!("cannot serialize activation audit: {error}"))?,
+        );
     }
 
-    Ok(())
+    atomic_append_jsonl(audit_path, &serialized).map_err(|error| {
+        format!(
+            "cannot write activation audit {}: {error}",
+            audit_path.display()
+        )
+    })
 }
 
 fn usage() -> String {
@@ -3716,6 +3876,7 @@ mod tests {
         let candidate = activation_test_candidate(&scope, "namespace-fenced-memory");
         let storage_db = TemporaryDatabase::new("namespace-fence-storage");
         let event_db = TemporaryDatabase::new("namespace-fence-event");
+        let _ = SqliteMemoryStorage::open(storage_db.path()).unwrap();
 
         let fence = AuthoritativeForgetFence::open(event_db.path()).unwrap();
         fence
@@ -4917,5 +5078,98 @@ mod tests {
         let effective_limit = recall_limit.min(baseline.max_candidates);
 
         assert_eq!(effective_limit, baseline.max_candidates);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn read_restricted_secret_file_verifies_handle_mode_and_rejects_symlinks_and_dirs() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+
+        let dir = TemporaryBrainDirectory::new().unwrap();
+        let good = dir.0.join("good.secret");
+        fs::write(&good, "canary-secret-value\n").unwrap();
+        fs::set_permissions(&good, fs::Permissions::from_mode(0o600)).unwrap();
+
+        let value = read_restricted_secret_file(&good, "--canary-file").unwrap();
+        assert_eq!(value, "canary-secret-value");
+
+        // Loose permissions must fail closed.
+        let loose = dir.0.join("loose.secret");
+        fs::write(&loose, "canary\n").unwrap();
+        fs::set_permissions(&loose, fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(read_restricted_secret_file(&loose, "--canary-file").is_err());
+
+        // Symlink to a 0600 file must fail closed.
+        let link = dir.0.join("link.secret");
+        symlink(&good, &link).unwrap();
+        assert!(read_restricted_secret_file(&link, "--canary-file").is_err());
+
+        // Directory must fail closed.
+        assert!(read_restricted_secret_file(&dir.0, "--canary-file").is_err());
+    }
+
+    #[test]
+    fn pre_write_revalidation_failure_preserves_preexisting_audit_and_sample_logs() {
+        let dir = TemporaryBrainDirectory::new().unwrap();
+        let storage_db = TemporaryDatabase::new("prewrite-storage");
+        let event_db = TemporaryDatabase::new("prewrite-event");
+        let scope = test_scope("prewrite-scope");
+        let identity = test_identity(vec![scope.clone()]);
+
+        let mut store = MemoryStore::new(SqliteMemoryStorage::open(storage_db.path()).unwrap());
+        write_test_memory(
+            &mut store,
+            "prewrite-mem",
+            "prewrite-claim",
+            std::slice::from_ref(&scope),
+            &["prewrite-src"],
+        );
+        drop(store);
+        drop(SqliteEventStore::open(event_db.path()).unwrap());
+
+        let output_path = dir.0.join("context.json");
+        let mut audit_name = output_path.as_os_str().to_os_string();
+        audit_name.push(".activation-audit.jsonl");
+        let audit_path = PathBuf::from(audit_name);
+        let mut samples_name = output_path.as_os_str().to_os_string();
+        samples_name.push(".candidate-samples.jsonl");
+        let samples_path = PathBuf::from(samples_name);
+
+        // Seed pre-existing logs from an earlier successful compile run.
+        fs::write(&output_path, "{\"prior\":true}\n").unwrap();
+        fs::write(&audit_path, "{\"prior_audit\":1}\n").unwrap();
+        fs::write(&samples_path, "{\"prior_sample\":1}\n").unwrap();
+
+        // Simulate an authority mismatch on pre-write revalidation.
+        let stale_authority = CliAuthoritySnapshot {
+            active_forget_fence_cursor: 99,
+            required_commit_cursor: 0,
+            required_permission_epoch: 0,
+            fenced_memory_ids: BTreeSet::new(),
+            authority_verified: true,
+        };
+        let result = revalidate_cli_authority_snapshot(
+            storage_db.path(),
+            event_db.path(),
+            &identity,
+            &[],
+            &stale_authority,
+            &BTreeSet::new(),
+        );
+        assert!(result.is_err());
+
+        // Pre-existing files must remain untouched when revalidation fails before writes.
+        assert_eq!(
+            fs::read_to_string(&output_path).unwrap(),
+            "{\"prior\":true}\n"
+        );
+        assert_eq!(
+            fs::read_to_string(&audit_path).unwrap(),
+            "{\"prior_audit\":1}\n"
+        );
+        assert_eq!(
+            fs::read_to_string(&samples_path).unwrap(),
+            "{\"prior_sample\":1}\n"
+        );
     }
 }

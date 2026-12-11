@@ -122,6 +122,8 @@ pub struct SqliteMemoryStorage {
     connection: Connection,
     /// `None` for `in_memory()`. T2's byte-level canary needs real files.
     db_path: Option<std::path::PathBuf>,
+    /// True when opened via `open_read_only`; prevents disabling `query_only`.
+    read_only: bool,
 }
 
 impl SqliteMemoryStorage {
@@ -149,6 +151,7 @@ impl SqliteMemoryStorage {
         let store = Self {
             connection,
             db_path: Some(path),
+            read_only: false,
         };
         store.initialize()?;
         Ok(store)
@@ -180,6 +183,97 @@ impl SqliteMemoryStorage {
         Self::open_fenced(path, &fence)
     }
 
+    /// Opens an existing SQLite database in strict read-only WAL mode
+    /// (`SQLITE_OPEN_READ_ONLY` + `PRAGMA query_only = ON`).
+    ///
+    /// Intended for concurrent read pools (`bmcp-server`) and read-only
+    /// authority snapshot inspection (`brain-cli`) without holding write locks
+    /// or mutating schema state.
+    pub fn open_read_only(path: impl AsRef<std::path::Path>) -> Result<Self, StorageError> {
+        use rusqlite::OpenFlags;
+
+        let path = path.as_ref().to_path_buf();
+        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        let connection = Connection::open_with_flags(&path, flags)
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        connection
+            .busy_timeout(Duration::from_millis(500))
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        connection
+            .execute_batch(
+                "PRAGMA query_only = ON;
+                 PRAGMA foreign_keys = ON;
+                 PRAGMA busy_timeout = 500;",
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        let query_only = connection
+            .query_row("PRAGMA query_only", [], |row| row.get::<_, i64>(0))
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        if query_only != 1 {
+            return Err(StorageError::TransactionUnavailable);
+        }
+        Ok(Self {
+            connection,
+            db_path: Some(path),
+            read_only: true,
+        })
+    }
+
+    /// Executes `f` inside a single SQLite `BEGIN DEFERRED` read-only snapshot.
+    ///
+    /// Every query performed through `self` inside `f` observes the same WAL
+    /// snapshot, eliminating multi-table torn reads across authority and
+    /// memory tables. The read transaction is always ended on return or panic.
+    pub fn with_read_snapshot<T, F>(&self, f: F) -> Result<T, StorageError>
+    where
+        F: FnOnce(&Self) -> T,
+    {
+        struct ReadSnapshotGuard<'a> {
+            connection: &'a Connection,
+            restore_writable: bool,
+        }
+
+        impl Drop for ReadSnapshotGuard<'_> {
+            fn drop(&mut self) {
+                let _ = self.connection.execute_batch("ROLLBACK;");
+                if self.restore_writable {
+                    let _ = self.connection.execute_batch("PRAGMA query_only = OFF;");
+                }
+            }
+        }
+
+        if !self.read_only {
+            self.connection
+                .execute_batch("PRAGMA query_only = ON;")
+                .map_err(|_| StorageError::TransactionUnavailable)?;
+        }
+        if self.connection.execute_batch("BEGIN DEFERRED;").is_err() {
+            if !self.read_only {
+                let _ = self.connection.execute_batch("PRAGMA query_only = OFF;");
+            }
+            return Err(StorageError::TransactionUnavailable);
+        }
+
+        let _guard = ReadSnapshotGuard {
+            connection: &self.connection,
+            restore_writable: !self.read_only,
+        };
+
+        // Force SQLite to acquire the WAL read mark immediately on entry so
+        // concurrent writers advancing after this point cannot cause a torn
+        // read between the first and subsequent SELECT statements.
+        match self
+            .connection
+            .query_row("SELECT 1 FROM sqlite_master LIMIT 1", [], |row| {
+                row.get::<_, i64>(0)
+            }) {
+            Ok(_) | Err(rusqlite::Error::QueryReturnedNoRows) => {}
+            Err(_) => return Err(StorageError::TransactionUnavailable),
+        }
+
+        Ok(f(self))
+    }
+
     pub fn in_memory() -> Result<Self, StorageError> {
         let connection =
             Connection::open_in_memory().map_err(|_| StorageError::TransactionUnavailable)?;
@@ -199,6 +293,7 @@ impl SqliteMemoryStorage {
         let store = Self {
             connection,
             db_path: None,
+            read_only: false,
         };
         store.initialize()?;
         Ok(store)

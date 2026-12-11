@@ -1,4 +1,7 @@
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use crate::transport_auth::AuthenticatedTransportIdentity;
 
@@ -9,6 +12,180 @@ pub(crate) const PHASE: &str = "Phase 1";
 pub(crate) enum ToolPhase {
     Phase1,
     Phase2,
+}
+
+/// Workload scheduling priority class for runtime admission control (P0–P3).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum WorkloadClass {
+    P0SafetyCritical,
+    P1Interactive,
+    P2Batch,
+    P3Maintenance,
+}
+
+/// Configuration for P0–P3 + CoDel admission control and per-principal quotas.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct AdmissionConfig {
+    pub max_concurrency: usize,
+    pub max_per_principal: usize,
+    pub codel_target_sojourn_ms: u64,
+    pub codel_interval_ms: u64,
+    pub overload_retry_after_ms: u64,
+}
+
+impl Default for AdmissionConfig {
+    fn default() -> Self {
+        Self {
+            max_concurrency: 16,
+            max_per_principal: 4,
+            codel_target_sojourn_ms: 20,
+            codel_interval_ms: 100,
+            overload_retry_after_ms: 50,
+        }
+    }
+}
+
+struct AdmissionState {
+    in_flight_total: usize,
+    in_flight_non_p0: usize,
+    per_principal: HashMap<(String, String), usize>,
+    first_above_target_at: Option<Instant>,
+    dropping: bool,
+}
+
+/// Runtime admission controller enforcing P0–P3 slot reservation, per-principal
+/// noisy-neighbor quotas, and CoDel sojourn-based overload shedding.
+pub struct RuntimeAdmissionController {
+    config: AdmissionConfig,
+    p0_reserved_slots: usize,
+    state: Mutex<AdmissionState>,
+}
+
+pub struct AdmissionPermit<'a> {
+    controller: &'a RuntimeAdmissionController,
+    workload: WorkloadClass,
+    principal_key: Option<(String, String)>,
+}
+
+impl Drop for AdmissionPermit<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut state) = self.controller.state.lock() {
+            state.in_flight_total = state.in_flight_total.saturating_sub(1);
+            if self.workload != WorkloadClass::P0SafetyCritical {
+                state.in_flight_non_p0 = state.in_flight_non_p0.saturating_sub(1);
+            }
+            if let Some(key) = self.principal_key.take() {
+                if let Some(count) = state.per_principal.get_mut(&key) {
+                    *count = count.saturating_sub(1);
+                    if *count == 0 {
+                        state.per_principal.remove(&key);
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl RuntimeAdmissionController {
+    pub fn new(config: AdmissionConfig) -> Self {
+        let max_concurrency = config.max_concurrency.max(2);
+        // Reserve at least 40% of global slots (minimum 1) for P0SafetyCritical.
+        let p0_reserved_slots = (max_concurrency.saturating_mul(2).div_ceil(5)).max(1);
+        Self {
+            config: AdmissionConfig {
+                max_concurrency,
+                max_per_principal: config.max_per_principal.max(1),
+                ..config
+            },
+            p0_reserved_slots,
+            state: Mutex::new(AdmissionState {
+                in_flight_total: 0,
+                in_flight_non_p0: 0,
+                per_principal: HashMap::new(),
+                first_above_target_at: None,
+                dropping: false,
+            }),
+        }
+    }
+
+    /// Records an observed queue/sojourn duration for CoDel overload detection.
+    pub fn record_sojourn(&self, sojourn: Duration, now: Instant) {
+        let Ok(mut state) = self.state.lock() else {
+            return;
+        };
+        let target = Duration::from_millis(self.config.codel_target_sojourn_ms);
+        let interval = Duration::from_millis(self.config.codel_interval_ms);
+        if sojourn < target {
+            state.first_above_target_at = None;
+            state.dropping = false;
+        } else {
+            match state.first_above_target_at {
+                None => state.first_above_target_at = Some(now),
+                Some(since) if now.saturating_duration_since(since) >= interval => {
+                    state.dropping = true;
+                }
+                Some(_) => {}
+            }
+        }
+    }
+
+    pub fn is_codel_dropping(&self) -> bool {
+        self.state
+            .lock()
+            .map(|state| state.dropping)
+            .unwrap_or(true)
+    }
+
+    pub(crate) fn try_admit(
+        &self,
+        workload: WorkloadClass,
+        principal_key: Option<(String, String)>,
+    ) -> Result<AdmissionPermit<'_>, ToolError> {
+        let mut state = self.state.lock().map_err(|_| ToolError::Overloaded {
+            retry_after_ms: self.config.overload_retry_after_ms,
+        })?;
+
+        if state.dropping && workload != WorkloadClass::P0SafetyCritical {
+            return Err(ToolError::Overloaded {
+                retry_after_ms: self.config.overload_retry_after_ms,
+            });
+        }
+
+        if state.in_flight_total >= self.config.max_concurrency {
+            return Err(ToolError::Overloaded {
+                retry_after_ms: self.config.overload_retry_after_ms,
+            });
+        }
+
+        let non_p0_cap = self
+            .config
+            .max_concurrency
+            .saturating_sub(self.p0_reserved_slots);
+        if workload != WorkloadClass::P0SafetyCritical && state.in_flight_non_p0 >= non_p0_cap {
+            return Err(ToolError::Overloaded {
+                retry_after_ms: self.config.overload_retry_after_ms,
+            });
+        }
+
+        if let Some(ref key) = principal_key {
+            let current = state.per_principal.get(key).copied().unwrap_or(0);
+            if current >= self.config.max_per_principal {
+                return Err(ToolError::QuotaExceeded);
+            }
+            state.per_principal.insert(key.clone(), current + 1);
+        }
+
+        state.in_flight_total += 1;
+        if workload != WorkloadClass::P0SafetyCritical {
+            state.in_flight_non_p0 += 1;
+        }
+
+        Ok(AdmissionPermit {
+            controller: self,
+            workload,
+            principal_key,
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -30,6 +207,7 @@ pub(crate) struct ToolDescriptor {
     pub description: &'static str,
     pub input_schema: &'static str,
     pub phase: ToolPhase,
+    pub workload_class: WorkloadClass,
     pub required_principal_class: Option<&'static str>,
     pub required_scope: Option<&'static str>,
     pub required_capability: Option<&'static str>,
@@ -41,6 +219,7 @@ const DIAGNOSTICS: ToolDescriptor = ToolDescriptor {
     description: "Return static BMCP protocol, phase, tool catalog, and build diagnostics.",
     input_schema: r#"{"type":"object","properties":{},"additionalProperties":false}"#,
     phase: ToolPhase::Phase1,
+    workload_class: WorkloadClass::P2Batch,
     required_principal_class: None,
     required_scope: None,
     required_capability: None,
@@ -52,6 +231,7 @@ const SEARCH_CANDIDATES: ToolDescriptor = ToolDescriptor {
     description: "Search memory candidates. Requires an authenticated memory reader.",
     input_schema: r#"{"type":"object","properties":{"query":{"type":"string","minLength":1},"limit":{"type":"integer","minimum":1,"maximum":100}},"required":["query"],"additionalProperties":false}"#,
     phase: ToolPhase::Phase1,
+    workload_class: WorkloadClass::P1Interactive,
     required_principal_class: Some("memory_reader"),
     required_scope: Some("memory.candidates.read"),
     required_capability: Some("memory.search_candidates"),
@@ -64,6 +244,7 @@ const READ_VERIFIED: ToolDescriptor = ToolDescriptor {
         "Read memory through the verified-read pipeline. Requires an authenticated memory reader.",
     input_schema: r#"{"type":"object","properties":{"candidate_id":{"type":"string","minLength":1}},"required":["candidate_id"],"additionalProperties":false}"#,
     phase: ToolPhase::Phase1,
+    workload_class: WorkloadClass::P0SafetyCritical,
     required_principal_class: Some("memory_reader"),
     required_scope: Some("memory.verified.read"),
     required_capability: Some("memory.read_verified"),
@@ -75,6 +256,7 @@ const VALIDATE_BMCP_MESSAGE: ToolDescriptor = ToolDescriptor {
     description: "Validate a BMCP message by its message_type discriminator.",
     input_schema: r#"{"type":"object","properties":{"message":{"type":"object"}},"required":["message"],"additionalProperties":false}"#,
     phase: ToolPhase::Phase1,
+    workload_class: WorkloadClass::P2Batch,
     required_principal_class: None,
     required_scope: None,
     required_capability: None,
@@ -87,6 +269,7 @@ const VALIDATE_EVIDENCE: ToolDescriptor = ToolDescriptor {
         "Parse and validate an AppliedDeliveryEvidence record; returns validity and its p0 digest.",
     input_schema: r#"{"type":"object","properties":{"evidence":{"type":"object"}},"required":["evidence"]}"#,
     phase: ToolPhase::Phase2,
+    workload_class: WorkloadClass::P3Maintenance,
     required_principal_class: None,
     required_scope: None,
     required_capability: None,
@@ -98,6 +281,7 @@ const DIGEST_EVIDENCE: ToolDescriptor = ToolDescriptor {
     description: "Compute the p0 digest of a valid AppliedDeliveryEvidence record.",
     input_schema: r#"{"type":"object","properties":{"evidence":{"type":"object"}},"required":["evidence"]}"#,
     phase: ToolPhase::Phase2,
+    workload_class: WorkloadClass::P3Maintenance,
     required_principal_class: None,
     required_scope: None,
     required_capability: None,
@@ -109,6 +293,7 @@ const VALIDATE_ENVELOPE: ToolDescriptor = ToolDescriptor {
     description: "Validate a unified 1.2.17 protocol envelope.",
     input_schema: r#"{"type":"object","properties":{"envelope":{"type":"object"}},"required":["envelope"]}"#,
     phase: ToolPhase::Phase2,
+    workload_class: WorkloadClass::P3Maintenance,
     required_principal_class: None,
     required_scope: None,
     required_capability: None,
@@ -178,6 +363,33 @@ pub(crate) fn phase1_tools_json() -> String {
     output
 }
 
+/// Anti-enumeration `tools/list` projection: exposes only Phase 1 tools that
+/// `caller` is authorized to invoke. Unauthenticated callers never see
+/// identity-gated memory tools.
+pub(crate) fn phase1_tools_json_for_caller(caller: Option<&AuthenticatedCaller>) -> String {
+    let mut output = String::from("[");
+    let mut emitted = 0usize;
+
+    for descriptor in phase1_descriptors() {
+        if authorize(descriptor, caller).is_err() {
+            continue;
+        }
+        if emitted != 0 {
+            output.push(',');
+        }
+        output.push_str(&format!(
+            "{{\"name\":\"{}\",\"description\":\"{}\",\"inputSchema\":{}}}",
+            json_escape(descriptor.name),
+            json_escape(descriptor.description),
+            descriptor.input_schema
+        ));
+        emitted += 1;
+    }
+
+    output.push(']');
+    output
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum ToolError {
     UnknownTool,
@@ -185,8 +397,18 @@ pub(crate) enum ToolError {
     Unauthenticated,
     Unauthorized,
     TenantMismatch,
+    Overloaded {
+        retry_after_ms: u64,
+    },
+    QuotaExceeded,
+    #[allow(dead_code)]
+    DeadlineExceeded,
+    #[allow(dead_code)]
+    ResponseTooLarge,
     NotWired,
-    InvalidArguments { detail: String },
+    InvalidArguments {
+        detail: String,
+    },
 }
 
 impl ToolError {
@@ -197,8 +419,21 @@ impl ToolError {
             Self::Unauthenticated => "Unauthenticated",
             Self::Unauthorized => "Unauthorized",
             Self::TenantMismatch => "TenantMismatch",
+            Self::Overloaded { .. } => "Overloaded",
+            Self::QuotaExceeded => "QuotaExceeded",
+            Self::DeadlineExceeded => "DeadlineExceeded",
+            Self::ResponseTooLarge => "ResponseTooLarge",
             Self::NotWired => "NotWired",
             Self::InvalidArguments { .. } => "InvalidArguments",
+        }
+    }
+
+    pub(crate) fn to_tool_error_json(&self) -> String {
+        match self {
+            Self::Overloaded { retry_after_ms } => {
+                format!("{{\"error\":\"Overloaded\",\"retry_after_ms\":{retry_after_ms}}}")
+            }
+            _ => format!("{{\"error\":\"{}\"}}", self.code()),
         }
     }
 }
@@ -217,19 +452,13 @@ impl std::error::Error for ToolError {}
 /// There is deliberately no public constructor and no public fields.
 /// Production construction happens only at the transport boundary.
 pub(crate) struct AuthenticatedCaller {
-    // Ceiling: the 2C read adapter may consume this identity field.
-    // Until then, it must not be used for any authorization decision.
-    #[allow(dead_code)]
     principal_id: String,
-
-    // Ceiling: the 2C read adapter may consume this tenant-binding field.
-    // Until then, it must not be used for any authorization decision.
-    #[allow(dead_code)]
     tenant_id: String,
-
     principal_class: String,
     scopes: Vec<String>,
     capabilities: Vec<String>,
+    #[allow(dead_code)]
+    scope_bindings: BTreeMap<String, String>,
 }
 
 impl AuthenticatedCaller {
@@ -238,12 +467,15 @@ impl AuthenticatedCaller {
     /// The input can only come from the transport authentication boundary,
     /// which is why JSON-RPC parameters can never become a caller identity.
     pub(crate) fn from_transport(identity: AuthenticatedTransportIdentity) -> Self {
+        let (principal_id, tenant_id, principal_class, scopes, capabilities, scope_bindings) =
+            identity.into_parts();
         Self {
-            principal_id: identity.principal_id,
-            tenant_id: identity.tenant_id,
-            principal_class: identity.principal_class,
-            scopes: identity.scopes.into_iter().collect(),
-            capabilities: identity.capabilities.into_iter().collect(),
+            principal_id,
+            tenant_id,
+            principal_class,
+            scopes: scopes.into_iter().collect(),
+            capabilities: capabilities.into_iter().collect(),
+            scope_bindings,
         }
     }
 
@@ -280,6 +512,7 @@ impl AuthenticatedCaller {
                 .iter()
                 .map(|value| (*value).to_owned())
                 .collect(),
+            scope_bindings: BTreeMap::new(),
         }
     }
 }
@@ -349,26 +582,72 @@ pub(crate) fn dispatch(
 /// lookup -> phase gate -> authorization -> argument validation -> handler.
 /// The memory port is injected by the trusted caller and is never obtained
 /// from tool arguments.
+#[cfg(test)]
 pub(crate) fn dispatch_with_memory_port(
     name: &str,
     arguments: Option<&[u8]>,
     caller: Option<&AuthenticatedCaller>,
     memory_port: Option<&dyn crate::memory_read::MemoryReadPort>,
 ) -> Result<ToolTextResult, ToolError> {
+    dispatch_with_options(name, arguments, caller, memory_port, None, false)
+}
+
+/// Zero-trust dispatch supporting P0–P3/CoDel admission control and
+/// anti-enumeration error collapsing.
+pub(crate) fn dispatch_with_options(
+    name: &str,
+    arguments: Option<&[u8]>,
+    caller: Option<&AuthenticatedCaller>,
+    memory_port: Option<&dyn crate::memory_read::MemoryReadPort>,
+    admission: Option<&RuntimeAdmissionController>,
+    anti_enumeration: bool,
+) -> Result<ToolTextResult, ToolError> {
     let descriptor = lookup(name).ok_or(ToolError::UnknownTool)?;
 
     // Production dispatch never invokes Phase 2 handlers.
     if descriptor.phase != ToolPhase::Phase1 {
-        return Err(ToolError::UnavailableInPhase);
+        return Err(if anti_enumeration {
+            ToolError::UnknownTool
+        } else {
+            ToolError::UnavailableInPhase
+        });
     }
 
-    authorize(descriptor, caller)?;
+    if let Err(err) = authorize(descriptor, caller) {
+        if anti_enumeration {
+            return Err(ToolError::UnknownTool);
+        }
+        return Err(err);
+    }
+
+    let _permit = if let Some(controller) = admission {
+        let principal_key = caller.map(|c| (c.tenant_id().to_owned(), c.principal_id().to_owned()));
+        Some(controller.try_admit(descriptor.workload_class, principal_key)?)
+    } else {
+        None
+    };
 
     let arguments = arguments.unwrap_or(b"{}");
-
     validate_arguments(descriptor, arguments)?;
 
-    dispatch_descriptor_with_memory_port(descriptor, caller, Some(arguments), memory_port)
+    let dispatch_started = Instant::now();
+    let result = dispatch_descriptor_with_memory_port(
+        descriptor,
+        caller,
+        Some(arguments),
+        memory_port,
+        anti_enumeration,
+    );
+
+    if let Some(controller) = admission {
+        let finished = Instant::now();
+        controller.record_sojourn(
+            finished.saturating_duration_since(dispatch_started),
+            finished,
+        );
+    }
+
+    result
 }
 
 /// Validates one `tools/call` arguments object against the descriptor's
@@ -515,7 +794,7 @@ fn dispatch_descriptor(
     caller: Option<&AuthenticatedCaller>,
     payload: Option<&[u8]>,
 ) -> Result<ToolTextResult, ToolError> {
-    dispatch_descriptor_with_memory_port(descriptor, caller, payload, None)
+    dispatch_descriptor_with_memory_port(descriptor, caller, payload, None, false)
 }
 
 fn dispatch_descriptor_with_memory_port(
@@ -523,10 +802,12 @@ fn dispatch_descriptor_with_memory_port(
     caller: Option<&AuthenticatedCaller>,
     payload: Option<&[u8]>,
     memory_port: Option<&dyn crate::memory_read::MemoryReadPort>,
+    anti_enumeration: bool,
 ) -> Result<ToolTextResult, ToolError> {
     match descriptor.handler {
         ToolHandler::ProtocolDiagnostics => {
             let names = phase1_descriptors()
+                .filter(|descriptor| !anti_enumeration || authorize(descriptor, caller).is_ok())
                 .map(|descriptor| format!("\"{}\"", json_escape(descriptor.name)))
                 .collect::<Vec<_>>()
                 .join(",");
@@ -1076,7 +1357,7 @@ pub(crate) fn dispatch_phase2_for_test(
         return Err(ToolError::UnavailableInPhase);
     }
 
-    dispatch_descriptor_with_memory_port(descriptor, None, Some(payload), None)
+    dispatch_descriptor_with_memory_port(descriptor, None, Some(payload), None, false)
 }
 
 /// Test-only descriptor for observing that validated argument bytes reach the
@@ -1088,6 +1369,7 @@ const ECHO_ARGUMENTS: ToolDescriptor = ToolDescriptor {
     description: "Test-only handler that echoes its validated raw arguments.",
     input_schema: r#"{"type":"object","properties":{"x":{"type":"integer"}},"required":["x"],"additionalProperties":false}"#,
     phase: ToolPhase::Phase1,
+    workload_class: WorkloadClass::P2Batch,
     required_principal_class: None,
     required_scope: None,
     required_capability: None,
@@ -1171,6 +1453,7 @@ mod tests {
                 "memory.search_candidates".to_owned(),
                 "memory.read_verified".to_owned(),
             ],
+            scope_bindings: BTreeMap::new(),
         };
 
         for name in ["memory.search_candidates", "memory.read_verified"] {
