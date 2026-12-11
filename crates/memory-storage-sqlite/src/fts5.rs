@@ -2278,17 +2278,17 @@ mod tests {
     fn issue28_partition_rebuild_does_not_wipe_other_partitions() {
         let mut db = storage();
         let scope = scope("s-part");
-        let m = Memory {
-            memory_id: id("m-part"),
-            memory_kind: "knowledge".into(),
-            scope_refs: vec![scope.clone()],
-            current_version_id: None,
-            lifecycle_state: MemoryLifecycle::Active,
-            retention_class: "default".into(),
-            sensitivity: "normal".into(),
-            created_at: "now".into(),
-            updated_at: "now".into(),
-        };
+        let m = Memory::from_parts_unchecked(
+            id("m-part"),
+            "knowledge".into(),
+            vec![scope.clone()],
+            None,
+            MemoryLifecycle::Active,
+            "default".into(),
+            "normal".into(),
+            "now".into(),
+            "now".into(),
+        );
         db.create_memory(m, &[scope.clone()]).unwrap();
         let mut tx = db.begin_write().unwrap();
         upsert_fts5_entry_for_partition_in_tx(

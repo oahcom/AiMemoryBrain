@@ -422,17 +422,18 @@ pub fn run_cognitive_eval_suite() -> CognitiveEvalReport {
             if let Some((prev_ver, prev_num)) = latest_written_version.get(&doc.memory_id) {
                 (Some(prev_ver.clone()), prev_num + 1)
             } else {
-                let memory = Memory {
-                    memory_id: mem_id.clone(),
-                    memory_kind: "fact".into(),
-                    scope_refs: vec![scope.clone()],
-                    current_version_id: None,
-                    lifecycle_state: MemoryLifecycle::Active,
-                    retention_class: "standard".into(),
-                    sensitivity: "normal".into(),
-                    created_at: doc.event_time.clone(),
-                    updated_at: doc.event_time.clone(),
-                };
+                let memory = Memory::new(
+                    mem_id.clone(),
+                    "fact".into(),
+                    vec![scope.clone()],
+                    None,
+                    MemoryLifecycle::Active,
+                    "standard".into(),
+                    "normal".into(),
+                    doc.event_time.clone(),
+                    doc.event_time.clone(),
+                )
+                .expect("valid memory");
                 store
                     .create_memory(memory, std::slice::from_ref(&scope))
                     .expect("create memory");

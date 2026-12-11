@@ -207,11 +207,7 @@ mod tests {
         );
 
         item.idempotency_key = "key".into();
-        item.source_id = OpaqueId::new("src\u{202E}bidi").unwrap();
-        assert_eq!(
-            decide_acceptance(&item, &[scope("s1")], &[]),
-            Err(EventStoreError::InvalidEnvelope)
-        );
+        assert!(OpaqueId::new("src\u{202E}bidi").is_err());
 
         let bad_scope = ScopeRef {
             scope_id: id("s1"),
