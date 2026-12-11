@@ -71,17 +71,17 @@ fn seed_memory(
     trust: Option<ContentTrustState>,
 ) {
     let scope = tenant_scope(tenant);
-    let memory = Memory {
-        memory_id: id(memory_id),
-        memory_kind: "note".to_owned(),
-        scope_refs: vec![scope.clone()],
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Active,
-        retention_class: "test".to_owned(),
-        sensitivity: "test".to_owned(),
-        created_at: "2026-12-10T00:00:00Z".to_owned(),
-        updated_at: "2026-12-10T00:00:00Z".to_owned(),
-    };
+    let memory = Memory::from_parts_unchecked(
+        id(memory_id),
+        "note".to_owned(),
+        vec![scope.clone()],
+        None,
+        MemoryLifecycle::Active,
+        "test".to_owned(),
+        "test".to_owned(),
+        "2026-12-10T00:00:00Z".to_owned(),
+        "2026-12-10T00:00:00Z".to_owned(),
+    );
     storage
         .create_memory(memory, std::slice::from_ref(&scope))
         .expect("create memory");
