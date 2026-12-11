@@ -2,7 +2,7 @@ use memory_domain::{Memory, MemoryLifecycle, OpaqueId, ScopeRef};
 use memory_storage::StorageError;
 use rusqlite::{params, Connection, OptionalExtension};
 
-use crate::uow::SqliteUnitOfWork;
+use crate::uow::{ActiveWriteTx, SqliteUnitOfWork};
 
 /// Canonical definition lives in `memory-domain`; this path is kept as a
 /// re-export so existing callers keep the same type identity.
@@ -278,9 +278,10 @@ impl super::SqliteMemoryStorage {
     /// forget-safe restore activation so restored Storage tables are fenced
     /// before the very first post-restore read without manual re-projection).
     pub fn enforce_restored_canonical_fence_in_tx(
-        connection: &Connection,
+        tx: &mut ActiveWriteTx<'_>,
         fence: &AuthoritativeCanonicalFence,
     ) -> Result<CanonicalAuthorityWatermarks, StorageError> {
+        let connection = tx.connection();
         if fence.reason_digest.trim().is_empty()
             || [
                 fence.d_fence_generation,
@@ -326,7 +327,7 @@ impl super::SqliteMemoryStorage {
             )
             .map_err(|_| StorageError::TransactionUnavailable)?;
 
-        Self::advance_restored_watermarks_in_tx(
+        Self::advance_restored_watermarks_conn(
             connection,
             fence.d_fence_generation,
             fence.d_commit_cursor,
@@ -351,7 +352,8 @@ impl super::SqliteMemoryStorage {
 
         let has_fts: bool = connection
             .query_row(
-                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_fts')",
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='memories_fts')
+                    AND EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='fts5_documents')",
                 [],
                 |row| row.get(0),
             )
@@ -359,6 +361,12 @@ impl super::SqliteMemoryStorage {
         if has_fts {
             crate::fts5::erase_documents_in_tx(connection, &fence.memory_id, version)?;
         }
+
+        Self::invalidate_vector_index(
+            connection,
+            fence.memory_id.as_str(),
+            version.map(OpaqueId::as_str),
+        )?;
 
         let has_versions: bool = connection
             .query_row(
@@ -378,6 +386,20 @@ impl super::SqliteMemoryStorage {
     /// Monotonically advances canonical authority watermarks and commit cursor
     /// inside a caller-owned `BEGIN IMMEDIATE` transaction during restore.
     pub fn advance_restored_watermarks_in_tx(
+        tx: &mut ActiveWriteTx<'_>,
+        d_fence_generation: u64,
+        d_commit_cursor: u64,
+        i_permission_epoch: u64,
+    ) -> Result<CanonicalAuthorityWatermarks, StorageError> {
+        Self::advance_restored_watermarks_conn(
+            tx.connection(),
+            d_fence_generation,
+            d_commit_cursor,
+            i_permission_epoch,
+        )
+    }
+
+    fn advance_restored_watermarks_conn(
         connection: &Connection,
         d_fence_generation: u64,
         d_commit_cursor: u64,
@@ -417,9 +439,10 @@ impl super::SqliteMemoryStorage {
     /// Lists all `memory_id`s whose stored `scope_json` includes `namespace_key`
     /// inside a caller-owned restore transaction.
     pub fn memory_ids_in_namespace_in_tx(
-        connection: &Connection,
+        tx: &ActiveWriteTx<'_>,
         namespace_key: &str,
     ) -> Result<Vec<OpaqueId>, StorageError> {
+        let connection = tx.connection();
         let mut stmt = connection
             .prepare("SELECT memory_id, scope_json FROM memories")
             .map_err(|_| StorageError::TransactionUnavailable)?;

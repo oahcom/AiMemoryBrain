@@ -761,6 +761,7 @@ pub fn upsert_fts5_entry_for_partition_in_tx(
     content_text: &str,
     scope: &[ScopeRef],
 ) -> Result<(), StorageError> {
+    SqliteMemoryStorage::require_not_restore_fenced_conn(tx.connection())?;
     SqliteMemoryStorage::validate_scope_set(scope)?;
     if partition_id.trim().is_empty() {
         return Err(StorageError::InvalidQuery);

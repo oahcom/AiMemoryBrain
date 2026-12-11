@@ -1710,24 +1710,41 @@ fn parse_required_target_spec(
 }
 
 fn sqlite_file_has_table(path: &Path, table_name: &str) -> Result<bool, String> {
-    if !path.is_file() {
-        return Ok(false);
+    match fs::symlink_metadata(path) {
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(err) => {
+            return Err(format!(
+                "failed to stat SQLite file {}: {err}",
+                path.display()
+            ));
+        }
+        Ok(meta) if !meta.is_file() => {
+            return Err(format!(
+                "expected regular SQLite file at {}",
+                path.display()
+            ));
+        }
+        Ok(_) => {}
     }
-    let storage = match SqliteMemoryStorage::open_read_only(path) {
-        Ok(s) => s,
-        Err(_) => return Ok(false),
-    };
-    match table_name {
-        "canonical_authority_watermarks" => Ok(storage.canonical_authority_watermarks().is_ok()),
-        "restore_anchor_binding" => Ok(storage.restore_anchor_binding().is_ok()),
-        _ => Ok(false),
-    }
+
+    let storage = SqliteMemoryStorage::open_read_only(path).map_err(|error| {
+        format!(
+            "failed to open SQLite file {} read-only: {error:?}",
+            path.display()
+        )
+    })?;
+    storage.has_table(table_name).map_err(|error| {
+        format!(
+            "failed to inspect table {table_name:?} in {}: {error:?}",
+            path.display()
+        )
+    })
 }
 
 fn run_restore_authoritative(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     use memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence;
     use memory_storage_sqlite::{
-        AnchorAuthKey, AntiRollbackAnchor, AuthenticatedFileAnchorSource, MonotonicAnchorSource,
+        AnchorAuthKey, AuthenticatedFileAnchorSource, MonotonicAnchorSource,
     };
 
     let mut fence_path = None;
@@ -1930,38 +1947,8 @@ fn run_restore_authoritative(mut args: impl Iterator<Item = String>) -> Result<(
     let target_count = gate.required_targets.len();
 
     let purged = fence
-        .restore_backup_with_gate(&backup_path, &live_path, &gate)
+        .restore_backup_with_gate_and_anchor(&backup_path, &live_path, &gate, &external_anchor)
         .map_err(|error| format!("{error:?}"))?;
-
-    // Unified activation: if the restored live DB contains Storage schema,
-    // persist the monotonic anchor binding matching the enforced watermarks.
-    if sqlite_file_has_table(live_file, "canonical_authority_watermarks")? {
-        let mut restored_storage = SqliteMemoryStorage::open(live_file)
-            .map_err(|error| format!("failed to reopen restored storage: {error:?}"))?;
-        let watermarks = restored_storage
-            .canonical_authority_watermarks()
-            .map_err(|error| format!("failed to read restored watermarks: {error:?}"))?;
-        let commit_cursor = restored_storage
-            .canonical_commit_cursor()
-            .map_err(|error| format!("failed to read restored commit cursor: {error:?}"))?;
-        let effective_anchor = AntiRollbackAnchor {
-            anchor_id: external_anchor.anchor_id.clone(),
-            d_fence_generation: external_anchor
-                .d_fence_generation
-                .max(watermarks.max_d_fence_generation)
-                .max(1),
-            i_permission_epoch: external_anchor
-                .i_permission_epoch
-                .max(watermarks.max_i_permission_epoch)
-                .max(1),
-            d_commit_cursor: external_anchor.d_commit_cursor.max(commit_cursor).max(1),
-        };
-        restored_storage
-            .bind_restore_anchor(&effective_anchor)
-            .map_err(|error| {
-                format!("failed to bind restore anchor on activated storage: {error:?}")
-            })?;
-    }
 
     println!(
         "authoritative restore applied: purged={purged} namespaces={namespace_count} targets={target_count} anchor={}",

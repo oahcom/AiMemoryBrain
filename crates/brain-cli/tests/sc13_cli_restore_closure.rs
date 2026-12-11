@@ -40,6 +40,7 @@ use memory_event_store_sqlite::authoritative_fence::{
 };
 use memory_event_store_sqlite::SqliteEventStore;
 use memory_storage::{CommitRequest, MemoryStorage};
+use memory_storage_sqlite::forget::ForgetAuthorization;
 use memory_storage_sqlite::{AnchorAuthKey, AntiRollbackAnchor, SqliteMemoryStorage};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -492,6 +493,51 @@ fn sc13_cli_restore_target_fence_inclusion_and_omission_and_anchor_auth() {
         "sc13-anchor-1"
     );
 
+    // Pre-T2 FTS5 index erasure must already be enforced atomically during restore.
+    assert_eq!(
+        restarted
+            .fts5_indexed_match_count(SECRET_A_CANARY)
+            .expect("check post-restore FTS5 secret A"),
+        0
+    );
+    assert_eq!(
+        restarted
+            .fts5_indexed_match_count(SECRET_B_CANARY)
+            .expect("check post-restore FTS5 secret B"),
+        0
+    );
+
+    // Post-restore Compiler fence gate + idempotent forget_t1_authorized retry on restored DB.
+    {
+        let post_restore_gate = AuthoritativeCompilerFenceGate::from_fence(
+            AuthoritativeForgetFence::open(&fence_path).expect("reopen fence post-restore"),
+        );
+        let decision = post_restore_gate
+            .evaluate_scopes(std::slice::from_ref(&sc), 2, 2)
+            .expect("evaluate compiler fence gate post-restore");
+        assert!(matches!(
+            decision,
+            AuthoritativeCompilerFenceDecision::Allowed
+        ));
+
+        let required_scopes = vec!["memory:forget".to_owned()];
+        let auth = ForgetAuthorization {
+            principal_id: "sc13-principal",
+            tenant_id: "sc13-tenant",
+            nonce: "nonce-sc13-post-restore-t1-retry",
+            required_scopes: &required_scopes,
+        };
+        let retry_seq = restarted
+            .forget_t1_authorized(
+                &oid("mem-secret-a"),
+                "sha256:sc13-secret-a",
+                std::slice::from_ref(&sc),
+                &auth,
+            )
+            .expect("post-restore forget_t1_authorized retry must succeed cleanly");
+        assert!(retry_seq >= 1);
+    }
+
     // Context built from post-restore storage contains only retained memory.
     let ctx = build_context(
         ContextIdentity {
@@ -652,4 +698,126 @@ fn sc13_cli_restore_fault_boundaries_and_compiler_suppression_leave_live_usable(
         .read_current(&oid("mem-retained"), std::slice::from_ref(&sc))
         .expect("read live after faults")
         .is_some());
+}
+
+#[test]
+fn sc13_cli_restore_fails_closed_on_corrupt_live_db_and_dual_rollback() {
+    let ws = Sc13Workspace::new("corrupt-live-dual-rollback");
+    let sc = tenant_scope("sc13-tenant");
+    let backup = ws.path("backup.sqlite");
+    let live = ws.path("live.sqlite");
+    let corrupt_live = ws.path("corrupt-live.sqlite");
+    let fence_path = ws.path("fence.sqlite");
+    let anchor_v1 = ws.path("anchor-v1.json");
+    let anchor_v2 = ws.path("anchor-v2.json");
+    let key_path = ws.path("anchor.key");
+
+    seed_unified_db(&backup, &sc);
+    fs::copy(&backup, &live).expect("copy backup to live");
+    fs::write(&corrupt_live, b"not-a-valid-sqlite-database").expect("write corrupt live");
+
+    let key = write_key_file(&key_path, [0x99; 32]);
+    let fence = AuthoritativeForgetFence::open(&fence_path).expect("open fence");
+    fence
+        .apply_target_projection(&AuthoritativeTargetFenceProjection {
+            target_kind: CanonicalFenceTargetKind::Memory,
+            target_id: "mem-secret-a".into(),
+            namespace_key: "tenant".into(),
+            issuer: D_AUTHORITY_ISSUER.into(),
+            d_fence_generation: 2,
+            d_commit_cursor: 20,
+            i_permission_epoch: 2,
+            reason_digest: "sha256:sc13-dual-rb".into(),
+        })
+        .expect("apply target projection");
+    drop(fence);
+
+    SqliteMemoryStorage::write_authenticated_anti_rollback_anchor(
+        &anchor_v1,
+        &AntiRollbackAnchor {
+            anchor_id: "sc13-dual-rb-anchor".into(),
+            d_fence_generation: 2,
+            i_permission_epoch: 2,
+            d_commit_cursor: 20,
+        },
+        &key,
+    )
+    .expect("write v1 anchor");
+
+    // 1. Corrupt live DB must fail closed (must NOT bypass live-authority checks).
+    let corrupt_res = run_cli_restore(&[
+        "--fence",
+        fence_path.to_str().unwrap(),
+        "--backup",
+        backup.to_str().unwrap(),
+        "--live",
+        corrupt_live.to_str().unwrap(),
+        "--anchor",
+        anchor_v1.to_str().unwrap(),
+        "--anchor-key-file",
+        key_path.to_str().unwrap(),
+        "--require-target",
+        "Memory:mem-secret-a:tenant",
+    ]);
+    assert!(
+        !corrupt_res.status.success(),
+        "corrupt live DB must fail closed; stdout: {}",
+        String::from_utf8_lossy(&corrupt_res.stdout)
+    );
+
+    // 2. Advance live DB watermarks & anchor binding to (5, 50, 5), then attempt
+    // dual rollback (old backup + old v1 anchor) -> CLI must fail closed!
+    {
+        let mut live_store = SqliteMemoryStorage::open(&live).expect("open live");
+        {
+            let mut tx = live_store.begin_write().expect("begin write");
+            SqliteMemoryStorage::advance_restored_watermarks_in_tx(&mut tx, 5, 50, 5)
+                .expect("advance live watermarks");
+            tx.commit().expect("commit watermarks");
+        }
+        live_store
+            .bind_restore_anchor(&AntiRollbackAnchor {
+                anchor_id: "sc13-dual-rb-anchor".into(),
+                d_fence_generation: 5,
+                i_permission_epoch: 5,
+                d_commit_cursor: 50,
+            })
+            .expect("bind advanced live anchor");
+    }
+    SqliteMemoryStorage::write_authenticated_anti_rollback_anchor(
+        &anchor_v2,
+        &AntiRollbackAnchor {
+            anchor_id: "sc13-dual-rb-anchor".into(),
+            d_fence_generation: 5,
+            i_permission_epoch: 5,
+            d_commit_cursor: 50,
+        },
+        &key,
+    )
+    .expect("write v2 anchor");
+
+    let dual_rb = run_cli_restore(&[
+        "--fence",
+        fence_path.to_str().unwrap(),
+        "--backup",
+        backup.to_str().unwrap(),
+        "--live",
+        live.to_str().unwrap(),
+        "--anchor",
+        anchor_v1.to_str().unwrap(),
+        "--anchor-key-file",
+        key_path.to_str().unwrap(),
+        "--require-target",
+        "Memory:mem-secret-a:tenant",
+    ]);
+    assert!(
+        !dual_rb.status.success(),
+        "dual rollback (old backup + old anchor) against advanced live DB must fail closed"
+    );
+    let stderr = String::from_utf8_lossy(&dual_rb.stderr);
+    assert!(
+        stderr.contains("stale relative to live storage authority")
+            || stderr.contains("regressed relative to live storage binding"),
+        "expected live-authority anti-rollback error, got: {stderr}"
+    );
 }

@@ -748,11 +748,11 @@ fn sc13_each_authority_dimension_independently_regressed_is_rejected() {
         commit_one(&mut store);
         apply_fence(&db);
         // Advance canonical watermarks and commit cursor to (2, 2, 2).
-        let conn = Connection::open(&db).unwrap();
-        let tx = conn.unchecked_transaction().unwrap();
-        SqliteMemoryStorage::advance_restored_watermarks_in_tx(&tx, 2, 2, 2).unwrap();
-        tx.commit().unwrap();
-        drop(conn);
+        {
+            let mut tx = store.begin_write().unwrap();
+            SqliteMemoryStorage::advance_restored_watermarks_in_tx(&mut tx, 2, 2, 2).unwrap();
+            tx.commit().unwrap();
+        }
         store.bind_restore_anchor(&base_anchor).unwrap();
     }
     copy_closed(&db, &backup);
@@ -867,7 +867,7 @@ fn sc13_staging_fault_leaves_live_db_and_sidecars_usable_and_restart_sees_restor
             .anchor_id,
         "anchor-stage"
     );
-    assert!(!memory_storage_sqlite::sqlite_version().is_empty());
+    assert!(!rusqlite::version().is_empty());
 
     drop(restarted);
     cleanup(&db);
@@ -923,5 +923,35 @@ fn sc13_uow_participant_helpers_commit_and_rollback_atomically() {
     assert_eq!(store.fts5_indexed_match_count("searchable").unwrap(), 1);
 
     drop(store);
+    cleanup(&db);
+}
+
+#[test]
+fn sc13_restore_fenced_blocks_fts5_upsert_in_tx() {
+    let db = path("sc13-restore-fenced-fts5");
+    let mut store = open_store(&db);
+    commit_one(&mut store);
+
+    store.set_restore_fenced("quarantine-fts5-check").unwrap();
+    assert!(store.is_restore_fenced().unwrap());
+
+    let mut tx = store.begin_write().unwrap();
+    let err = tx
+        .upsert_fts5_entry("m1", "v1", "must not index while fenced", &[scope()])
+        .expect_err("RESTORE_FENCED must reject FTS5 upsert");
+    assert_eq!(err, StorageError::PermissionDenied);
+    drop(tx);
+
+    drop(store);
+    let conn = Connection::open(&db).unwrap();
+    let count: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM fts5_documents WHERE content_text LIKE '%must not index%'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(count, 0);
+    drop(conn);
     cleanup(&db);
 }

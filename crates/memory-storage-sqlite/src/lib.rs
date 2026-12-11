@@ -41,11 +41,6 @@ use crate::authority::{AdvanceFenceRequest, DAuthorityPort, SqliteDAuthority};
 /// Current SQLite storage schema version enforced via `PRAGMA user_version`.
 pub const CURRENT_SCHEMA_VERSION: i32 = 2;
 
-/// Returns the bundled SQLite library version string (e.g. `"3.47.x"`).
-pub fn sqlite_version() -> &'static str {
-    rusqlite::version()
-}
-
 /// Switch to WAL while tolerating transient contention during concurrent opens,
 /// and verify the readback journal mode equals `"wal"`.
 fn enable_wal(connection: &Connection) -> rusqlite::Result<()> {
@@ -136,6 +131,18 @@ impl SqliteMemoryStorage {
     /// in-memory handles.
     pub fn db_path(&self) -> Option<&std::path::Path> {
         self.db_path.as_deref()
+    }
+
+    /// Returns whether a SQLite table with `table_name` exists in `sqlite_master`.
+    /// Propagates any SQLite/IO error fail-closed instead of returning `Ok(false)`.
+    pub fn has_table(&self, table_name: &str) -> Result<bool, StorageError> {
+        self.connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1)",
+                [table_name],
+                |row| row.get(0),
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)
     }
 
     pub fn open(path: impl AsRef<std::path::Path>) -> Result<Self, StorageError> {
@@ -600,7 +607,7 @@ impl SqliteMemoryStorage {
     ///
     /// Preserves all storage invariants (restore-fence check, scope enforcement,
     /// forget-fence check) without exposing the underlying SQLite connection.
-    pub fn create_memory_in_tx(
+    pub(crate) fn create_memory_in_tx(
         tx: &mut uow::ActiveWriteTx<'_>,
         memory: Memory,
         scope: &[ScopeRef],
@@ -635,7 +642,7 @@ impl SqliteMemoryStorage {
 
     /// Participant write helper: commits a `MemoryVersion` inside a caller-owned
     /// single `BEGIN IMMEDIATE` [`uow::ActiveWriteTx`].
-    pub fn commit_version_in_tx(
+    pub(crate) fn commit_version_in_tx(
         tx: &mut uow::ActiveWriteTx<'_>,
         request: CommitRequest,
         scope: &[ScopeRef],
@@ -646,7 +653,7 @@ impl SqliteMemoryStorage {
     /// Participant write helper: commits a `MemoryVersion` with explicit
     /// `ContentTrustState` inside a caller-owned single `BEGIN IMMEDIATE`
     /// [`uow::ActiveWriteTx`].
-    pub fn commit_version_with_trust_in_tx(
+    pub(crate) fn commit_version_with_trust_in_tx(
         tx: &mut uow::ActiveWriteTx<'_>,
         request: CommitRequest,
         trust: ContentTrustState,

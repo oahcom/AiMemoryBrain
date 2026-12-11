@@ -1145,6 +1145,15 @@ fn e2e_vs_01_five_layer_write_compile_deliver_forget_revoke_and_restore_anti_res
         .expect("tenant-b survives restore")
         .is_some());
 
+    // Pre-T2 FTS5 index erasure must already be enforced atomically during restore.
+    assert_eq!(
+        restored_storage
+            .fts5_indexed_match_count(SECRET_CANARY)
+            .expect("check post-restore FTS5 canary count"),
+        0,
+        "post-restore FTS5 index must already contain 0 matches for forgotten canary before T2"
+    );
+
     // T2 physical canary purge runs cleanly on the restored DB without manual re-projection.
     let restored_t2 = restored_storage
         .forget_t2(&oid("memory-secret"), SECRET_CANARY.as_bytes())
