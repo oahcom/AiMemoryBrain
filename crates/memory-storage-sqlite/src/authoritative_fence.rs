@@ -273,6 +273,175 @@ impl super::SqliteMemoryStorage {
         Ok(updated)
     }
 
+    /// Persists and enforces an authoritative D-issued canonical target fence
+    /// inside a caller-owned `BEGIN IMMEDIATE` transaction (used during
+    /// forget-safe restore activation so restored Storage tables are fenced
+    /// before the very first post-restore read without manual re-projection).
+    pub fn enforce_restored_canonical_fence_in_tx(
+        connection: &Connection,
+        fence: &AuthoritativeCanonicalFence,
+    ) -> Result<CanonicalAuthorityWatermarks, StorageError> {
+        if fence.reason_digest.trim().is_empty()
+            || [
+                fence.d_fence_generation,
+                fence.d_commit_cursor,
+                fence.i_permission_epoch,
+            ]
+            .iter()
+            .any(|value| *value == 0 || *value > i64::MAX as u64)
+        {
+            return Err(StorageError::InvalidSchema);
+        }
+
+        if fence.target_kind == CanonicalFenceTargetKind::Memory
+            && fence.target_id != fence.memory_id
+        {
+            return Err(StorageError::InvalidReference);
+        }
+
+        Self::init_authoritative_fence_schema(connection)?;
+        Self::init_forget_cleanup_schema(connection)?;
+
+        connection
+            .execute(
+                "INSERT INTO authoritative_canonical_fences (
+                    target_kind, target_id, d_fence_generation,
+                    d_commit_cursor, i_permission_epoch, reason_digest, recorded_at
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6,
+                           strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+                 ON CONFLICT(target_kind, target_id) DO UPDATE SET
+                    d_fence_generation = MAX(d_fence_generation, excluded.d_fence_generation),
+                    d_commit_cursor = MAX(d_commit_cursor, excluded.d_commit_cursor),
+                    i_permission_epoch = MAX(i_permission_epoch, excluded.i_permission_epoch),
+                    reason_digest = excluded.reason_digest,
+                    recorded_at = excluded.recorded_at",
+                params![
+                    fence.target_kind.as_str(),
+                    fence.target_id.as_str(),
+                    fence.d_fence_generation as i64,
+                    fence.d_commit_cursor as i64,
+                    fence.i_permission_epoch as i64,
+                    fence.reason_digest
+                ],
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+
+        Self::advance_restored_watermarks_in_tx(
+            connection,
+            fence.d_fence_generation,
+            fence.d_commit_cursor,
+            fence.i_permission_epoch,
+        )?;
+
+        if fence.target_kind == CanonicalFenceTargetKind::Memory {
+            let memory_exists: bool = connection
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM memories WHERE memory_id = ?1)",
+                    params![fence.memory_id.as_str()],
+                    |row| row.get(0),
+                )
+                .map_err(|_| StorageError::TransactionUnavailable)?;
+            if memory_exists {
+                Self::fence_memory_lifecycle_in_tx(connection, &fence.memory_id)?;
+            }
+        }
+
+        let version =
+            (fence.target_kind == CanonicalFenceTargetKind::Version).then_some(&fence.target_id);
+
+        let has_fts: bool = connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_fts')",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        if has_fts {
+            crate::fts5::erase_documents_in_tx(connection, &fence.memory_id, version)?;
+        }
+
+        let has_versions: bool = connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='versions')",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        if has_versions {
+            Self::tombstone_payload_in_tx(connection, &fence.memory_id, version)?;
+        }
+
+        Self::enqueue_forget_cleanup_in_tx(connection, fence)?;
+        Self::read_watermarks(connection)
+    }
+
+    /// Monotonically advances canonical authority watermarks and commit cursor
+    /// inside a caller-owned `BEGIN IMMEDIATE` transaction during restore.
+    pub fn advance_restored_watermarks_in_tx(
+        connection: &Connection,
+        d_fence_generation: u64,
+        d_commit_cursor: u64,
+        i_permission_epoch: u64,
+    ) -> Result<CanonicalAuthorityWatermarks, StorageError> {
+        if [d_fence_generation, d_commit_cursor, i_permission_epoch]
+            .iter()
+            .any(|value| *value == 0 || *value > i64::MAX as u64)
+        {
+            return Err(StorageError::InvalidSchema);
+        }
+
+        Self::init_authoritative_fence_schema(connection)?;
+
+        connection
+            .execute(
+                "UPDATE canonical_authority_watermarks
+                 SET max_d_fence_generation = MAX(max_d_fence_generation, ?1),
+                     max_i_permission_epoch = MAX(max_i_permission_epoch, ?2)
+                 WHERE singleton = 1",
+                params![d_fence_generation as i64, i_permission_epoch as i64],
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+
+        connection
+            .execute(
+                "UPDATE canonical_commit_authority
+                 SET max_d_commit_cursor = MAX(max_d_commit_cursor, ?1)
+                 WHERE singleton = 1",
+                params![d_commit_cursor as i64],
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+
+        Self::read_watermarks(connection)
+    }
+
+    /// Lists all `memory_id`s whose stored `scope_json` includes `namespace_key`
+    /// inside a caller-owned restore transaction.
+    pub fn memory_ids_in_namespace_in_tx(
+        connection: &Connection,
+        namespace_key: &str,
+    ) -> Result<Vec<OpaqueId>, StorageError> {
+        let mut stmt = connection
+            .prepare("SELECT memory_id, scope_json FROM memories")
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        let mut matched = Vec::new();
+        for row in rows {
+            let (memory_id, scope_json) = row.map_err(|_| StorageError::TransactionUnavailable)?;
+            let scopes: Vec<ScopeRef> = Self::decode(&scope_json)?;
+            if scopes
+                .iter()
+                .any(|scope| scope.namespace_key == namespace_key)
+            {
+                matched.push(OpaqueId::new(memory_id).map_err(|_| StorageError::InvalidSchema)?);
+            }
+        }
+        Ok(matched)
+    }
+
     /// The one artifact-purge step shared by every fence application: the
     /// caller's transaction, the fenced target's payload, nothing else.
     #[allow(dead_code)]

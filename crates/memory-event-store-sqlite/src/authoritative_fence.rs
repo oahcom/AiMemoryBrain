@@ -1,12 +1,17 @@
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
+use memory_domain::OpaqueId;
 use memory_event_store::publication_fence::{FenceSignatureVerifier, FenceVerificationError};
 use memory_event_store::validate_identifier_str;
+use memory_storage_sqlite::{AuthoritativeCanonicalFence, SqliteMemoryStorage};
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use sha2::{Digest, Sha256};
+
+static RESTORE_STAGE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug)]
 pub enum AuthoritativeFenceError {
@@ -1494,13 +1499,21 @@ impl AuthoritativeForgetFence {
         fs::create_dir_all(parent)?;
         ensure_no_symlink(parent)?;
 
+        if live.is_dir() {
+            return Err(AuthoritativeFenceError::Io(std::io::Error::new(
+                std::io::ErrorKind::IsADirectory,
+                "live restore path is a directory",
+            )));
+        }
+
         let file_name = live
             .file_name()
             .ok_or(AuthoritativeFenceError::InvalidProjection(
                 "live path has no filename",
             ))?;
+        let stage_seq = RESTORE_STAGE_COUNTER.fetch_add(1, Ordering::SeqCst);
         let stage = parent.join(format!(
-            ".{}.restore-{}.tmp",
+            ".{}.restore-{}-{stage_seq}.tmp",
             file_name.to_string_lossy(),
             std::process::id()
         ));
@@ -1508,11 +1521,13 @@ impl AuthoritativeForgetFence {
 
         let result = (|| {
             fs::copy(backup, &stage)?;
-            let staged = Connection::open(&stage)?;
+            let mut staged = Connection::open(&stage)?;
             staged.execute_batch("PRAGMA secure_delete = ON; PRAGMA foreign_keys = ON;")?;
 
+            let staged_tx = staged.transaction_with_behavior(TransactionBehavior::Immediate)?;
+
             for table in ["accepted_events", "event_payloads", "compile_outbox"] {
-                let exists: bool = staged.query_row(
+                let exists: bool = staged_tx.query_row(
                     "SELECT EXISTS(
                          SELECT 1 FROM sqlite_master
                          WHERE type='table' AND name=?1
@@ -1531,7 +1546,7 @@ impl AuthoritativeForgetFence {
             } else {
                 "SELECT event_row, scope_json, envelope_json FROM accepted_events"
             };
-            let mut stmt = staged.prepare(select_sql)?;
+            let mut stmt = staged_tx.prepare(select_sql)?;
             let rows = stmt.query_map([], |row| {
                 Ok((
                     row.get::<_, i64>(0)?,
@@ -1628,7 +1643,7 @@ impl AuthoritativeForgetFence {
 
             for event_row in event_rows {
                 for table in ["compile_outbox", "event_payloads", "accepted_events"] {
-                    let changed = staged.execute(
+                    let changed = staged_tx.execute(
                         &format!("DELETE FROM {table} WHERE event_row=?1"),
                         [event_row],
                     )?;
@@ -1637,6 +1652,117 @@ impl AuthoritativeForgetFence {
                     }
                 }
             }
+
+            // Enforce and persist Forget fences into restored Storage tables
+            // inside the same atomic staging transaction whenever this backup
+            // carries canonical Storage schema (`memories`), so the very first
+            // post-restore read/search/compile/T2 sees the fence without any
+            // manual post-restore re-projection.
+            let has_storage_memories: bool = staged_tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='memories')",
+                [],
+                |row| row.get(0),
+            )?;
+            if has_storage_memories {
+                for required_target in &gate.required_targets {
+                    let target_oid =
+                        OpaqueId::new(required_target.target_id.clone()).map_err(|_| {
+                            AuthoritativeFenceError::InvalidProjection(
+                                "invalid target_id for canonical storage fence",
+                            )
+                        })?;
+                    let memory_oid = match required_target.target_kind {
+                        CanonicalFenceTargetKind::Memory => target_oid.clone(),
+                        CanonicalFenceTargetKind::Version => {
+                            let resolved: Option<String> = staged_tx
+                                .query_row(
+                                    "SELECT memory_id FROM versions WHERE version_id = ?1",
+                                    [&required_target.target_id],
+                                    |row| row.get(0),
+                                )
+                                .optional()?;
+                            match resolved {
+                                Some(memory_id) => OpaqueId::new(memory_id).map_err(|_| {
+                                    AuthoritativeFenceError::InvalidProjection(
+                                        "invalid memory_id in restored versions table",
+                                    )
+                                })?,
+                                None => target_oid.clone(),
+                            }
+                        }
+                    };
+                    let canonical_fence = AuthoritativeCanonicalFence {
+                        target_kind: required_target.target_kind,
+                        target_id: target_oid,
+                        memory_id: memory_oid,
+                        d_fence_generation: required_target.d_fence_generation,
+                        d_commit_cursor: required_target.d_commit_cursor,
+                        i_permission_epoch: required_target.i_permission_epoch,
+                        reason_digest: required_target.reason_digest.clone(),
+                    };
+                    SqliteMemoryStorage::enforce_restored_canonical_fence_in_tx(
+                        &staged_tx,
+                        &canonical_fence,
+                    )
+                    .map_err(|error| {
+                        AuthoritativeFenceError::Integrity(format!(
+                            "failed to persist canonical target fence in restored storage: {error:?}"
+                        ))
+                    })?;
+                }
+
+                for required_proj in &gate.required_projections {
+                    SqliteMemoryStorage::advance_restored_watermarks_in_tx(
+                        &staged_tx,
+                        required_proj.d_fence_generation,
+                        required_proj.d_commit_cursor,
+                        required_proj.i_permission_epoch,
+                    )
+                    .map_err(|error| {
+                        AuthoritativeFenceError::Integrity(format!(
+                            "failed to advance restored storage watermarks: {error:?}"
+                        ))
+                    })?;
+
+                    let has_target_in_namespace = gate
+                        .required_targets
+                        .iter()
+                        .any(|target| target.namespace_key == required_proj.namespace_key);
+                    if !has_target_in_namespace {
+                        let memory_ids = SqliteMemoryStorage::memory_ids_in_namespace_in_tx(
+                            &staged_tx,
+                            &required_proj.namespace_key,
+                        )
+                        .map_err(|error| {
+                            AuthoritativeFenceError::Integrity(format!(
+                                "failed to enumerate memories in fenced namespace: {error:?}"
+                            ))
+                        })?;
+                        for memory_id in memory_ids {
+                            let canonical_fence = AuthoritativeCanonicalFence {
+                                target_kind: CanonicalFenceTargetKind::Memory,
+                                target_id: memory_id.clone(),
+                                memory_id,
+                                d_fence_generation: required_proj.d_fence_generation,
+                                d_commit_cursor: required_proj.d_commit_cursor,
+                                i_permission_epoch: required_proj.i_permission_epoch,
+                                reason_digest: required_proj.reason_digest.clone(),
+                            };
+                            SqliteMemoryStorage::enforce_restored_canonical_fence_in_tx(
+                                &staged_tx,
+                                &canonical_fence,
+                            )
+                            .map_err(|error| {
+                                AuthoritativeFenceError::Integrity(format!(
+                                    "failed to enforce namespace forget fence on restored storage: {error:?}"
+                                ))
+                            })?;
+                        }
+                    }
+                }
+            }
+
+            staged_tx.commit()?;
 
             let integrity: String =
                 staged.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
@@ -1657,6 +1783,11 @@ impl AuthoritativeForgetFence {
             }
         };
 
+        if let Err(error) = fs::rename(&stage, live) {
+            let _ = fs::remove_file(&stage);
+            return Err(error.into());
+        }
+
         let wal = PathBuf::from(format!("{}-wal", live.display()));
         let shm = PathBuf::from(format!("{}-shm", live.display()));
         if wal.exists() {
@@ -1666,10 +1797,6 @@ impl AuthoritativeForgetFence {
             fs::remove_file(shm)?;
         }
 
-        if let Err(error) = fs::rename(&stage, live) {
-            let _ = fs::remove_file(&stage);
-            return Err(error.into());
-        }
         if let Ok(dir) = fs::File::open(parent) {
             let _ = dir.sync_all();
         }

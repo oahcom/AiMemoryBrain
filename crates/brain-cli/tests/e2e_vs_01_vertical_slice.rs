@@ -476,6 +476,31 @@ fn e2e_vs_01_cli_restore_authoritative_enforces_gate_and_anti_resurrection() {
         .expect("apply forget projection");
     drop(fence);
 
+    let anchor_path = temp_path("vs01-cli-anchor");
+    let key_path = temp_path("vs01-cli-anchor-key");
+    let key_bytes = [0x5Au8; 32];
+    let key_hex: String = key_bytes.iter().map(|b| format!("{b:02x}")).collect();
+    fs::write(&key_path, &key_hex).expect("write anchor key");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&key_path, fs::Permissions::from_mode(0o600))
+            .expect("chmod 0600 anchor key");
+    }
+    let anchor_key =
+        memory_storage_sqlite::AnchorAuthKey::new(key_bytes).expect("valid anchor key");
+    SqliteMemoryStorage::write_authenticated_anti_rollback_anchor(
+        &anchor_path,
+        &memory_storage_sqlite::AntiRollbackAnchor {
+            anchor_id: "vs01-cli-anchor-1".to_owned(),
+            d_fence_generation: 5,
+            i_permission_epoch: 3,
+            d_commit_cursor: 100,
+        },
+        &anchor_key,
+    )
+    .expect("write authenticated anchor");
+
     let accepted = Command::new(env!("CARGO_BIN_EXE_brain"))
         .args([
             "restore-authoritative",
@@ -485,6 +510,10 @@ fn e2e_vs_01_cli_restore_authoritative_enforces_gate_and_anti_resurrection() {
             backup.to_str().expect("backup path"),
             "--live",
             live.to_str().expect("live path"),
+            "--anchor",
+            anchor_path.to_str().expect("anchor path"),
+            "--anchor-key-file",
+            key_path.to_str().expect("anchor key path"),
         ])
         .output()
         .expect("run authorized restore");
@@ -507,7 +536,7 @@ fn e2e_vs_01_cli_restore_authoritative_enforces_gate_and_anti_resurrection() {
 
     drop(restored);
 
-    for path in [&live, &backup, &fence_path] {
+    for path in [&live, &backup, &fence_path, &anchor_path, &key_path] {
         let _ = std::fs::remove_file(path);
         for suffix in ["-wal", "-shm"] {
             let mut sidecar = path.as_os_str().to_os_string();

@@ -453,11 +453,25 @@ impl super::SqliteMemoryStorage {
         Ok(matches!(state.as_deref(), Some("RESTORE_FENCED")))
     }
 
-    pub(crate) fn require_not_restore_fenced(&self) -> Result<(), StorageError> {
-        if self.is_restore_fenced()? {
+    pub(crate) fn require_not_restore_fenced_conn(
+        connection: &Connection,
+    ) -> Result<(), StorageError> {
+        let state: Option<String> = connection
+            .query_row(
+                "SELECT state FROM restore_fence_state WHERE singleton = 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        if matches!(state.as_deref(), Some("RESTORE_FENCED")) {
             return Err(StorageError::PermissionDenied);
         }
         Ok(())
+    }
+
+    pub(crate) fn require_not_restore_fenced(&self) -> Result<(), StorageError> {
+        Self::require_not_restore_fenced_conn(&self.connection)
     }
 
     fn clear_restore_fenced_for_verified_activation(&mut self) -> Result<(), StorageError> {

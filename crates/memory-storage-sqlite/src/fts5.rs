@@ -2243,7 +2243,7 @@ mod tests {
                     limit: 10,
                     consistency: Fts5ConsistencyMode::Strict,
                 },
-                &[scope.clone()],
+                std::slice::from_ref(&scope),
             )
             .unwrap_err(),
             StorageError::StaleVersion
@@ -2289,7 +2289,7 @@ mod tests {
             "now".into(),
             "now".into(),
         );
-        db.create_memory(m, &[scope.clone()]).unwrap();
+        db.create_memory(m, std::slice::from_ref(&scope)).unwrap();
         let mut tx = db.begin_write().unwrap();
         upsert_fts5_entry_for_partition_in_tx(
             &mut tx,
@@ -2298,7 +2298,7 @@ mod tests {
             "m-part",
             "v1",
             "alpha",
-            &[scope.clone()],
+            std::slice::from_ref(&scope),
         )
         .unwrap();
         upsert_fts5_entry_for_partition_in_tx(

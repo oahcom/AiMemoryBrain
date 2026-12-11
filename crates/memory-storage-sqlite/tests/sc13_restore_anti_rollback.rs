@@ -608,3 +608,320 @@ fn monotonic_anchor_source_rejects_invalid_and_stale_external_anchors() {
     cleanup(&db);
     cleanup(&backup);
 }
+
+#[test]
+fn sc13_current_anchor_succeeds_and_same_anchor_id_with_stale_d_cursor_fails() {
+    let db = path("sc13-stale-cursor-live");
+    let backup = path("sc13-stale-cursor-backup");
+    let anchor_path = anchor_file("sc13-stale-cursor");
+    let key = anchor_key();
+
+    let v1_anchor = AntiRollbackAnchor {
+        anchor_id: "anchor-cursor-test".into(),
+        d_fence_generation: 1,
+        i_permission_epoch: 1,
+        d_commit_cursor: 1,
+    };
+
+    {
+        let mut store = open_store(&db);
+        commit_one(&mut store);
+        apply_fence(&db);
+        store.bind_restore_anchor(&v1_anchor).unwrap();
+    }
+    copy_closed(&db, &backup);
+
+    // Matching current anchor activates cleanly.
+    SqliteMemoryStorage::write_authenticated_anti_rollback_anchor(&anchor_path, &v1_anchor, &key)
+        .unwrap();
+    {
+        let mut live = open_store(&db);
+        assert_eq!(
+            live.restore_backup_with_authenticated_gate(&backup, &anchor_path, &key),
+            Ok(RestoreOutcome::Activated)
+        );
+    }
+
+    // Advance external anchor's D commit cursor under the SAME anchor_id -> candidate is stale.
+    let advanced_cursor_anchor = AntiRollbackAnchor {
+        anchor_id: "anchor-cursor-test".into(),
+        d_fence_generation: 1,
+        i_permission_epoch: 1,
+        d_commit_cursor: 2,
+    };
+    SqliteMemoryStorage::write_authenticated_anti_rollback_anchor(
+        &anchor_path,
+        &advanced_cursor_anchor,
+        &key,
+    )
+    .unwrap();
+
+    let mut live = open_store(&db);
+    assert_eq!(
+        live.restore_backup_with_authenticated_gate(&backup, &anchor_path, &key),
+        Err(StorageError::StaleVersion)
+    );
+    assert_eq!(
+        SqliteMemoryStorage::validate_restore_candidate_with_key(&backup, &anchor_path, &key),
+        Err(StorageError::StaleVersion)
+    );
+
+    drop(live);
+    cleanup(&db);
+    cleanup(&backup);
+    cleanup(&anchor_path);
+}
+
+#[test]
+fn sc13_backup_and_anchor_both_rolled_back_fails_against_retained_live_authority() {
+    let db = path("sc13-dual-rollback-live");
+    let backup = path("sc13-dual-rollback-backup");
+    let rolled_back_anchor_path = anchor_file("sc13-dual-rollback");
+    let key = anchor_key();
+
+    let old_anchor = AntiRollbackAnchor {
+        anchor_id: "anchor-dual".into(),
+        d_fence_generation: 1,
+        i_permission_epoch: 1,
+        d_commit_cursor: 1,
+    };
+    let advanced_anchor = AntiRollbackAnchor {
+        anchor_id: "anchor-dual".into(),
+        d_fence_generation: 2,
+        i_permission_epoch: 2,
+        d_commit_cursor: 3,
+    };
+
+    // Take backup + matching old anchor at generation 1.
+    {
+        let mut store = open_store(&db);
+        commit_one(&mut store);
+        apply_fence(&db);
+        store.bind_restore_anchor(&old_anchor).unwrap();
+    }
+    copy_closed(&db, &backup);
+    SqliteMemoryStorage::write_authenticated_anti_rollback_anchor(
+        &rolled_back_anchor_path,
+        &old_anchor,
+        &key,
+    )
+    .unwrap();
+
+    // Live DB advances its independently retained monotonic authority record.
+    let mut live = open_store(&db);
+    live.bind_restore_anchor(&advanced_anchor).unwrap();
+
+    // Even though backup and anchor file match each other at gen=1, live authority rejects both.
+    assert_eq!(
+        live.restore_backup_with_authenticated_gate(&backup, &rolled_back_anchor_path, &key),
+        Err(StorageError::StaleVersion)
+    );
+    assert_eq!(
+        live.restore_anchor_binding().unwrap().unwrap(),
+        memory_storage_sqlite::AnchorBinding {
+            anchor_id: "anchor-dual".into(),
+            d_fence_generation: 2,
+            i_permission_epoch: 2,
+            d_commit_cursor: 3,
+        }
+    );
+
+    drop(live);
+    cleanup(&db);
+    cleanup(&backup);
+    cleanup(&rolled_back_anchor_path);
+}
+
+#[test]
+fn sc13_each_authority_dimension_independently_regressed_is_rejected() {
+    let db = path("sc13-dim-live");
+    let backup = path("sc13-dim-backup");
+    let base_anchor = AntiRollbackAnchor {
+        anchor_id: "anchor-dims".into(),
+        d_fence_generation: 2,
+        i_permission_epoch: 2,
+        d_commit_cursor: 2,
+    };
+
+    {
+        let mut store = open_store(&db);
+        commit_one(&mut store);
+        apply_fence(&db);
+        // Advance canonical watermarks and commit cursor to (2, 2, 2).
+        let conn = Connection::open(&db).unwrap();
+        let tx = conn.unchecked_transaction().unwrap();
+        SqliteMemoryStorage::advance_restored_watermarks_in_tx(&tx, 2, 2, 2).unwrap();
+        tx.commit().unwrap();
+        drop(conn);
+        store.bind_restore_anchor(&base_anchor).unwrap();
+    }
+    copy_closed(&db, &backup);
+
+    // 1) D fence generation independently ahead of candidate -> StaleVersion.
+    let gen_ahead = StaticTestAnchorSource {
+        anchor: AntiRollbackAnchor {
+            d_fence_generation: 3,
+            ..base_anchor.clone()
+        },
+    };
+    assert_eq!(
+        SqliteMemoryStorage::validate_restore_candidate_with_source(&backup, &gen_ahead),
+        Err(StorageError::StaleVersion)
+    );
+
+    // 2) I permission epoch independently ahead of candidate -> StaleVersion.
+    let epoch_ahead = StaticTestAnchorSource {
+        anchor: AntiRollbackAnchor {
+            i_permission_epoch: 3,
+            ..base_anchor.clone()
+        },
+    };
+    assert_eq!(
+        SqliteMemoryStorage::validate_restore_candidate_with_source(&backup, &epoch_ahead),
+        Err(StorageError::StaleVersion)
+    );
+
+    // 3) D commit cursor independently ahead of candidate -> StaleVersion.
+    let cursor_ahead = StaticTestAnchorSource {
+        anchor: AntiRollbackAnchor {
+            d_commit_cursor: 3,
+            ..base_anchor.clone()
+        },
+    };
+    assert_eq!(
+        SqliteMemoryStorage::validate_restore_candidate_with_source(&backup, &cursor_ahead),
+        Err(StorageError::StaleVersion)
+    );
+
+    // Matching all 3 dimensions succeeds.
+    let exact = StaticTestAnchorSource {
+        anchor: base_anchor,
+    };
+    assert!(SqliteMemoryStorage::validate_restore_candidate_with_source(&backup, &exact).is_ok());
+
+    cleanup(&db);
+    cleanup(&backup);
+}
+
+#[test]
+fn sc13_staging_fault_leaves_live_db_and_sidecars_usable_and_restart_sees_restored_db() {
+    let db = path("sc13-stage-live");
+    let backup = path("sc13-stage-backup");
+    let corrupt_backup = path("sc13-stage-corrupt");
+    let missing_backup = path("sc13-stage-missing");
+    let anchor_path = anchor_file("sc13-stage");
+    let key = anchor_key();
+    let anchor = AntiRollbackAnchor {
+        anchor_id: "anchor-stage".into(),
+        d_fence_generation: 1,
+        i_permission_epoch: 1,
+        d_commit_cursor: 1,
+    };
+
+    {
+        let mut store = open_store(&db);
+        commit_one(&mut store);
+        apply_fence(&db);
+        store.bind_restore_anchor(&anchor).unwrap();
+    }
+    copy_closed(&db, &backup);
+    std::fs::write(&corrupt_backup, b"not-a-valid-sqlite-database").unwrap();
+    SqliteMemoryStorage::write_authenticated_anti_rollback_anchor(&anchor_path, &anchor, &key)
+        .unwrap();
+
+    let mut live = open_store(&db);
+    assert_eq!(live.db_path(), Some(db.as_path()));
+
+    // Missing backup fails cleanly without disrupting live DB.
+    assert_eq!(
+        live.restore_backup_with_authenticated_gate(&missing_backup, &anchor_path, &key),
+        Err(StorageError::TransactionUnavailable)
+    );
+    assert!(!live.is_restore_fenced().unwrap());
+    assert_eq!(live.read_current(&id("m1"), &[scope()]), Ok(None));
+
+    // Corrupt backup fails staging integrity check without disrupting live DB.
+    assert_eq!(
+        live.restore_backup_with_authenticated_gate(&corrupt_backup, &anchor_path, &key),
+        Err(StorageError::InvalidSchema)
+    );
+    assert!(!live.is_restore_fenced().unwrap());
+
+    // Valid restore activates cleanly, preserves db_path, and survives reopen ("process restart").
+    assert_eq!(
+        live.restore_backup_with_authenticated_gate(&backup, &anchor_path, &key),
+        Ok(RestoreOutcome::Activated)
+    );
+    assert_eq!(live.db_path(), Some(db.as_path()));
+    drop(live);
+
+    let restarted = SqliteMemoryStorage::open(&db).unwrap();
+    assert_eq!(restarted.db_path(), Some(db.as_path()));
+    assert!(!restarted.is_restore_fenced().unwrap());
+    assert_eq!(restarted.read_current(&id("m1"), &[scope()]), Ok(None));
+    assert_eq!(
+        restarted
+            .restore_anchor_binding()
+            .unwrap()
+            .unwrap()
+            .anchor_id,
+        "anchor-stage"
+    );
+    assert!(!memory_storage_sqlite::sqlite_version().is_empty());
+
+    drop(restarted);
+    cleanup(&db);
+    cleanup(&backup);
+    cleanup(&corrupt_backup);
+    cleanup(&anchor_path);
+}
+
+#[test]
+fn sc13_uow_participant_helpers_commit_and_rollback_atomically() {
+    let db = path("sc13-uow-participant");
+    let mut store = open_store(&db);
+
+    // Rollback on drop leaves nothing visible.
+    {
+        let mut tx = store.begin_write().unwrap();
+        tx.create_memory(memory(), &[scope()]).unwrap();
+        tx.commit_version(
+            CommitRequest {
+                memory_id: id("m1"),
+                expected_current_version: None,
+                new_version: version(),
+                idempotency_key: "uow-rollback-op".into(),
+                request_digest: "uow-rollback-digest".into(),
+            },
+            &[scope()],
+        )
+        .unwrap();
+        // drop without commit
+    }
+    assert_eq!(store.read_current(&id("m1"), &[scope()]).unwrap(), None);
+
+    // Commit persists memory + version + FTS5 atomically.
+    {
+        let mut tx = store.begin_write().unwrap();
+        tx.create_memory(memory(), &[scope()]).unwrap();
+        tx.commit_version(
+            CommitRequest {
+                memory_id: id("m1"),
+                expected_current_version: None,
+                new_version: version(),
+                idempotency_key: "uow-commit-op".into(),
+                request_digest: "uow-commit-digest".into(),
+            },
+            &[scope()],
+        )
+        .unwrap();
+        tx.upsert_fts5_entry("m1", "v1", "uow atomic searchable text", &[scope()])
+            .unwrap();
+        tx.commit().unwrap();
+    }
+    assert!(store.read_current(&id("m1"), &[scope()]).unwrap().is_some());
+    assert_eq!(store.fts5_indexed_match_count("searchable").unwrap(), 1);
+
+    drop(store);
+    cleanup(&db);
+}
