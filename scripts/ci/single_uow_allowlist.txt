@@ -1,0 +1,24 @@
+# Single-UoW allowlist (ratchet: entries may only be removed).
+# Format: <path>:<line>  # source: <normalised source>  # reason: <why>  # added-by: <who/which item>
+
+crates/memory-event-store-sqlite/src/admission_ledger.rs:100  # source: .transaction_with_behavior(TransactionBehavior::Immediate)  # reason: production write transaction pending event-store single-writer conversion (batch 2)  # added-by: RT-01
+
+crates/memory-event-store-sqlite/src/authoritative_fence.rs:266  # source: lettx=conn.transaction_with_behavior(TransactionBehavior::Immediate)?;  # reason: production write transaction pending event-store single-writer conversion (batch 2)  # added-by: RT-01
+
+crates/memory-event-store-sqlite/src/authoritative_fence.rs:441  # source: lettx=conn.transaction_with_behavior(TransactionBehavior::Immediate)?;  # reason: production write transaction pending event-store single-writer conversion (batch 2)  # added-by: RT-01
+
+crates/memory-event-store-sqlite/src/authoritative_fence.rs:552  # source: lettx=fence_conn.transaction_with_behavior(TransactionBehavior::Immediate)?;  # reason: production write transaction that also opens a second connection; pending event-store single-writer conversion  # added-by: RT-01
+
+crates/memory-event-store-sqlite/src/payload.rs:129  # source: .transaction_with_behavior(TransactionBehavior::Immediate)  # reason: production write transaction pending event-store single-writer conversion (batch 2)  # added-by: RT-01
+
+crates/memory-storage-sqlite/src/context_version_store.rs:386  # source: lettx=self.connection.unchecked_transaction()?;  # reason: read-only snapshot transaction; no writes and not reachable from begin_write(&mut self)  # added-by: RT-01
+
+crates/memory-storage-sqlite/src/context_version_store.rs:425  # source: lettx=self.connection.unchecked_transaction()?;  # reason: read-only snapshot transaction; no writes and not reachable from begin_write(&mut self)  # added-by: RT-01
+
+crates/memory-storage-sqlite/src/lib.rs:1558  # source: .transaction_with_behavior(TransactionBehavior::Immediate)  # reason: #[cfg(test)] fixture opens its own transaction to stage and roll back  # added-by: RT-01
+
+crates/memory-storage-sqlite/src/lib.rs:2008  # source: .transaction_with_behavior(TransactionBehavior::Immediate)  # reason: #[cfg(test)] fixture opens its own transaction to stage and roll back  # added-by: RT-01
+
+crates/memory-storage-sqlite/src/lib.rs:2060  # source: .transaction_with_behavior(TransactionBehavior::Immediate)  # reason: #[cfg(test)] fixture opens its own transaction to stage and roll back  # added-by: RT-01
+
+crates/memory-storage-sqlite/src/lib.rs:2170  # source: .transaction_with_behavior(TransactionBehavior::Immediate)  # reason: #[cfg(test)] fixture opens its own transaction to stage and roll back  # added-by: RT-01

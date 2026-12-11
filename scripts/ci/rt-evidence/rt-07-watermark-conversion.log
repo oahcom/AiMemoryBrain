@@ -1,0 +1,20 @@
+# RT evidence: rt_07_watermark_conversion
+# target: crates/memory-runtime/tests/rt_07_watermark_conversion.rs
+# command: cargo test -p memory-runtime --test rt_07_watermark_conversion
+# commit: f913cd67c75c5f8b811ac41867babe23a85771ee
+# captured_at: 2026-12-03T08:17:51Z
+# exit_code: 0
+
+
+running 6 tests
+test a_zero_generation_stays_unknown_instead_of_becoming_generation_zero ... ok
+test an_imbalanced_partition_is_not_silently_max_merged ... ok
+test an_unreported_fence_leaves_the_generation_unknown ... ok
+test conversion_is_pure_and_deterministic ... ok
+test a_reported_gap_is_carried_over_untouched ... ok
+test exactly_one_conversion_exists_in_the_workspace ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s
+     Running tests\rt_07_watermark_conversion.rs (target\debug\build\memory-runtime/6548dd86edcfd1aa\out\rt_07_watermark_conversion-6548dd86edcfd1aa.exe)

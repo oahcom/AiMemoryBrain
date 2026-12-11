@@ -1,0 +1,365 @@
+{
+  "schema_version": 1,
+  "layer_map_version": 1,
+  "rules_version": 4,
+  "layers": {
+    "L0": [
+      "memory-domain"
+    ],
+    "L1": [
+      "memory-storage",
+      "memory-event-store",
+      "memory-authorization",
+      "bmcp-protocol"
+    ],
+    "L2": [
+      "memory-storage-sqlite",
+      "memory-context"
+    ],
+    "L3": [
+      "memory-event-store-sqlite",
+      "memory-store",
+      "agent-integration"
+    ],
+    "L4": [
+      "memory-runtime",
+      "memory-compiler",
+      "brain-cli",
+      "bmcp-server"
+    ]
+  },
+  "out_of_scope": {
+    "brain-bench": {
+      "reason": "Benchmark-only workspace package; excluded from architecture layering and public API snapshots."
+    }
+  },
+  "rules": [
+    {
+      "id": "DEP-UP-01",
+      "kind": "layer",
+      "source_layers": [
+        "L0"
+      ],
+      "target_layers": [
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ],
+      "reason": "L0 domain types must not depend on higher architecture layers."
+    },
+    {
+      "id": "DEP-UP-02",
+      "kind": "layer",
+      "source_layers": [
+        "L1"
+      ],
+      "target_layers": [
+        "L2",
+        "L3",
+        "L4"
+      ],
+      "reason": "L1 foundational ports, contracts and protocol types must not depend on higher architecture layers."
+    },
+    {
+      "id": "DEP-UP-03",
+      "kind": "layer",
+      "source_layers": [
+        "L2"
+      ],
+      "target_layers": [
+        "L3",
+        "L4"
+      ],
+      "reason": "L2 infrastructure and context components must not depend on higher integration or application layers."
+    },
+    {
+      "id": "DEP-UP-04",
+      "kind": "layer",
+      "source_layers": [
+        "L3"
+      ],
+      "target_layers": [
+        "L4"
+      ],
+      "reason": "L3 integration, persistence adapter and store composition components must not depend on L4 entry points.",
+      "exceptions": [
+        {
+          "from": "agent-integration",
+          "to": "memory-runtime",
+          "reason": "V3 `#2180` freeze decision three requires agent-integration to depend on memory-runtime. This single edge is permitted by ruling; every other L3 -> L4 edge stays forbidden."
+        }
+      ]
+    },
+    {
+      "id": "DEP-PORT-01",
+      "kind": "pair",
+      "from": "memory-storage",
+      "to": "memory-storage-sqlite",
+      "reason": "The storage abstraction must not depend on its SQLite adapter."
+    },
+    {
+      "id": "DEP-PORT-02",
+      "kind": "pair",
+      "from": "memory-event-store",
+      "to": "memory-event-store-sqlite",
+      "reason": "The event-store capability Ports must not depend on their SQLite adapter."
+    },
+    {
+      "id": "DEP-ADAPTER-01",
+      "kind": "adapter",
+      "source_layers": [
+        "L2"
+      ],
+      "targets": [
+        "memory-event-store-sqlite"
+      ],
+      "reason": "L2 infrastructure and context components must use capability Ports rather than directly depending on the concrete event-store SQLite adapter."
+    },
+    {
+      "id": "DEP-ADAPTER-02",
+      "kind": "pair",
+      "from": "memory-compiler",
+      "to": "memory-event-store-sqlite",
+      "reason": "RT-19: memory-compiler must not depend on the concrete SQLite event-store adapter; compiler business gates must use capability Ports, and the dependency must be eliminated."
+    }
+  ],
+  "baseline": {
+    "declared_normal_edges": [
+      {
+        "from": "agent-integration",
+        "to": "memory-context"
+      },
+      {
+        "from": "agent-integration",
+        "to": "memory-domain"
+      },
+      {
+        "from": "bmcp-server",
+        "to": "bmcp-protocol"
+      },
+      {
+        "from": "bmcp-server",
+        "to": "memory-domain"
+      },
+      {
+        "from": "bmcp-server",
+        "to": "memory-storage-sqlite"
+      },
+      {
+        "from": "bmcp-server",
+        "to": "memory-store"
+      },
+      {
+        "from": "brain-cli",
+        "to": "agent-integration"
+      },
+      {
+        "from": "brain-cli",
+        "to": "memory-authorization"
+      },
+      {
+        "from": "brain-cli",
+        "to": "memory-compiler"
+      },
+      {
+        "from": "brain-cli",
+        "to": "memory-context"
+      },
+      {
+        "from": "brain-cli",
+        "to": "memory-domain"
+      },
+      {
+        "from": "brain-cli",
+        "to": "memory-event-store"
+      },
+      {
+        "from": "brain-cli",
+        "to": "memory-event-store-sqlite"
+      },
+      {
+        "from": "brain-cli",
+        "to": "memory-runtime"
+      },
+      {
+        "from": "brain-cli",
+        "to": "memory-storage"
+      },
+      {
+        "from": "brain-cli",
+        "to": "memory-storage-sqlite"
+      },
+      {
+        "from": "brain-cli",
+        "to": "memory-store"
+      },
+      {
+        "from": "memory-authorization",
+        "to": "memory-domain"
+      },
+      {
+        "from": "memory-compiler",
+        "to": "memory-context"
+      },
+      {
+        "from": "memory-compiler",
+        "to": "memory-domain"
+      },
+      {
+        "from": "memory-compiler",
+        "to": "memory-event-store"
+      },
+      {
+        "from": "memory-compiler",
+        "to": "memory-store"
+      },
+      {
+        "from": "memory-context",
+        "to": "memory-domain"
+      },
+      {
+        "from": "memory-event-store",
+        "to": "memory-domain"
+      },
+      {
+        "from": "memory-event-store-sqlite",
+        "to": "memory-domain"
+      },
+      {
+        "from": "memory-event-store-sqlite",
+        "to": "memory-event-store"
+      },
+      {
+        "from": "memory-event-store-sqlite",
+        "to": "memory-storage-sqlite"
+      },
+      {
+        "from": "memory-runtime",
+        "to": "memory-authorization"
+      },
+      {
+        "from": "memory-runtime",
+        "to": "memory-domain"
+      },
+      {
+        "from": "memory-runtime",
+        "to": "memory-store"
+      },
+      {
+        "from": "memory-storage",
+        "to": "memory-domain"
+      },
+      {
+        "from": "memory-storage-sqlite",
+        "to": "memory-authorization"
+      },
+      {
+        "from": "memory-storage-sqlite",
+        "to": "memory-domain"
+      },
+      {
+        "from": "memory-storage-sqlite",
+        "to": "memory-event-store",
+        "reason": "RT-01: the five capability Ports are defined in the backend-neutral memory-event-store (L1); this L2 adapter implements them over ActiveWriteTx. L2 -> L1 is downward and adds no cycle."
+      },
+      {
+        "from": "memory-storage-sqlite",
+        "to": "memory-storage"
+      },
+      {
+        "from": "memory-store",
+        "to": "memory-domain"
+      },
+      {
+        "from": "memory-store",
+        "to": "memory-event-store"
+      },
+      {
+        "from": "memory-store",
+        "to": "memory-storage"
+      }
+    ],
+    "declared_optional_edges": [],
+    "dev_edges": [
+      {
+        "from": "bmcp-server",
+        "to": "agent-integration"
+      },
+      {
+        "from": "bmcp-server",
+        "to": "memory-authorization"
+      },
+      {
+        "from": "bmcp-server",
+        "to": "memory-context"
+      },
+      {
+        "from": "bmcp-server",
+        "to": "memory-runtime"
+      },
+      {
+        "from": "bmcp-server",
+        "to": "memory-storage"
+      },
+      {
+        "from": "brain-bench",
+        "to": "bmcp-server"
+      },
+      {
+        "from": "brain-bench",
+        "to": "memory-compiler"
+      },
+      {
+        "from": "brain-bench",
+        "to": "memory-domain"
+      },
+      {
+        "from": "brain-bench",
+        "to": "memory-storage"
+      },
+      {
+        "from": "brain-bench",
+        "to": "memory-storage-sqlite"
+      },
+      {
+        "from": "brain-bench",
+        "to": "memory-store"
+      },
+      {
+        "from": "brain-cli",
+        "to": "bmcp-server"
+      },
+      {
+        "from": "memory-compiler",
+        "to": "memory-event-store",
+        "reason": "V3 freeze matrix: `memory-compiler` L4 depends on `memory-domain`, `memory-context`, `memory-authorization`, `memory-store`, and `memory-event-store`. This dev-only entry activates the `features = [\"testing\"]` test-double surface of `memory-event-store`; it is absent from the default and production graphs."
+      },
+      {
+        "from": "memory-compiler",
+        "to": "memory-storage-sqlite"
+      },
+      {
+        "from": "memory-event-store-sqlite",
+        "to": "memory-storage"
+      },
+      {
+        "from": "memory-runtime",
+        "to": "memory-authorization"
+      },
+      {
+        "from": "memory-runtime",
+        "to": "memory-runtime"
+      },
+      {
+        "from": "memory-store",
+        "to": "memory-event-store-sqlite"
+      },
+      {
+        "from": "memory-store",
+        "to": "memory-storage-sqlite"
+      }
+    ],
+    "known_violations": []
+  }
+}

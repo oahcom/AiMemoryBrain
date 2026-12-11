@@ -1,0 +1,11 @@
+﻿memory-storage-sqlite :: rt_01_single_uow | rc=0 | test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.13s
+memory-storage-sqlite :: uow_atomicity | rc=0 | test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+memory-storage-sqlite :: rt_02_fts_authority | rc=0 | test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+memory-event-store-sqlite :: rt_02_fts_authority | rc=0 | test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+memory-storage-sqlite :: rt_03_concurrent_forget_read_index | rc=0 | test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.12s
+bmcp-server :: rt_04_evidence_construction | rc=0 | test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+memory-domain :: rt_05_cursor_epoch_isolation | rc=0 | test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.56s
+memory-runtime :: rt_05_replay_rejection | rc=0 | test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+memory-runtime :: rt_07_watermark_conversion | rc=0 | test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+bmcp-server :: rt_06_permission_epoch_invalidation (corrected crate) | rc=0 | test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+TOTAL rows=10 non_zero_rc=0

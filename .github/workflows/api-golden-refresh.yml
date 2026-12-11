@@ -1,0 +1,149 @@
+name: API Golden Refresh
+
+# Regenerates the committed public API golden snapshots whenever a push to main
+# changes files under crates/, and proposes the result as a pull request.
+# It never commits directly to main: drift is reviewed like any other change.
+#
+# If the repository secret API_GOLDEN_REFRESH_PAT is configured, this workflow
+# uses it so that the pull request it creates triggers the normal pull-request
+# workflows. With the default github.token, GitHub does not start new workflow
+# runs for PRs created by the token; the PR body says how to unblock that case.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "crates/**"
+  workflow_dispatch:
+
+concurrency:
+  group: api-golden-refresh
+  cancel-in-progress: false
+
+permissions:
+  actions: none
+  checks: none
+  contents: write
+  deployments: none
+  discussions: none
+  id-token: none
+  issues: none
+  packages: none
+  pages: none
+  pull-requests: write
+  repository-projects: none
+  security-events: none
+  statuses: none
+
+jobs:
+  refresh:
+    name: refresh-api-golden-snapshots
+    runs-on: ubuntu-latest
+
+    env:
+      GOLDEN_REFRESH_BRANCH: automation/api-golden-refresh
+      GOLDEN_REFRESH_TITLE: "chore(api): refresh public API golden snapshots"
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.API_GOLDEN_REFRESH_PAT || github.token }}
+
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install pinned nightly toolchain
+        run: |
+          rustup toolchain install nightly-2026-11-30 \
+            --profile minimal \
+            --component rust-src
+
+      - name: Install cargo-public-api
+        run: cargo +stable install cargo-public-api --version 0.53.0 --locked
+
+      - name: Run snapshot checker self-tests
+        run: python3 scripts/ci/public_api_snapshot.py --self-test
+
+      - name: Regenerate all API golden snapshots
+        run: python3 scripts/ci/public_api_snapshot.py --mode update
+
+      - name: Create or update golden refresh pull request
+        env:
+          GH_TOKEN: ${{ secrets.API_GOLDEN_REFRESH_PAT || github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if git diff --quiet -- scripts/ci/api-snapshot; then
+            echo "API golden snapshots are already up to date."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add scripts/ci/api-snapshot
+          git commit -m "$GOLDEN_REFRESH_TITLE"
+
+          # The refresh branch is owned by automation: rebase it onto main on
+          # every run instead of stacking commits.
+          git push --force origin "HEAD:refs/heads/${GOLDEN_REFRESH_BRANCH}"
+
+          body_file="$(mktemp)"
+          trap 'rm -f "$body_file"' EXIT
+
+          cat > "$body_file" <<'BODY'
+          ## Summary
+
+          Regenerates every committed public API golden snapshot with the pinned
+          cargo-public-api 0.53.0 generator and the nightly-2026-11-30 toolchain,
+          from the current `main` source tree.
+
+          This branch and pull request are refreshed automatically on every push
+          to `main` that touches `crates/`. When nothing drifts, the workflow
+          exits without creating a branch or a pull request.
+
+          ## Validation
+
+          - `python3 scripts/ci/public_api_snapshot.py --self-test`
+          - `python3 scripts/ci/public_api_snapshot.py --mode update`
+          - the `public-api-snapshot` check validates the committed snapshots
+            against the current source
+
+          ## Required checks
+
+          This workflow prefers the repository secret `API_GOLDEN_REFRESH_PAT`,
+          so that creating or updating this pull request triggers the normal
+          pull-request workflows.
+
+          If this pull request was created with `github.token`, GitHub does not
+          start new workflow runs for it. In that case, re-run the required
+          checks manually, or push an empty commit to this branch to trigger them.
+          BODY
+
+          pr_number="$(
+            gh pr list \
+              --base main \
+              --head "$GOLDEN_REFRESH_BRANCH" \
+              --state open \
+              --json number \
+              --jq '.[0].number // empty'
+          )"
+
+          if [[ -n "$pr_number" ]]; then
+            gh pr edit "$pr_number" \
+              --title "$GOLDEN_REFRESH_TITLE" \
+              --body-file "$body_file"
+            echo "Updated existing API golden refresh PR #${pr_number}."
+          else
+            gh pr create \
+              --base main \
+              --head "$GOLDEN_REFRESH_BRANCH" \
+              --title "$GOLDEN_REFRESH_TITLE" \
+              --body-file "$body_file"
+            echo "Created API golden refresh PR."
+          fi

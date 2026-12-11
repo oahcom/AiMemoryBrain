@@ -1,0 +1,2025 @@
+# public-api-snapshot generator=0.53.0 rustc=rustc 1.102.0-nightly (2be539647 2026-11-29) target=x86_64-unknown-linux-gnu features=all-features
+pub mod bmcp_protocol
+pub mod bmcp_protocol::digest
+pub fn bmcp_protocol::digest::p0_digest(&bmcp_protocol::evidence::AppliedDeliveryEvidence) -> core::result::Result<alloc::string::String, bmcp_protocol::validate::EvidenceError>
+pub fn bmcp_protocol::digest::p0_digest_of_value(&serde_json::value::Value) -> core::result::Result<alloc::string::String, bmcp_protocol::validate::EvidenceError>
+pub mod bmcp_protocol::engineering_memory
+pub enum bmcp_protocol::engineering_memory::EngineeringMemoryError
+pub bmcp_protocol::engineering_memory::EngineeringMemoryError::DuplicateKey(alloc::string::String)
+pub bmcp_protocol::engineering_memory::EngineeringMemoryError::InvalidAccessCount
+pub bmcp_protocol::engineering_memory::EngineeringMemoryError::InvalidEmbedding
+pub bmcp_protocol::engineering_memory::EngineeringMemoryError::InvalidField(&'static str)
+pub bmcp_protocol::engineering_memory::EngineeringMemoryError::InvalidJson(alloc::string::String)
+pub bmcp_protocol::engineering_memory::EngineeringMemoryError::UnknownField(alloc::string::String)
+impl core::clone::Clone for bmcp_protocol::engineering_memory::EngineeringMemoryError
+pub fn bmcp_protocol::engineering_memory::EngineeringMemoryError::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::engineering_memory::EngineeringMemoryError
+impl core::cmp::PartialEq for bmcp_protocol::engineering_memory::EngineeringMemoryError
+pub fn bmcp_protocol::engineering_memory::EngineeringMemoryError::eq(&self, &Self) -> bool
+impl core::error::Error for bmcp_protocol::engineering_memory::EngineeringMemoryError
+impl core::fmt::Debug for bmcp_protocol::engineering_memory::EngineeringMemoryError
+pub fn bmcp_protocol::engineering_memory::EngineeringMemoryError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for bmcp_protocol::engineering_memory::EngineeringMemoryError
+pub fn bmcp_protocol::engineering_memory::EngineeringMemoryError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::engineering_memory::EngineeringMemoryError
+impl core::marker::Forget for bmcp_protocol::engineering_memory::EngineeringMemoryError
+impl core::marker::Freeze for bmcp_protocol::engineering_memory::EngineeringMemoryError
+impl core::marker::Move for bmcp_protocol::engineering_memory::EngineeringMemoryError
+impl core::marker::Send for bmcp_protocol::engineering_memory::EngineeringMemoryError
+impl core::marker::Sync for bmcp_protocol::engineering_memory::EngineeringMemoryError
+impl core::marker::Unpin for bmcp_protocol::engineering_memory::EngineeringMemoryError
+impl core::marker::UnsafeUnpin for bmcp_protocol::engineering_memory::EngineeringMemoryError
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::engineering_memory::EngineeringMemoryError
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::engineering_memory::EngineeringMemoryError
+impl<T, U> core::convert::Into<U> for bmcp_protocol::engineering_memory::EngineeringMemoryError where U: core::convert::From<T>
+pub fn bmcp_protocol::engineering_memory::EngineeringMemoryError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::engineering_memory::EngineeringMemoryError where U: core::convert::Into<T>
+pub type bmcp_protocol::engineering_memory::EngineeringMemoryError::Error = never
+pub fn bmcp_protocol::engineering_memory::EngineeringMemoryError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::engineering_memory::EngineeringMemoryError where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::engineering_memory::EngineeringMemoryError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::engineering_memory::EngineeringMemoryError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::engineering_memory::EngineeringMemoryError where T: core::clone::Clone
+pub type bmcp_protocol::engineering_memory::EngineeringMemoryError::Owned = T
+pub fn bmcp_protocol::engineering_memory::EngineeringMemoryError::clone_into(&self, &mut T)
+pub fn bmcp_protocol::engineering_memory::EngineeringMemoryError::to_owned(&self) -> T
+impl<T> alloc::string::ToString for bmcp_protocol::engineering_memory::EngineeringMemoryError where T: core::fmt::Display + ?core::marker::Sized
+pub fn bmcp_protocol::engineering_memory::EngineeringMemoryError::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for bmcp_protocol::engineering_memory::EngineeringMemoryError where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::engineering_memory::EngineeringMemoryError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::engineering_memory::EngineeringMemoryError where T: ?core::marker::Sized
+pub fn bmcp_protocol::engineering_memory::EngineeringMemoryError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::engineering_memory::EngineeringMemoryError where T: ?core::marker::Sized
+pub fn bmcp_protocol::engineering_memory::EngineeringMemoryError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::engineering_memory::EngineeringMemoryError where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::engineering_memory::EngineeringMemoryError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::engineering_memory::EngineeringMemoryError
+pub fn bmcp_protocol::engineering_memory::EngineeringMemoryError::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::engineering_memory::EngineeringMemoryError
+pub type bmcp_protocol::engineering_memory::EngineeringMemoryError::Output = T
+pub struct bmcp_protocol::engineering_memory::EngineeringMemory
+pub bmcp_protocol::engineering_memory::EngineeringMemory::access_count: i32
+pub bmcp_protocol::engineering_memory::EngineeringMemory::content: alloc::string::String
+pub bmcp_protocol::engineering_memory::EngineeringMemory::created_at: alloc::string::String
+pub bmcp_protocol::engineering_memory::EngineeringMemory::embedding: core::option::Option<alloc::vec::Vec<f32>>
+pub bmcp_protocol::engineering_memory::EngineeringMemory::id: alloc::string::String
+pub bmcp_protocol::engineering_memory::EngineeringMemory::last_accessed: alloc::string::String
+pub bmcp_protocol::engineering_memory::EngineeringMemory::metadata: serde_json::value::Value
+pub bmcp_protocol::engineering_memory::EngineeringMemory::session_id: alloc::string::String
+pub bmcp_protocol::engineering_memory::EngineeringMemory::work_item_id: core::option::Option<alloc::string::String>
+impl bmcp_protocol::engineering_memory::EngineeringMemory
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::digest(&self) -> core::result::Result<alloc::string::String, bmcp_protocol::engineering_memory::EngineeringMemoryError>
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::parse_strict(&[u8]) -> core::result::Result<Self, bmcp_protocol::engineering_memory::EngineeringMemoryError>
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::validate(&self) -> core::result::Result<(), bmcp_protocol::engineering_memory::EngineeringMemoryError>
+impl core::clone::Clone for bmcp_protocol::engineering_memory::EngineeringMemory
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::clone(&self) -> Self
+impl core::cmp::PartialEq for bmcp_protocol::engineering_memory::EngineeringMemory
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::engineering_memory::EngineeringMemory
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::engineering_memory::EngineeringMemory
+impl serde_core::ser::Serialize for bmcp_protocol::engineering_memory::EngineeringMemory
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for bmcp_protocol::engineering_memory::EngineeringMemory
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for bmcp_protocol::engineering_memory::EngineeringMemory
+impl core::marker::Freeze for bmcp_protocol::engineering_memory::EngineeringMemory
+impl core::marker::Move for bmcp_protocol::engineering_memory::EngineeringMemory
+impl core::marker::Send for bmcp_protocol::engineering_memory::EngineeringMemory
+impl core::marker::Sync for bmcp_protocol::engineering_memory::EngineeringMemory
+impl core::marker::Unpin for bmcp_protocol::engineering_memory::EngineeringMemory
+impl core::marker::UnsafeUnpin for bmcp_protocol::engineering_memory::EngineeringMemory
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::engineering_memory::EngineeringMemory
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::engineering_memory::EngineeringMemory
+impl<T, U> core::convert::Into<U> for bmcp_protocol::engineering_memory::EngineeringMemory where U: core::convert::From<T>
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::engineering_memory::EngineeringMemory where U: core::convert::Into<T>
+pub type bmcp_protocol::engineering_memory::EngineeringMemory::Error = never
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::engineering_memory::EngineeringMemory where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::engineering_memory::EngineeringMemory::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::engineering_memory::EngineeringMemory where T: core::clone::Clone
+pub type bmcp_protocol::engineering_memory::EngineeringMemory::Owned = T
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::clone_into(&self, &mut T)
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::engineering_memory::EngineeringMemory where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::engineering_memory::EngineeringMemory where T: ?core::marker::Sized
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::engineering_memory::EngineeringMemory where T: ?core::marker::Sized
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::engineering_memory::EngineeringMemory where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::engineering_memory::EngineeringMemory::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::engineering_memory::EngineeringMemory
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for bmcp_protocol::engineering_memory::EngineeringMemory where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for bmcp_protocol::engineering_memory::EngineeringMemory
+pub type bmcp_protocol::engineering_memory::EngineeringMemory::Output = T
+pub fn bmcp_protocol::engineering_memory::engineering_memory_digest(&bmcp_protocol::engineering_memory::EngineeringMemory) -> core::result::Result<alloc::string::String, bmcp_protocol::engineering_memory::EngineeringMemoryError>
+pub fn bmcp_protocol::engineering_memory::parse_engineering_memory(&[u8]) -> core::result::Result<bmcp_protocol::engineering_memory::EngineeringMemory, bmcp_protocol::engineering_memory::EngineeringMemoryError>
+pub mod bmcp_protocol::evidence
+pub enum bmcp_protocol::evidence::EvidenceKind
+pub bmcp_protocol::evidence::EvidenceKind::AppliedContextObserved
+pub bmcp_protocol::evidence::EvidenceKind::ExecutionStarted
+pub bmcp_protocol::evidence::EvidenceKind::FinalRequestSubmitted
+pub bmcp_protocol::evidence::EvidenceKind::ReconciliationObserved
+impl core::clone::Clone for bmcp_protocol::evidence::EvidenceKind
+pub fn bmcp_protocol::evidence::EvidenceKind::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::evidence::EvidenceKind
+impl core::cmp::PartialEq for bmcp_protocol::evidence::EvidenceKind
+pub fn bmcp_protocol::evidence::EvidenceKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::evidence::EvidenceKind
+pub fn bmcp_protocol::evidence::EvidenceKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::evidence::EvidenceKind
+impl core::marker::StructuralPartialEq for bmcp_protocol::evidence::EvidenceKind
+impl serde_core::ser::Serialize for bmcp_protocol::evidence::EvidenceKind
+pub fn bmcp_protocol::evidence::EvidenceKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Forget for bmcp_protocol::evidence::EvidenceKind
+impl core::marker::Freeze for bmcp_protocol::evidence::EvidenceKind
+impl core::marker::Move for bmcp_protocol::evidence::EvidenceKind
+impl core::marker::Send for bmcp_protocol::evidence::EvidenceKind
+impl core::marker::Sync for bmcp_protocol::evidence::EvidenceKind
+impl core::marker::Unpin for bmcp_protocol::evidence::EvidenceKind
+impl core::marker::UnsafeUnpin for bmcp_protocol::evidence::EvidenceKind
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::evidence::EvidenceKind
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::evidence::EvidenceKind
+impl<T, U> core::convert::Into<U> for bmcp_protocol::evidence::EvidenceKind where U: core::convert::From<T>
+pub fn bmcp_protocol::evidence::EvidenceKind::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::evidence::EvidenceKind where U: core::convert::Into<T>
+pub type bmcp_protocol::evidence::EvidenceKind::Error = never
+pub fn bmcp_protocol::evidence::EvidenceKind::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::evidence::EvidenceKind where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::evidence::EvidenceKind::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::evidence::EvidenceKind::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::evidence::EvidenceKind where T: core::clone::Clone
+pub type bmcp_protocol::evidence::EvidenceKind::Owned = T
+pub fn bmcp_protocol::evidence::EvidenceKind::clone_into(&self, &mut T)
+pub fn bmcp_protocol::evidence::EvidenceKind::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::evidence::EvidenceKind where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::evidence::EvidenceKind::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::evidence::EvidenceKind where T: ?core::marker::Sized
+pub fn bmcp_protocol::evidence::EvidenceKind::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::evidence::EvidenceKind where T: ?core::marker::Sized
+pub fn bmcp_protocol::evidence::EvidenceKind::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::evidence::EvidenceKind where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::evidence::EvidenceKind::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::evidence::EvidenceKind
+pub fn bmcp_protocol::evidence::EvidenceKind::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::evidence::EvidenceKind
+pub type bmcp_protocol::evidence::EvidenceKind::Output = T
+pub enum bmcp_protocol::evidence::EvidenceTier
+pub bmcp_protocol::evidence::EvidenceTier::Tier1
+pub bmcp_protocol::evidence::EvidenceTier::Tier2
+pub bmcp_protocol::evidence::EvidenceTier::Tier3
+impl core::clone::Clone for bmcp_protocol::evidence::EvidenceTier
+pub fn bmcp_protocol::evidence::EvidenceTier::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::evidence::EvidenceTier
+impl core::cmp::PartialEq for bmcp_protocol::evidence::EvidenceTier
+pub fn bmcp_protocol::evidence::EvidenceTier::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::evidence::EvidenceTier
+pub fn bmcp_protocol::evidence::EvidenceTier::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::evidence::EvidenceTier
+impl core::marker::StructuralPartialEq for bmcp_protocol::evidence::EvidenceTier
+impl serde_core::ser::Serialize for bmcp_protocol::evidence::EvidenceTier
+pub fn bmcp_protocol::evidence::EvidenceTier::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Forget for bmcp_protocol::evidence::EvidenceTier
+impl core::marker::Freeze for bmcp_protocol::evidence::EvidenceTier
+impl core::marker::Move for bmcp_protocol::evidence::EvidenceTier
+impl core::marker::Send for bmcp_protocol::evidence::EvidenceTier
+impl core::marker::Sync for bmcp_protocol::evidence::EvidenceTier
+impl core::marker::Unpin for bmcp_protocol::evidence::EvidenceTier
+impl core::marker::UnsafeUnpin for bmcp_protocol::evidence::EvidenceTier
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::evidence::EvidenceTier
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::evidence::EvidenceTier
+impl<T, U> core::convert::Into<U> for bmcp_protocol::evidence::EvidenceTier where U: core::convert::From<T>
+pub fn bmcp_protocol::evidence::EvidenceTier::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::evidence::EvidenceTier where U: core::convert::Into<T>
+pub type bmcp_protocol::evidence::EvidenceTier::Error = never
+pub fn bmcp_protocol::evidence::EvidenceTier::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::evidence::EvidenceTier where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::evidence::EvidenceTier::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::evidence::EvidenceTier::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::evidence::EvidenceTier where T: core::clone::Clone
+pub type bmcp_protocol::evidence::EvidenceTier::Owned = T
+pub fn bmcp_protocol::evidence::EvidenceTier::clone_into(&self, &mut T)
+pub fn bmcp_protocol::evidence::EvidenceTier::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::evidence::EvidenceTier where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::evidence::EvidenceTier::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::evidence::EvidenceTier where T: ?core::marker::Sized
+pub fn bmcp_protocol::evidence::EvidenceTier::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::evidence::EvidenceTier where T: ?core::marker::Sized
+pub fn bmcp_protocol::evidence::EvidenceTier::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::evidence::EvidenceTier where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::evidence::EvidenceTier::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::evidence::EvidenceTier
+pub fn bmcp_protocol::evidence::EvidenceTier::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::evidence::EvidenceTier
+pub type bmcp_protocol::evidence::EvidenceTier::Output = T
+pub enum bmcp_protocol::evidence::ManagedRegionCoverage
+pub bmcp_protocol::evidence::ManagedRegionCoverage::Bypassed
+pub bmcp_protocol::evidence::ManagedRegionCoverage::Complete
+pub bmcp_protocol::evidence::ManagedRegionCoverage::Partial
+pub bmcp_protocol::evidence::ManagedRegionCoverage::Unknown
+impl core::clone::Clone for bmcp_protocol::evidence::ManagedRegionCoverage
+pub fn bmcp_protocol::evidence::ManagedRegionCoverage::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::evidence::ManagedRegionCoverage
+impl core::cmp::PartialEq for bmcp_protocol::evidence::ManagedRegionCoverage
+pub fn bmcp_protocol::evidence::ManagedRegionCoverage::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::evidence::ManagedRegionCoverage
+pub fn bmcp_protocol::evidence::ManagedRegionCoverage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::evidence::ManagedRegionCoverage
+impl core::marker::StructuralPartialEq for bmcp_protocol::evidence::ManagedRegionCoverage
+impl serde_core::ser::Serialize for bmcp_protocol::evidence::ManagedRegionCoverage
+pub fn bmcp_protocol::evidence::ManagedRegionCoverage::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Forget for bmcp_protocol::evidence::ManagedRegionCoverage
+impl core::marker::Freeze for bmcp_protocol::evidence::ManagedRegionCoverage
+impl core::marker::Move for bmcp_protocol::evidence::ManagedRegionCoverage
+impl core::marker::Send for bmcp_protocol::evidence::ManagedRegionCoverage
+impl core::marker::Sync for bmcp_protocol::evidence::ManagedRegionCoverage
+impl core::marker::Unpin for bmcp_protocol::evidence::ManagedRegionCoverage
+impl core::marker::UnsafeUnpin for bmcp_protocol::evidence::ManagedRegionCoverage
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::evidence::ManagedRegionCoverage
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::evidence::ManagedRegionCoverage
+impl<T, U> core::convert::Into<U> for bmcp_protocol::evidence::ManagedRegionCoverage where U: core::convert::From<T>
+pub fn bmcp_protocol::evidence::ManagedRegionCoverage::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::evidence::ManagedRegionCoverage where U: core::convert::Into<T>
+pub type bmcp_protocol::evidence::ManagedRegionCoverage::Error = never
+pub fn bmcp_protocol::evidence::ManagedRegionCoverage::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::evidence::ManagedRegionCoverage where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::evidence::ManagedRegionCoverage::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::evidence::ManagedRegionCoverage::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::evidence::ManagedRegionCoverage where T: core::clone::Clone
+pub type bmcp_protocol::evidence::ManagedRegionCoverage::Owned = T
+pub fn bmcp_protocol::evidence::ManagedRegionCoverage::clone_into(&self, &mut T)
+pub fn bmcp_protocol::evidence::ManagedRegionCoverage::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::evidence::ManagedRegionCoverage where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::evidence::ManagedRegionCoverage::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::evidence::ManagedRegionCoverage where T: ?core::marker::Sized
+pub fn bmcp_protocol::evidence::ManagedRegionCoverage::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::evidence::ManagedRegionCoverage where T: ?core::marker::Sized
+pub fn bmcp_protocol::evidence::ManagedRegionCoverage::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::evidence::ManagedRegionCoverage where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::evidence::ManagedRegionCoverage::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::evidence::ManagedRegionCoverage
+pub fn bmcp_protocol::evidence::ManagedRegionCoverage::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::evidence::ManagedRegionCoverage
+pub type bmcp_protocol::evidence::ManagedRegionCoverage::Output = T
+pub struct bmcp_protocol::evidence::AppliedDeliveryEvidence
+impl bmcp_protocol::evidence::AppliedDeliveryEvidence
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::adapter_capability_epoch(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::adapter_instance_ref(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::adapter_ref(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::audience(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::audit_ref(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::c_outcome_payload_digest(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::c_outcome_record_ref(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::c_outcome_record_sequence(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::c_submit_outcome_ref(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::causation_ref(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::context_id(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::context_version(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::correlation_ref(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::delivery_attempt_id(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::delivery_id(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::digest_profile(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::evidence_issuer_ref(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::evidence_kind(&self) -> bmcp_protocol::evidence::EvidenceKind
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::evidence_schema_version(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::evidence_tier(&self) -> bmcp_protocol::evidence::EvidenceTier
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::final_request_boundary_id(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::final_request_boundary_type(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::inference_request_id(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::integrity_proof_ref(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::issuer_ref(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::key_id_ref(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::key_version(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::managed_region_coverage(&self) -> bmcp_protocol::evidence::ManagedRegionCoverage
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::managed_region_digest(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::managed_region_id(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::managed_region_inventory_digest(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::managed_region_revision(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::materialized_context_version(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::message_id(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::message_nonce(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::message_type(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::payload_digest(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::runtime_instance_ref(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::runtime_session_ref(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::schema_artifact_revision(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::sender_authority_ref(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::sender_subject_ref(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::signature(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::signature_profile_id(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::signing_record_sequence(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::signing_sequence_namespace_ref(&self) -> &str
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::submission_monotonic_sequence(&self) -> core::option::Option<&str>
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::submission_observed_at(&self) -> &str
+impl core::clone::Clone for bmcp_protocol::evidence::AppliedDeliveryEvidence
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::evidence::AppliedDeliveryEvidence
+impl core::cmp::PartialEq for bmcp_protocol::evidence::AppliedDeliveryEvidence
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::evidence::AppliedDeliveryEvidence
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::evidence::AppliedDeliveryEvidence
+impl serde_core::ser::Serialize for bmcp_protocol::evidence::AppliedDeliveryEvidence
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Forget for bmcp_protocol::evidence::AppliedDeliveryEvidence
+impl core::marker::Freeze for bmcp_protocol::evidence::AppliedDeliveryEvidence
+impl core::marker::Move for bmcp_protocol::evidence::AppliedDeliveryEvidence
+impl core::marker::Send for bmcp_protocol::evidence::AppliedDeliveryEvidence
+impl core::marker::Sync for bmcp_protocol::evidence::AppliedDeliveryEvidence
+impl core::marker::Unpin for bmcp_protocol::evidence::AppliedDeliveryEvidence
+impl core::marker::UnsafeUnpin for bmcp_protocol::evidence::AppliedDeliveryEvidence
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::evidence::AppliedDeliveryEvidence
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::evidence::AppliedDeliveryEvidence
+impl<T, U> core::convert::Into<U> for bmcp_protocol::evidence::AppliedDeliveryEvidence where U: core::convert::From<T>
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::evidence::AppliedDeliveryEvidence where U: core::convert::Into<T>
+pub type bmcp_protocol::evidence::AppliedDeliveryEvidence::Error = never
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::evidence::AppliedDeliveryEvidence where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::evidence::AppliedDeliveryEvidence::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::evidence::AppliedDeliveryEvidence where T: core::clone::Clone
+pub type bmcp_protocol::evidence::AppliedDeliveryEvidence::Owned = T
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::clone_into(&self, &mut T)
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::evidence::AppliedDeliveryEvidence where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::evidence::AppliedDeliveryEvidence where T: ?core::marker::Sized
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::evidence::AppliedDeliveryEvidence where T: ?core::marker::Sized
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::evidence::AppliedDeliveryEvidence where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::evidence::AppliedDeliveryEvidence::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::evidence::AppliedDeliveryEvidence
+pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::evidence::AppliedDeliveryEvidence
+pub type bmcp_protocol::evidence::AppliedDeliveryEvidence::Output = T
+pub mod bmcp_protocol::owner_admission_entry
+pub enum bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::InvalidField(&'static str)
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::MissingField(&'static str)
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::RegistrationFieldsConflict
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::RootNotObject
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::UnknownField(alloc::string::String)
+impl core::clone::Clone for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+impl core::cmp::PartialEq for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+impl core::marker::Forget for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+impl core::marker::Freeze for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+impl core::marker::Move for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+impl core::marker::Send for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+impl core::marker::Sync for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+impl core::marker::Unpin for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+impl core::marker::UnsafeUnpin for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+impl<T, U> core::convert::Into<U> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError where U: core::convert::From<T>
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError where U: core::convert::Into<T>
+pub type bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::Error = never
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError where T: core::clone::Clone
+pub type bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::Owned = T
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::clone_into(&self, &mut T)
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError where T: ?core::marker::Sized
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError where T: ?core::marker::Sized
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+pub type bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::Output = T
+pub fn bmcp_protocol::owner_admission_entry::validate_owner_admission_entry(&serde_json::value::Value) -> core::result::Result<(), bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError>
+pub mod bmcp_protocol::storage_receipt
+pub struct bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+impl core::clone::Clone for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+impl core::cmp::PartialEq for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+impl core::marker::Forget for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+impl core::marker::Freeze for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+impl core::marker::Move for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+impl core::marker::Send for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+impl core::marker::Sync for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+impl core::marker::Unpin for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+impl core::marker::UnsafeUnpin for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+impl<T, U> core::convert::Into<U> for bmcp_protocol::storage_receipt::PreparedParticipantReceipt where U: core::convert::From<T>
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::storage_receipt::PreparedParticipantReceipt where U: core::convert::Into<T>
+pub type bmcp_protocol::storage_receipt::PreparedParticipantReceipt::Error = never
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::storage_receipt::PreparedParticipantReceipt where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::storage_receipt::PreparedParticipantReceipt::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::storage_receipt::PreparedParticipantReceipt where T: core::clone::Clone
+pub type bmcp_protocol::storage_receipt::PreparedParticipantReceipt::Owned = T
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::clone_into(&self, &mut T)
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::storage_receipt::PreparedParticipantReceipt where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::storage_receipt::PreparedParticipantReceipt where T: ?core::marker::Sized
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::storage_receipt::PreparedParticipantReceipt where T: ?core::marker::Sized
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::storage_receipt::PreparedParticipantReceipt where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+pub type bmcp_protocol::storage_receipt::PreparedParticipantReceipt::Output = T
+pub struct bmcp_protocol::storage_receipt::PreparedReceiptPayload
+impl core::clone::Clone for bmcp_protocol::storage_receipt::PreparedReceiptPayload
+pub fn bmcp_protocol::storage_receipt::PreparedReceiptPayload::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::storage_receipt::PreparedReceiptPayload
+impl core::cmp::PartialEq for bmcp_protocol::storage_receipt::PreparedReceiptPayload
+pub fn bmcp_protocol::storage_receipt::PreparedReceiptPayload::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::storage_receipt::PreparedReceiptPayload
+pub fn bmcp_protocol::storage_receipt::PreparedReceiptPayload::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::storage_receipt::PreparedReceiptPayload
+impl core::marker::Forget for bmcp_protocol::storage_receipt::PreparedReceiptPayload
+impl core::marker::Freeze for bmcp_protocol::storage_receipt::PreparedReceiptPayload
+impl core::marker::Move for bmcp_protocol::storage_receipt::PreparedReceiptPayload
+impl core::marker::Send for bmcp_protocol::storage_receipt::PreparedReceiptPayload
+impl core::marker::Sync for bmcp_protocol::storage_receipt::PreparedReceiptPayload
+impl core::marker::Unpin for bmcp_protocol::storage_receipt::PreparedReceiptPayload
+impl core::marker::UnsafeUnpin for bmcp_protocol::storage_receipt::PreparedReceiptPayload
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::storage_receipt::PreparedReceiptPayload
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::storage_receipt::PreparedReceiptPayload
+impl<T, U> core::convert::Into<U> for bmcp_protocol::storage_receipt::PreparedReceiptPayload where U: core::convert::From<T>
+pub fn bmcp_protocol::storage_receipt::PreparedReceiptPayload::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::storage_receipt::PreparedReceiptPayload where U: core::convert::Into<T>
+pub type bmcp_protocol::storage_receipt::PreparedReceiptPayload::Error = never
+pub fn bmcp_protocol::storage_receipt::PreparedReceiptPayload::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::storage_receipt::PreparedReceiptPayload where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::storage_receipt::PreparedReceiptPayload::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::storage_receipt::PreparedReceiptPayload::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::storage_receipt::PreparedReceiptPayload where T: core::clone::Clone
+pub type bmcp_protocol::storage_receipt::PreparedReceiptPayload::Owned = T
+pub fn bmcp_protocol::storage_receipt::PreparedReceiptPayload::clone_into(&self, &mut T)
+pub fn bmcp_protocol::storage_receipt::PreparedReceiptPayload::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::storage_receipt::PreparedReceiptPayload where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::storage_receipt::PreparedReceiptPayload::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::storage_receipt::PreparedReceiptPayload where T: ?core::marker::Sized
+pub fn bmcp_protocol::storage_receipt::PreparedReceiptPayload::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::storage_receipt::PreparedReceiptPayload where T: ?core::marker::Sized
+pub fn bmcp_protocol::storage_receipt::PreparedReceiptPayload::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::storage_receipt::PreparedReceiptPayload where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::storage_receipt::PreparedReceiptPayload::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::storage_receipt::PreparedReceiptPayload
+pub fn bmcp_protocol::storage_receipt::PreparedReceiptPayload::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::storage_receipt::PreparedReceiptPayload
+pub type bmcp_protocol::storage_receipt::PreparedReceiptPayload::Output = T
+pub struct bmcp_protocol::storage_receipt::SignatureEnvelope
+impl core::clone::Clone for bmcp_protocol::storage_receipt::SignatureEnvelope
+pub fn bmcp_protocol::storage_receipt::SignatureEnvelope::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::storage_receipt::SignatureEnvelope
+impl core::cmp::PartialEq for bmcp_protocol::storage_receipt::SignatureEnvelope
+pub fn bmcp_protocol::storage_receipt::SignatureEnvelope::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::storage_receipt::SignatureEnvelope
+pub fn bmcp_protocol::storage_receipt::SignatureEnvelope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::storage_receipt::SignatureEnvelope
+impl core::marker::Forget for bmcp_protocol::storage_receipt::SignatureEnvelope
+impl core::marker::Freeze for bmcp_protocol::storage_receipt::SignatureEnvelope
+impl core::marker::Move for bmcp_protocol::storage_receipt::SignatureEnvelope
+impl core::marker::Send for bmcp_protocol::storage_receipt::SignatureEnvelope
+impl core::marker::Sync for bmcp_protocol::storage_receipt::SignatureEnvelope
+impl core::marker::Unpin for bmcp_protocol::storage_receipt::SignatureEnvelope
+impl core::marker::UnsafeUnpin for bmcp_protocol::storage_receipt::SignatureEnvelope
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::storage_receipt::SignatureEnvelope
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::storage_receipt::SignatureEnvelope
+impl<T, U> core::convert::Into<U> for bmcp_protocol::storage_receipt::SignatureEnvelope where U: core::convert::From<T>
+pub fn bmcp_protocol::storage_receipt::SignatureEnvelope::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::storage_receipt::SignatureEnvelope where U: core::convert::Into<T>
+pub type bmcp_protocol::storage_receipt::SignatureEnvelope::Error = never
+pub fn bmcp_protocol::storage_receipt::SignatureEnvelope::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::storage_receipt::SignatureEnvelope where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::storage_receipt::SignatureEnvelope::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::storage_receipt::SignatureEnvelope::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::storage_receipt::SignatureEnvelope where T: core::clone::Clone
+pub type bmcp_protocol::storage_receipt::SignatureEnvelope::Owned = T
+pub fn bmcp_protocol::storage_receipt::SignatureEnvelope::clone_into(&self, &mut T)
+pub fn bmcp_protocol::storage_receipt::SignatureEnvelope::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::storage_receipt::SignatureEnvelope where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::storage_receipt::SignatureEnvelope::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::storage_receipt::SignatureEnvelope where T: ?core::marker::Sized
+pub fn bmcp_protocol::storage_receipt::SignatureEnvelope::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::storage_receipt::SignatureEnvelope where T: ?core::marker::Sized
+pub fn bmcp_protocol::storage_receipt::SignatureEnvelope::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::storage_receipt::SignatureEnvelope where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::storage_receipt::SignatureEnvelope::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::storage_receipt::SignatureEnvelope
+pub fn bmcp_protocol::storage_receipt::SignatureEnvelope::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::storage_receipt::SignatureEnvelope
+pub type bmcp_protocol::storage_receipt::SignatureEnvelope::Output = T
+pub mod bmcp_protocol::strict_json
+pub enum bmcp_protocol::strict_json::StrictJsonError
+pub bmcp_protocol::strict_json::StrictJsonError::DepthExceeded
+pub bmcp_protocol::strict_json::StrictJsonError::DuplicateKey
+pub bmcp_protocol::strict_json::StrictJsonError::DuplicateKey::key: alloc::string::String
+pub bmcp_protocol::strict_json::StrictJsonError::DuplicateKey::path: alloc::string::String
+pub bmcp_protocol::strict_json::StrictJsonError::InvalidEscape
+pub bmcp_protocol::strict_json::StrictJsonError::InvalidLiteral
+pub bmcp_protocol::strict_json::StrictJsonError::InvalidNumber
+pub bmcp_protocol::strict_json::StrictJsonError::InvalidUtf8
+pub bmcp_protocol::strict_json::StrictJsonError::TrailingCharacters
+pub bmcp_protocol::strict_json::StrictJsonError::UnexpectedEof
+impl core::clone::Clone for bmcp_protocol::strict_json::StrictJsonError
+pub fn bmcp_protocol::strict_json::StrictJsonError::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::strict_json::StrictJsonError
+impl core::cmp::PartialEq for bmcp_protocol::strict_json::StrictJsonError
+pub fn bmcp_protocol::strict_json::StrictJsonError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::strict_json::StrictJsonError
+pub fn bmcp_protocol::strict_json::StrictJsonError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::strict_json::StrictJsonError
+impl core::marker::Forget for bmcp_protocol::strict_json::StrictJsonError
+impl core::marker::Freeze for bmcp_protocol::strict_json::StrictJsonError
+impl core::marker::Move for bmcp_protocol::strict_json::StrictJsonError
+impl core::marker::Send for bmcp_protocol::strict_json::StrictJsonError
+impl core::marker::Sync for bmcp_protocol::strict_json::StrictJsonError
+impl core::marker::Unpin for bmcp_protocol::strict_json::StrictJsonError
+impl core::marker::UnsafeUnpin for bmcp_protocol::strict_json::StrictJsonError
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::strict_json::StrictJsonError
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::strict_json::StrictJsonError
+impl<T, U> core::convert::Into<U> for bmcp_protocol::strict_json::StrictJsonError where U: core::convert::From<T>
+pub fn bmcp_protocol::strict_json::StrictJsonError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::strict_json::StrictJsonError where U: core::convert::Into<T>
+pub type bmcp_protocol::strict_json::StrictJsonError::Error = never
+pub fn bmcp_protocol::strict_json::StrictJsonError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::strict_json::StrictJsonError where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::strict_json::StrictJsonError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::strict_json::StrictJsonError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::strict_json::StrictJsonError where T: core::clone::Clone
+pub type bmcp_protocol::strict_json::StrictJsonError::Owned = T
+pub fn bmcp_protocol::strict_json::StrictJsonError::clone_into(&self, &mut T)
+pub fn bmcp_protocol::strict_json::StrictJsonError::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::strict_json::StrictJsonError where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::strict_json::StrictJsonError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::strict_json::StrictJsonError where T: ?core::marker::Sized
+pub fn bmcp_protocol::strict_json::StrictJsonError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::strict_json::StrictJsonError where T: ?core::marker::Sized
+pub fn bmcp_protocol::strict_json::StrictJsonError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::strict_json::StrictJsonError where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::strict_json::StrictJsonError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::strict_json::StrictJsonError
+pub fn bmcp_protocol::strict_json::StrictJsonError::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::strict_json::StrictJsonError
+pub type bmcp_protocol::strict_json::StrictJsonError::Output = T
+pub fn bmcp_protocol::strict_json::parse_strict(&[u8]) -> core::result::Result<serde_json::value::Value, bmcp_protocol::strict_json::StrictJsonError>
+pub mod bmcp_protocol::unified_1_2_17
+pub mod bmcp_protocol::unified_1_2_17::specs
+pub enum bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+pub bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::Bool(bool)
+pub bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::Schema(&'static bmcp_protocol::unified_1_2_17::specs::SchemaNode)
+pub bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::Unspecified
+impl core::clone::Clone for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+pub fn bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+impl core::cmp::PartialEq for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+pub fn bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+pub fn bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+impl core::marker::StructuralPartialEq for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+impl core::marker::Forget for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+impl core::marker::Freeze for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+impl core::marker::Move for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+impl core::marker::Send for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+impl core::marker::Sync for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+impl core::marker::Unpin for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+impl core::marker::UnsafeUnpin for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+impl<T, U> core::convert::Into<U> for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties where U: core::convert::From<T>
+pub fn bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties where U: core::convert::Into<T>
+pub type bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::Error = never
+pub fn bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties where T: core::clone::Clone
+pub type bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::Owned = T
+pub fn bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::clone_into(&self, &mut T)
+pub fn bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+pub fn bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+pub type bmcp_protocol::unified_1_2_17::specs::AdditionalProperties::Output = T
+pub enum bmcp_protocol::unified_1_2_17::specs::PatternSpec
+pub bmcp_protocol::unified_1_2_17::specs::PatternSpec::CanonicalUnsignedDecimal
+pub bmcp_protocol::unified_1_2_17::specs::PatternSpec::Sha256HexLower
+impl core::clone::Clone for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+pub fn bmcp_protocol::unified_1_2_17::specs::PatternSpec::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+impl core::cmp::PartialEq for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+pub fn bmcp_protocol::unified_1_2_17::specs::PatternSpec::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+pub fn bmcp_protocol::unified_1_2_17::specs::PatternSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+impl core::marker::StructuralPartialEq for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+impl core::marker::Forget for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+impl core::marker::Freeze for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+impl core::marker::Move for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+impl core::marker::Send for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+impl core::marker::Sync for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+impl core::marker::Unpin for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+impl core::marker::UnsafeUnpin for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+impl<T, U> core::convert::Into<U> for bmcp_protocol::unified_1_2_17::specs::PatternSpec where U: core::convert::From<T>
+pub fn bmcp_protocol::unified_1_2_17::specs::PatternSpec::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::unified_1_2_17::specs::PatternSpec where U: core::convert::Into<T>
+pub type bmcp_protocol::unified_1_2_17::specs::PatternSpec::Error = never
+pub fn bmcp_protocol::unified_1_2_17::specs::PatternSpec::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::unified_1_2_17::specs::PatternSpec where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::unified_1_2_17::specs::PatternSpec::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::unified_1_2_17::specs::PatternSpec::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::unified_1_2_17::specs::PatternSpec where T: core::clone::Clone
+pub type bmcp_protocol::unified_1_2_17::specs::PatternSpec::Owned = T
+pub fn bmcp_protocol::unified_1_2_17::specs::PatternSpec::clone_into(&self, &mut T)
+pub fn bmcp_protocol::unified_1_2_17::specs::PatternSpec::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::unified_1_2_17::specs::PatternSpec where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::PatternSpec::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::unified_1_2_17::specs::PatternSpec where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::PatternSpec::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::unified_1_2_17::specs::PatternSpec where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::PatternSpec::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::unified_1_2_17::specs::PatternSpec where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::unified_1_2_17::specs::PatternSpec::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+pub fn bmcp_protocol::unified_1_2_17::specs::PatternSpec::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::unified_1_2_17::specs::PatternSpec
+pub type bmcp_protocol::unified_1_2_17::specs::PatternSpec::Output = T
+pub enum bmcp_protocol::unified_1_2_17::specs::Trigger
+pub bmcp_protocol::unified_1_2_17::specs::Trigger::Const(&'static str)
+pub bmcp_protocol::unified_1_2_17::specs::Trigger::Enum(&'static [&'static str])
+pub bmcp_protocol::unified_1_2_17::specs::Trigger::IsNull
+pub bmcp_protocol::unified_1_2_17::specs::Trigger::IsString
+impl core::clone::Clone for bmcp_protocol::unified_1_2_17::specs::Trigger
+pub fn bmcp_protocol::unified_1_2_17::specs::Trigger::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::unified_1_2_17::specs::Trigger
+impl core::cmp::PartialEq for bmcp_protocol::unified_1_2_17::specs::Trigger
+pub fn bmcp_protocol::unified_1_2_17::specs::Trigger::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::unified_1_2_17::specs::Trigger
+pub fn bmcp_protocol::unified_1_2_17::specs::Trigger::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::unified_1_2_17::specs::Trigger
+impl core::marker::StructuralPartialEq for bmcp_protocol::unified_1_2_17::specs::Trigger
+impl core::marker::Forget for bmcp_protocol::unified_1_2_17::specs::Trigger
+impl core::marker::Freeze for bmcp_protocol::unified_1_2_17::specs::Trigger
+impl core::marker::Move for bmcp_protocol::unified_1_2_17::specs::Trigger
+impl core::marker::Send for bmcp_protocol::unified_1_2_17::specs::Trigger
+impl core::marker::Sync for bmcp_protocol::unified_1_2_17::specs::Trigger
+impl core::marker::Unpin for bmcp_protocol::unified_1_2_17::specs::Trigger
+impl core::marker::UnsafeUnpin for bmcp_protocol::unified_1_2_17::specs::Trigger
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::unified_1_2_17::specs::Trigger
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::unified_1_2_17::specs::Trigger
+impl<T, U> core::convert::Into<U> for bmcp_protocol::unified_1_2_17::specs::Trigger where U: core::convert::From<T>
+pub fn bmcp_protocol::unified_1_2_17::specs::Trigger::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::unified_1_2_17::specs::Trigger where U: core::convert::Into<T>
+pub type bmcp_protocol::unified_1_2_17::specs::Trigger::Error = never
+pub fn bmcp_protocol::unified_1_2_17::specs::Trigger::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::unified_1_2_17::specs::Trigger where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::unified_1_2_17::specs::Trigger::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::unified_1_2_17::specs::Trigger::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::unified_1_2_17::specs::Trigger where T: core::clone::Clone
+pub type bmcp_protocol::unified_1_2_17::specs::Trigger::Owned = T
+pub fn bmcp_protocol::unified_1_2_17::specs::Trigger::clone_into(&self, &mut T)
+pub fn bmcp_protocol::unified_1_2_17::specs::Trigger::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::unified_1_2_17::specs::Trigger where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::Trigger::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::unified_1_2_17::specs::Trigger where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::Trigger::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::unified_1_2_17::specs::Trigger where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::Trigger::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::unified_1_2_17::specs::Trigger where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::unified_1_2_17::specs::Trigger::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::unified_1_2_17::specs::Trigger
+pub fn bmcp_protocol::unified_1_2_17::specs::Trigger::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::unified_1_2_17::specs::Trigger
+pub type bmcp_protocol::unified_1_2_17::specs::Trigger::Output = T
+pub struct bmcp_protocol::unified_1_2_17::specs::BranchSpec
+pub bmcp_protocol::unified_1_2_17::specs::BranchSpec::branch_required: &'static [&'static str]
+pub bmcp_protocol::unified_1_2_17::specs::BranchSpec::conditions: &'static [bmcp_protocol::unified_1_2_17::specs::ConditionSpec]
+pub bmcp_protocol::unified_1_2_17::specs::BranchSpec::declared: &'static [&'static str]
+pub bmcp_protocol::unified_1_2_17::specs::BranchSpec::enums: &'static [(&'static str, &'static [&'static str])]
+pub bmcp_protocol::unified_1_2_17::specs::BranchSpec::envelope_consts: &'static [(&'static str, &'static str)]
+pub bmcp_protocol::unified_1_2_17::specs::BranchSpec::envelope_required: &'static [&'static str]
+pub bmcp_protocol::unified_1_2_17::specs::BranchSpec::message_type: &'static str
+pub bmcp_protocol::unified_1_2_17::specs::BranchSpec::schema: &'static bmcp_protocol::unified_1_2_17::specs::SchemaNode
+impl core::clone::Clone for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+pub fn bmcp_protocol::unified_1_2_17::specs::BranchSpec::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+impl core::cmp::PartialEq for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+pub fn bmcp_protocol::unified_1_2_17::specs::BranchSpec::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+pub fn bmcp_protocol::unified_1_2_17::specs::BranchSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+impl core::marker::StructuralPartialEq for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+impl core::marker::Forget for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+impl core::marker::Freeze for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+impl core::marker::Move for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+impl core::marker::Send for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+impl core::marker::Sync for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+impl core::marker::Unpin for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+impl core::marker::UnsafeUnpin for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+impl<T, U> core::convert::Into<U> for bmcp_protocol::unified_1_2_17::specs::BranchSpec where U: core::convert::From<T>
+pub fn bmcp_protocol::unified_1_2_17::specs::BranchSpec::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::unified_1_2_17::specs::BranchSpec where U: core::convert::Into<T>
+pub type bmcp_protocol::unified_1_2_17::specs::BranchSpec::Error = never
+pub fn bmcp_protocol::unified_1_2_17::specs::BranchSpec::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::unified_1_2_17::specs::BranchSpec where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::unified_1_2_17::specs::BranchSpec::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::unified_1_2_17::specs::BranchSpec::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::unified_1_2_17::specs::BranchSpec where T: core::clone::Clone
+pub type bmcp_protocol::unified_1_2_17::specs::BranchSpec::Owned = T
+pub fn bmcp_protocol::unified_1_2_17::specs::BranchSpec::clone_into(&self, &mut T)
+pub fn bmcp_protocol::unified_1_2_17::specs::BranchSpec::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::unified_1_2_17::specs::BranchSpec where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::BranchSpec::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::unified_1_2_17::specs::BranchSpec where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::BranchSpec::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::unified_1_2_17::specs::BranchSpec where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::BranchSpec::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::unified_1_2_17::specs::BranchSpec where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::unified_1_2_17::specs::BranchSpec::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+pub fn bmcp_protocol::unified_1_2_17::specs::BranchSpec::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::unified_1_2_17::specs::BranchSpec
+pub type bmcp_protocol::unified_1_2_17::specs::BranchSpec::Output = T
+pub struct bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+pub bmcp_protocol::unified_1_2_17::specs::ConditionSpec::field: &'static str
+pub bmcp_protocol::unified_1_2_17::specs::ConditionSpec::path: &'static str
+pub bmcp_protocol::unified_1_2_17::specs::ConditionSpec::then_consts: &'static [(&'static str, &'static str)]
+pub bmcp_protocol::unified_1_2_17::specs::ConditionSpec::then_forbidden: &'static [&'static str]
+pub bmcp_protocol::unified_1_2_17::specs::ConditionSpec::then_required: &'static [&'static str]
+pub bmcp_protocol::unified_1_2_17::specs::ConditionSpec::trigger: bmcp_protocol::unified_1_2_17::specs::Trigger
+impl core::clone::Clone for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+pub fn bmcp_protocol::unified_1_2_17::specs::ConditionSpec::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+impl core::cmp::PartialEq for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+pub fn bmcp_protocol::unified_1_2_17::specs::ConditionSpec::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+pub fn bmcp_protocol::unified_1_2_17::specs::ConditionSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+impl core::marker::StructuralPartialEq for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+impl core::marker::Forget for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+impl core::marker::Freeze for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+impl core::marker::Move for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+impl core::marker::Send for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+impl core::marker::Sync for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+impl core::marker::Unpin for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+impl core::marker::UnsafeUnpin for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+impl<T, U> core::convert::Into<U> for bmcp_protocol::unified_1_2_17::specs::ConditionSpec where U: core::convert::From<T>
+pub fn bmcp_protocol::unified_1_2_17::specs::ConditionSpec::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::unified_1_2_17::specs::ConditionSpec where U: core::convert::Into<T>
+pub type bmcp_protocol::unified_1_2_17::specs::ConditionSpec::Error = never
+pub fn bmcp_protocol::unified_1_2_17::specs::ConditionSpec::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::unified_1_2_17::specs::ConditionSpec where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::unified_1_2_17::specs::ConditionSpec::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::unified_1_2_17::specs::ConditionSpec::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::unified_1_2_17::specs::ConditionSpec where T: core::clone::Clone
+pub type bmcp_protocol::unified_1_2_17::specs::ConditionSpec::Owned = T
+pub fn bmcp_protocol::unified_1_2_17::specs::ConditionSpec::clone_into(&self, &mut T)
+pub fn bmcp_protocol::unified_1_2_17::specs::ConditionSpec::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::unified_1_2_17::specs::ConditionSpec where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::ConditionSpec::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::unified_1_2_17::specs::ConditionSpec where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::ConditionSpec::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::unified_1_2_17::specs::ConditionSpec where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::ConditionSpec::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::unified_1_2_17::specs::ConditionSpec where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::unified_1_2_17::specs::ConditionSpec::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+pub fn bmcp_protocol::unified_1_2_17::specs::ConditionSpec::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::unified_1_2_17::specs::ConditionSpec
+pub type bmcp_protocol::unified_1_2_17::specs::ConditionSpec::Output = T
+pub struct bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+pub bmcp_protocol::unified_1_2_17::specs::IfThenSpec::if_schema: &'static bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub bmcp_protocol::unified_1_2_17::specs::IfThenSpec::then_schema: &'static bmcp_protocol::unified_1_2_17::specs::SchemaNode
+impl core::clone::Clone for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+pub fn bmcp_protocol::unified_1_2_17::specs::IfThenSpec::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+impl core::cmp::PartialEq for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+pub fn bmcp_protocol::unified_1_2_17::specs::IfThenSpec::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+pub fn bmcp_protocol::unified_1_2_17::specs::IfThenSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+impl core::marker::StructuralPartialEq for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+impl core::marker::Forget for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+impl core::marker::Freeze for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+impl core::marker::Move for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+impl core::marker::Send for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+impl core::marker::Sync for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+impl core::marker::Unpin for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+impl core::marker::UnsafeUnpin for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+impl<T, U> core::convert::Into<U> for bmcp_protocol::unified_1_2_17::specs::IfThenSpec where U: core::convert::From<T>
+pub fn bmcp_protocol::unified_1_2_17::specs::IfThenSpec::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::unified_1_2_17::specs::IfThenSpec where U: core::convert::Into<T>
+pub type bmcp_protocol::unified_1_2_17::specs::IfThenSpec::Error = never
+pub fn bmcp_protocol::unified_1_2_17::specs::IfThenSpec::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::unified_1_2_17::specs::IfThenSpec where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::unified_1_2_17::specs::IfThenSpec::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::unified_1_2_17::specs::IfThenSpec::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::unified_1_2_17::specs::IfThenSpec where T: core::clone::Clone
+pub type bmcp_protocol::unified_1_2_17::specs::IfThenSpec::Owned = T
+pub fn bmcp_protocol::unified_1_2_17::specs::IfThenSpec::clone_into(&self, &mut T)
+pub fn bmcp_protocol::unified_1_2_17::specs::IfThenSpec::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::unified_1_2_17::specs::IfThenSpec where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::IfThenSpec::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::unified_1_2_17::specs::IfThenSpec where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::IfThenSpec::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::unified_1_2_17::specs::IfThenSpec where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::IfThenSpec::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::unified_1_2_17::specs::IfThenSpec where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::unified_1_2_17::specs::IfThenSpec::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+pub fn bmcp_protocol::unified_1_2_17::specs::IfThenSpec::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::unified_1_2_17::specs::IfThenSpec
+pub type bmcp_protocol::unified_1_2_17::specs::IfThenSpec::Output = T
+pub struct bmcp_protocol::unified_1_2_17::specs::PropertySpec
+pub bmcp_protocol::unified_1_2_17::specs::PropertySpec::name: &'static str
+pub bmcp_protocol::unified_1_2_17::specs::PropertySpec::schema: &'static bmcp_protocol::unified_1_2_17::specs::SchemaNode
+impl core::clone::Clone for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+pub fn bmcp_protocol::unified_1_2_17::specs::PropertySpec::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+impl core::cmp::PartialEq for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+pub fn bmcp_protocol::unified_1_2_17::specs::PropertySpec::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+pub fn bmcp_protocol::unified_1_2_17::specs::PropertySpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+impl core::marker::StructuralPartialEq for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+impl core::marker::Forget for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+impl core::marker::Freeze for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+impl core::marker::Move for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+impl core::marker::Send for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+impl core::marker::Sync for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+impl core::marker::Unpin for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+impl core::marker::UnsafeUnpin for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+impl<T, U> core::convert::Into<U> for bmcp_protocol::unified_1_2_17::specs::PropertySpec where U: core::convert::From<T>
+pub fn bmcp_protocol::unified_1_2_17::specs::PropertySpec::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::unified_1_2_17::specs::PropertySpec where U: core::convert::Into<T>
+pub type bmcp_protocol::unified_1_2_17::specs::PropertySpec::Error = never
+pub fn bmcp_protocol::unified_1_2_17::specs::PropertySpec::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::unified_1_2_17::specs::PropertySpec where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::unified_1_2_17::specs::PropertySpec::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::unified_1_2_17::specs::PropertySpec::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::unified_1_2_17::specs::PropertySpec where T: core::clone::Clone
+pub type bmcp_protocol::unified_1_2_17::specs::PropertySpec::Owned = T
+pub fn bmcp_protocol::unified_1_2_17::specs::PropertySpec::clone_into(&self, &mut T)
+pub fn bmcp_protocol::unified_1_2_17::specs::PropertySpec::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::unified_1_2_17::specs::PropertySpec where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::PropertySpec::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::unified_1_2_17::specs::PropertySpec where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::PropertySpec::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::unified_1_2_17::specs::PropertySpec where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::PropertySpec::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::unified_1_2_17::specs::PropertySpec where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::unified_1_2_17::specs::PropertySpec::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+pub fn bmcp_protocol::unified_1_2_17::specs::PropertySpec::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::unified_1_2_17::specs::PropertySpec
+pub type bmcp_protocol::unified_1_2_17::specs::PropertySpec::Output = T
+pub struct bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::additional_properties: bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::all_of: &'static [&'static bmcp_protocol::unified_1_2_17::specs::SchemaNode]
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::const_json: core::option::Option<&'static str>
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::enum_json: &'static [&'static str]
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::format: core::option::Option<&'static str>
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::if_then: core::option::Option<bmcp_protocol::unified_1_2_17::specs::IfThenSpec>
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::items: core::option::Option<&'static bmcp_protocol::unified_1_2_17::specs::SchemaNode>
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::max_items: core::option::Option<usize>
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::max_length: core::option::Option<usize>
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::maximum: core::option::Option<i64>
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::min_items: core::option::Option<usize>
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::min_length: core::option::Option<usize>
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::minimum: core::option::Option<i64>
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::not_schema: core::option::Option<&'static bmcp_protocol::unified_1_2_17::specs::SchemaNode>
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::one_of: &'static [&'static bmcp_protocol::unified_1_2_17::specs::SchemaNode]
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::pattern: core::option::Option<bmcp_protocol::unified_1_2_17::specs::PatternSpec>
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::properties: &'static [bmcp_protocol::unified_1_2_17::specs::PropertySpec]
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::required: &'static [&'static str]
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::types: &'static [&'static str]
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::unevaluated_properties: bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
+pub bmcp_protocol::unified_1_2_17::specs::SchemaNode::unique_items: bool
+impl core::clone::Clone for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub fn bmcp_protocol::unified_1_2_17::specs::SchemaNode::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+impl core::cmp::PartialEq for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub fn bmcp_protocol::unified_1_2_17::specs::SchemaNode::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub fn bmcp_protocol::unified_1_2_17::specs::SchemaNode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+impl core::marker::StructuralPartialEq for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+impl core::marker::Forget for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+impl core::marker::Freeze for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+impl core::marker::Move for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+impl core::marker::Send for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+impl core::marker::Sync for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+impl core::marker::Unpin for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+impl core::marker::UnsafeUnpin for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+impl<T, U> core::convert::Into<U> for bmcp_protocol::unified_1_2_17::specs::SchemaNode where U: core::convert::From<T>
+pub fn bmcp_protocol::unified_1_2_17::specs::SchemaNode::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::unified_1_2_17::specs::SchemaNode where U: core::convert::Into<T>
+pub type bmcp_protocol::unified_1_2_17::specs::SchemaNode::Error = never
+pub fn bmcp_protocol::unified_1_2_17::specs::SchemaNode::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::unified_1_2_17::specs::SchemaNode where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::unified_1_2_17::specs::SchemaNode::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::unified_1_2_17::specs::SchemaNode::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::unified_1_2_17::specs::SchemaNode where T: core::clone::Clone
+pub type bmcp_protocol::unified_1_2_17::specs::SchemaNode::Owned = T
+pub fn bmcp_protocol::unified_1_2_17::specs::SchemaNode::clone_into(&self, &mut T)
+pub fn bmcp_protocol::unified_1_2_17::specs::SchemaNode::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::unified_1_2_17::specs::SchemaNode where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::SchemaNode::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::unified_1_2_17::specs::SchemaNode where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::SchemaNode::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::unified_1_2_17::specs::SchemaNode where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::specs::SchemaNode::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::unified_1_2_17::specs::SchemaNode where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::unified_1_2_17::specs::SchemaNode::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub fn bmcp_protocol::unified_1_2_17::specs::SchemaNode::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub type bmcp_protocol::unified_1_2_17::specs::SchemaNode::Output = T
+pub const bmcp_protocol::unified_1_2_17::specs::SCHEMA_JSON: &str
+pub static bmcp_protocol::unified_1_2_17::specs::BRANCHES: &[bmcp_protocol::unified_1_2_17::specs::BranchSpec]
+pub static bmcp_protocol::unified_1_2_17::specs::DEF_COCPARTICIPANTMEMBER: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::DEF_COMMONENVELOPE: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::DEF_OPAQUEREF: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::DEF_OWNERADMISSIONBINDING: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::DEF_OWNERLOCALADMISSIONMEMBER: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::DEF_OWNERSNAPSHOT: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::DEF_OWNERSNAPSHOTROOT: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::DEF_OWNERSNAPSHOTROOTS: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::DEF_OWNERSPECIFICHIGHWATERSC: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::DEF_OWNERSPECIFICHIGHWATERSD: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::DEF_OWNERSPECIFICHIGHWATERSI: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::DEF_PARTICIPANT: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::DEF_PREFIX: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::DEF_SHA256: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0001: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0002: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0003: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0004: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0005: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0006: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0007: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0008: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0009: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0010: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0011: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0012: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0013: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0014: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0015: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0016: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0017: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0018: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0019: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0020: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0021: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0022: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0023: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0024: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0025: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0026: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0027: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0028: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0029: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0030: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0031: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0032: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0033: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0034: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0035: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0036: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0037: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0038: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0039: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0040: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0041: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0042: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0046: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0047: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0048: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0049: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0051: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0052: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0053: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0054: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0055: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0056: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0057: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0058: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0059: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0060: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0061: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0062: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0063: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0064: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0065: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0066: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0067: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0068: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0069: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0070: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0071: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0072: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0073: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0074: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0075: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0076: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0077: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0078: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0079: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0080: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0081: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0082: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0084: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0085: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0086: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0087: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0088: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0089: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0090: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0091: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0092: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0093: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0094: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0095: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0096: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0097: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0098: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0099: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0100: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0101: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0102: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0103: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0104: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0105: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0106: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0107: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0108: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0109: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0110: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0111: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0112: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0113: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0114: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0115: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0116: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0117: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0118: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0119: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0120: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0121: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0122: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0123: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0124: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0125: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0127: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0128: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0130: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0131: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0132: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0133: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0134: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0135: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0136: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0137: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0139: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0142: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0143: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0144: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0145: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0146: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0147: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0148: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0149: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0150: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0151: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0152: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0153: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0154: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0155: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0156: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0157: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0158: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0160: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0161: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0162: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0163: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0164: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0165: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0167: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0168: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0169: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0170: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0171: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0172: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0173: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0174: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0176: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0177: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0178: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0179: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0180: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0181: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0182: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0183: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0184: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0185: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0186: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0187: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0188: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0189: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0190: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0191: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0192: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0193: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0194: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0195: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0196: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0197: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0198: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0199: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0200: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0201: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0202: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0203: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0204: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0205: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0206: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0207: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0208: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0209: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0210: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0211: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0212: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0213: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0214: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0215: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0216: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0217: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0218: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0219: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0220: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0221: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0222: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0223: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0224: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0225: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0226: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0227: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0228: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0229: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0230: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0231: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0232: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0233: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0234: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0235: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0236: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0237: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0238: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0239: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0240: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0241: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0242: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0243: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0244: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0245: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0246: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0247: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0248: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0249: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0250: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0251: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0252: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0253: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0254: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0255: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0256: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0257: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0258: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0259: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0260: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0261: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0262: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0263: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0264: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0265: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0266: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0267: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0268: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0269: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0270: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0271: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0272: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0273: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0274: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0275: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0276: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0277: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0278: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0279: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0280: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0281: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0282: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0283: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0284: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0285: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0286: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0287: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0288: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0289: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0290: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0291: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0292: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0293: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0294: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0295: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0296: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0297: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0298: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0299: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0300: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0301: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0302: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0303: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0304: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0305: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0306: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0307: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0308: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0309: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0310: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0311: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0312: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0313: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0314: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0315: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0316: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0317: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0318: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0319: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0320: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0321: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0322: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0323: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0324: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0325: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0326: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0327: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0328: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0329: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0330: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0331: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0332: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0333: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0334: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0335: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0336: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0337: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0338: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0339: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0340: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0341: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0342: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0343: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0344: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0345: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0346: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0347: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0348: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0349: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0350: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0351: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0352: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0353: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0354: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0355: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0356: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0357: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0358: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0359: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0360: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0361: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0362: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0363: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0364: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0365: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0366: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0367: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0368: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0369: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0370: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0371: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0372: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0373: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0374: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0375: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0376: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0377: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0378: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0379: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0380: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0381: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0382: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0383: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0384: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0385: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0386: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0387: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0388: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0389: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0390: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0391: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0392: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0393: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0394: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0395: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0396: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0397: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0398: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0399: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0400: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0401: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0402: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0403: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0404: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0405: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0406: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0407: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0408: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0409: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0410: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0411: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0412: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0413: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0414: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0415: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0416: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0417: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0418: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0419: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0420: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0421: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0422: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0423: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0424: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0425: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0426: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0427: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0428: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0429: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0430: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0431: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0432: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0433: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0434: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0435: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0436: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0437: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0438: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0439: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0440: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0441: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0442: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0443: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0444: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0445: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0446: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0447: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0448: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0449: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0450: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0451: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0452: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0453: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0454: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0455: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0456: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0457: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0458: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0459: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0460: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0461: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0462: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0463: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0464: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0465: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0466: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0467: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0468: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0469: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0470: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0471: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0472: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0473: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0474: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0475: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0476: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0477: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0478: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0479: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0480: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0481: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0482: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0483: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0484: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0485: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0486: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0487: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0488: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0489: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0490: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0491: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0492: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0493: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0494: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0495: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0496: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0497: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0498: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0499: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0500: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0501: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0502: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0503: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0504: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0505: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0506: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0507: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0508: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0509: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0510: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0511: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0512: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0513: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0514: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0515: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0516: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0517: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0518: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub static bmcp_protocol::unified_1_2_17::specs::NODE_0519: bmcp_protocol::unified_1_2_17::specs::SchemaNode
+pub enum bmcp_protocol::unified_1_2_17::Unified1217Error
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::ConstMismatch
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::ConstMismatch::actual: alloc::string::String
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::ConstMismatch::expected: &'static str
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::ConstMismatch::field: &'static str
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::DiscriminatorNotString
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::EnumMismatch
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::EnumMismatch::actual: alloc::string::String
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::EnumMismatch::allowed: &'static [&'static str]
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::EnumMismatch::field: &'static str
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::ForbiddenFieldPresent
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::ForbiddenFieldPresent::field: &'static str
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::MissingDiscriminator
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::MissingRequiredField
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::MissingRequiredField::field: &'static str
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::MissingRequiredField::message_type: &'static str
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::RootNotObject
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::SchemaViolation
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::SchemaViolation::keyword: &'static str
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::SchemaViolation::path: alloc::string::String
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::UndeclaredField
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::UndeclaredField::field: alloc::string::String
+pub bmcp_protocol::unified_1_2_17::Unified1217Error::UnknownDiscriminator(alloc::string::String)
+impl core::clone::Clone for bmcp_protocol::unified_1_2_17::Unified1217Error
+pub fn bmcp_protocol::unified_1_2_17::Unified1217Error::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::unified_1_2_17::Unified1217Error
+impl core::cmp::PartialEq for bmcp_protocol::unified_1_2_17::Unified1217Error
+pub fn bmcp_protocol::unified_1_2_17::Unified1217Error::eq(&self, &Self) -> bool
+impl core::error::Error for bmcp_protocol::unified_1_2_17::Unified1217Error
+impl core::fmt::Debug for bmcp_protocol::unified_1_2_17::Unified1217Error
+pub fn bmcp_protocol::unified_1_2_17::Unified1217Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for bmcp_protocol::unified_1_2_17::Unified1217Error
+pub fn bmcp_protocol::unified_1_2_17::Unified1217Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::unified_1_2_17::Unified1217Error
+impl core::marker::Forget for bmcp_protocol::unified_1_2_17::Unified1217Error
+impl core::marker::Freeze for bmcp_protocol::unified_1_2_17::Unified1217Error
+impl core::marker::Move for bmcp_protocol::unified_1_2_17::Unified1217Error
+impl core::marker::Send for bmcp_protocol::unified_1_2_17::Unified1217Error
+impl core::marker::Sync for bmcp_protocol::unified_1_2_17::Unified1217Error
+impl core::marker::Unpin for bmcp_protocol::unified_1_2_17::Unified1217Error
+impl core::marker::UnsafeUnpin for bmcp_protocol::unified_1_2_17::Unified1217Error
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::unified_1_2_17::Unified1217Error
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::unified_1_2_17::Unified1217Error
+impl<T, U> core::convert::Into<U> for bmcp_protocol::unified_1_2_17::Unified1217Error where U: core::convert::From<T>
+pub fn bmcp_protocol::unified_1_2_17::Unified1217Error::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::unified_1_2_17::Unified1217Error where U: core::convert::Into<T>
+pub type bmcp_protocol::unified_1_2_17::Unified1217Error::Error = never
+pub fn bmcp_protocol::unified_1_2_17::Unified1217Error::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::unified_1_2_17::Unified1217Error where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::unified_1_2_17::Unified1217Error::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::unified_1_2_17::Unified1217Error::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::unified_1_2_17::Unified1217Error where T: core::clone::Clone
+pub type bmcp_protocol::unified_1_2_17::Unified1217Error::Owned = T
+pub fn bmcp_protocol::unified_1_2_17::Unified1217Error::clone_into(&self, &mut T)
+pub fn bmcp_protocol::unified_1_2_17::Unified1217Error::to_owned(&self) -> T
+impl<T> alloc::string::ToString for bmcp_protocol::unified_1_2_17::Unified1217Error where T: core::fmt::Display + ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::Unified1217Error::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for bmcp_protocol::unified_1_2_17::Unified1217Error where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::Unified1217Error::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::unified_1_2_17::Unified1217Error where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::Unified1217Error::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::unified_1_2_17::Unified1217Error where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::Unified1217Error::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::unified_1_2_17::Unified1217Error where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::unified_1_2_17::Unified1217Error::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::unified_1_2_17::Unified1217Error
+pub fn bmcp_protocol::unified_1_2_17::Unified1217Error::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::unified_1_2_17::Unified1217Error
+pub type bmcp_protocol::unified_1_2_17::Unified1217Error::Output = T
+pub struct bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+pub bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::attempt_high_water: alloc::string::String
+pub bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::barrier_generation: alloc::string::String
+pub bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::barrier_root: alloc::string::String
+pub bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::dependency_closure_cursor: alloc::string::String
+pub bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::dependency_closure_root: alloc::string::String
+pub bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::forget_fence_generation_high_water: alloc::string::String
+pub bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::producer_registration_high_water: alloc::string::String
+pub bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::work_item_high_water: alloc::string::String
+impl core::clone::Clone for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+impl core::cmp::PartialEq for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+impl serde_core::ser::Serialize for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+impl core::marker::Freeze for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+impl core::marker::Move for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+impl core::marker::Send for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+impl core::marker::Sync for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+impl core::marker::Unpin for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+impl core::marker::UnsafeUnpin for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+impl<T, U> core::convert::Into<U> for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD where U: core::convert::From<T>
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD where U: core::convert::Into<T>
+pub type bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::Error = never
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD where T: core::clone::Clone
+pub type bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::Owned = T
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::clone_into(&self, &mut T)
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+pub type bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::Output = T
+pub struct bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+pub bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::branch: &'static bmcp_protocol::unified_1_2_17::specs::BranchSpec
+pub bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::value: serde_json::value::Value
+impl core::clone::Clone for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+impl core::cmp::PartialEq for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+impl core::marker::Forget for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+impl core::marker::Freeze for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+impl core::marker::Move for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+impl core::marker::Send for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+impl core::marker::Sync for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+impl core::marker::Unpin for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+impl core::marker::UnsafeUnpin for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+impl<T, U> core::convert::Into<U> for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage where U: core::convert::From<T>
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage where U: core::convert::Into<T>
+pub type bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::Error = never
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage where T: core::clone::Clone
+pub type bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::Owned = T
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::clone_into(&self, &mut T)
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+pub type bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::Output = T
+pub struct bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+pub bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::conditionals_evaluated: usize
+pub bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::conditionals_total: usize
+pub bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::spec: &'static bmcp_protocol::unified_1_2_17::specs::BranchSpec
+impl core::clone::Clone for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+impl core::cmp::PartialEq for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+impl core::marker::StructuralPartialEq for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+impl core::marker::Forget for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+impl core::marker::Freeze for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+impl core::marker::Move for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+impl core::marker::Send for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+impl core::marker::Sync for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+impl core::marker::Unpin for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+impl core::marker::UnsafeUnpin for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+impl<T, U> core::convert::Into<U> for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport where U: core::convert::From<T>
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport where U: core::convert::Into<T>
+pub type bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::Error = never
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport where T: core::clone::Clone
+pub type bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::Owned = T
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::clone_into(&self, &mut T)
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport where T: ?core::marker::Sized
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::unified_1_2_17::Unified1217ValidationReport
+pub type bmcp_protocol::unified_1_2_17::Unified1217ValidationReport::Output = T
+pub fn bmcp_protocol::unified_1_2_17::validate_unified_1_2_17_envelope(&serde_json::value::Value) -> core::result::Result<&'static bmcp_protocol::unified_1_2_17::specs::BranchSpec, bmcp_protocol::unified_1_2_17::Unified1217Error>
+pub fn bmcp_protocol::unified_1_2_17::validate_unified_1_2_17_envelope_report(&serde_json::value::Value) -> core::result::Result<bmcp_protocol::unified_1_2_17::Unified1217ValidationReport, bmcp_protocol::unified_1_2_17::Unified1217Error>
+pub mod bmcp_protocol::validate
+pub enum bmcp_protocol::validate::EvidenceError
+pub bmcp_protocol::validate::EvidenceError::FinalRequestRequiresMonotonicSequence
+pub bmcp_protocol::validate::EvidenceError::InvalidDateTime
+pub bmcp_protocol::validate::EvidenceError::InvalidDateTime::field: &'static str
+pub bmcp_protocol::validate::EvidenceError::InvalidDateTime::value: alloc::string::String
+pub bmcp_protocol::validate::EvidenceError::InvalidDecimal
+pub bmcp_protocol::validate::EvidenceError::InvalidDecimal::field: &'static str
+pub bmcp_protocol::validate::EvidenceError::InvalidDecimal::value: alloc::string::String
+pub bmcp_protocol::validate::EvidenceError::InvalidDigitString
+pub bmcp_protocol::validate::EvidenceError::InvalidDigitString::field: &'static str
+pub bmcp_protocol::validate::EvidenceError::InvalidDigitString::value: alloc::string::String
+pub bmcp_protocol::validate::EvidenceError::InvalidEnum
+pub bmcp_protocol::validate::EvidenceError::InvalidEnum::field: &'static str
+pub bmcp_protocol::validate::EvidenceError::InvalidEnum::value: alloc::string::String
+pub bmcp_protocol::validate::EvidenceError::InvalidHex64
+pub bmcp_protocol::validate::EvidenceError::InvalidHex64::field: &'static str
+pub bmcp_protocol::validate::EvidenceError::InvalidHex64::value: alloc::string::String
+pub bmcp_protocol::validate::EvidenceError::InvalidInteger
+pub bmcp_protocol::validate::EvidenceError::InvalidInteger::field: &'static str
+pub bmcp_protocol::validate::EvidenceError::InvalidInteger::value: alloc::string::String
+pub bmcp_protocol::validate::EvidenceError::InvalidJson(bmcp_protocol::strict_json::StrictJsonError)
+pub bmcp_protocol::validate::EvidenceError::InvalidLsn
+pub bmcp_protocol::validate::EvidenceError::InvalidLsn::field: &'static str
+pub bmcp_protocol::validate::EvidenceError::InvalidLsn::value: alloc::string::String
+pub bmcp_protocol::validate::EvidenceError::InvalidString
+pub bmcp_protocol::validate::EvidenceError::InvalidString::field: &'static str
+pub bmcp_protocol::validate::EvidenceError::InvalidString::value: alloc::string::String
+pub bmcp_protocol::validate::EvidenceError::MissingField(&'static str)
+pub bmcp_protocol::validate::EvidenceError::OutOfRange
+pub bmcp_protocol::validate::EvidenceError::OutOfRange::field: &'static str
+pub bmcp_protocol::validate::EvidenceError::OutOfRange::max: u64
+pub bmcp_protocol::validate::EvidenceError::OutOfRange::min: u64
+pub bmcp_protocol::validate::EvidenceError::OutOfRange::value: u64
+pub bmcp_protocol::validate::EvidenceError::PayloadDigestMismatch
+pub bmcp_protocol::validate::EvidenceError::PayloadDigestMismatch::actual: alloc::string::String
+pub bmcp_protocol::validate::EvidenceError::PayloadDigestMismatch::declared: alloc::string::String
+pub bmcp_protocol::validate::EvidenceError::Tier1RequiresCompleteCoverage
+pub bmcp_protocol::validate::EvidenceError::Tier1RequiresMaterializedVersionMatch
+pub bmcp_protocol::validate::EvidenceError::Tier1RequiresMaterializedVersionMatch::context_version: alloc::string::String
+pub bmcp_protocol::validate::EvidenceError::Tier1RequiresMaterializedVersionMatch::materialized: alloc::string::String
+pub bmcp_protocol::validate::EvidenceError::UnknownField(alloc::string::String)
+pub bmcp_protocol::validate::EvidenceError::WrongConst
+pub bmcp_protocol::validate::EvidenceError::WrongConst::actual: alloc::string::String
+pub bmcp_protocol::validate::EvidenceError::WrongConst::expected: &'static str
+pub bmcp_protocol::validate::EvidenceError::WrongConst::field: &'static str
+impl core::clone::Clone for bmcp_protocol::validate::EvidenceError
+pub fn bmcp_protocol::validate::EvidenceError::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::validate::EvidenceError
+impl core::cmp::PartialEq for bmcp_protocol::validate::EvidenceError
+pub fn bmcp_protocol::validate::EvidenceError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::validate::EvidenceError
+pub fn bmcp_protocol::validate::EvidenceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::validate::EvidenceError
+impl core::marker::Forget for bmcp_protocol::validate::EvidenceError
+impl core::marker::Freeze for bmcp_protocol::validate::EvidenceError
+impl core::marker::Move for bmcp_protocol::validate::EvidenceError
+impl core::marker::Send for bmcp_protocol::validate::EvidenceError
+impl core::marker::Sync for bmcp_protocol::validate::EvidenceError
+impl core::marker::Unpin for bmcp_protocol::validate::EvidenceError
+impl core::marker::UnsafeUnpin for bmcp_protocol::validate::EvidenceError
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::validate::EvidenceError
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::validate::EvidenceError
+impl<T, U> core::convert::Into<U> for bmcp_protocol::validate::EvidenceError where U: core::convert::From<T>
+pub fn bmcp_protocol::validate::EvidenceError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::validate::EvidenceError where U: core::convert::Into<T>
+pub type bmcp_protocol::validate::EvidenceError::Error = never
+pub fn bmcp_protocol::validate::EvidenceError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::validate::EvidenceError where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::validate::EvidenceError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::validate::EvidenceError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::validate::EvidenceError where T: core::clone::Clone
+pub type bmcp_protocol::validate::EvidenceError::Owned = T
+pub fn bmcp_protocol::validate::EvidenceError::clone_into(&self, &mut T)
+pub fn bmcp_protocol::validate::EvidenceError::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::validate::EvidenceError where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::validate::EvidenceError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::validate::EvidenceError where T: ?core::marker::Sized
+pub fn bmcp_protocol::validate::EvidenceError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::validate::EvidenceError where T: ?core::marker::Sized
+pub fn bmcp_protocol::validate::EvidenceError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::validate::EvidenceError where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::validate::EvidenceError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::validate::EvidenceError
+pub fn bmcp_protocol::validate::EvidenceError::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::validate::EvidenceError
+pub type bmcp_protocol::validate::EvidenceError::Output = T
+pub enum bmcp_protocol::DispatchError
+pub bmcp_protocol::DispatchError::InvalidEvidence(bmcp_protocol::validate::EvidenceError)
+pub bmcp_protocol::DispatchError::InvalidJson(bmcp_protocol::strict_json::StrictJsonError)
+pub bmcp_protocol::DispatchError::InvalidStorageReceipt(bmcp_protocol::validate::EvidenceError)
+pub bmcp_protocol::DispatchError::InvalidUnified1217(bmcp_protocol::unified_1_2_17::Unified1217Error)
+pub bmcp_protocol::DispatchError::MessageTypeNotString
+pub bmcp_protocol::DispatchError::MissingMessageType
+pub bmcp_protocol::DispatchError::RootNotObject
+pub bmcp_protocol::DispatchError::UnknownMessageType(alloc::string::String)
+impl core::clone::Clone for bmcp_protocol::DispatchError
+pub fn bmcp_protocol::DispatchError::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::DispatchError
+impl core::cmp::PartialEq for bmcp_protocol::DispatchError
+pub fn bmcp_protocol::DispatchError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::DispatchError
+pub fn bmcp_protocol::DispatchError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::DispatchError
+impl core::marker::Forget for bmcp_protocol::DispatchError
+impl core::marker::Freeze for bmcp_protocol::DispatchError
+impl core::marker::Move for bmcp_protocol::DispatchError
+impl core::marker::Send for bmcp_protocol::DispatchError
+impl core::marker::Sync for bmcp_protocol::DispatchError
+impl core::marker::Unpin for bmcp_protocol::DispatchError
+impl core::marker::UnsafeUnpin for bmcp_protocol::DispatchError
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::DispatchError
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::DispatchError
+impl<T, U> core::convert::Into<U> for bmcp_protocol::DispatchError where U: core::convert::From<T>
+pub fn bmcp_protocol::DispatchError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::DispatchError where U: core::convert::Into<T>
+pub type bmcp_protocol::DispatchError::Error = never
+pub fn bmcp_protocol::DispatchError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::DispatchError where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::DispatchError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::DispatchError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::DispatchError where T: core::clone::Clone
+pub type bmcp_protocol::DispatchError::Owned = T
+pub fn bmcp_protocol::DispatchError::clone_into(&self, &mut T)
+pub fn bmcp_protocol::DispatchError::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::DispatchError where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::DispatchError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::DispatchError where T: ?core::marker::Sized
+pub fn bmcp_protocol::DispatchError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::DispatchError where T: ?core::marker::Sized
+pub fn bmcp_protocol::DispatchError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::DispatchError where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::DispatchError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::DispatchError
+pub fn bmcp_protocol::DispatchError::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::DispatchError
+pub type bmcp_protocol::DispatchError::Output = T
+pub enum bmcp_protocol::DispatchMessage
+pub bmcp_protocol::DispatchMessage::AppliedDeliveryEvidenceRecorded(alloc::boxed::Box<bmcp_protocol::evidence::AppliedDeliveryEvidence>)
+pub bmcp_protocol::DispatchMessage::CProviderOutcomeRecordedStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::CocParticipantManifestStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::CocRecoveryCutoffBatchStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::IJf10TerminalDecisionObservedStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::Jf10BridgeReconciliationRecordedStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::Jf10ITerminalDecisionObservedStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::Jf10PrepareIntentRegisteredStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::Jf10PreparedParticipantRegisteredStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::Jf10StorageParticipantResolvedStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::OwnerAdmissionEntryStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::OwnerAdmissionSnapshotAttestationStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::OwnerGateReleaseAttestationStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::OwnerLocalGateReleaseStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::OwnerLocalPendingGateStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::ParticipantSetReconciliationStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::RecoveryCutoffBatchStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::RecoveryEpochCompletedStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::RecoveryJoinProofStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::StorageJf10ParticipantResolvedStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::StoragePreparedParticipantReceipt(alloc::boxed::Box<bmcp_protocol::storage_receipt::PreparedParticipantReceipt>)
+pub bmcp_protocol::DispatchMessage::StorageStorageResolutionProofStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::Unified1217Validated(bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage)
+impl bmcp_protocol::DispatchMessage
+pub const fn bmcp_protocol::DispatchMessage::is_structurally_unvalidated(&self) -> bool
+pub const fn bmcp_protocol::DispatchMessage::message_type(&self) -> &'static str
+pub const fn bmcp_protocol::DispatchMessage::validation_state(&self) -> bmcp_protocol::DispatchValidationState
+impl core::clone::Clone for bmcp_protocol::DispatchMessage
+pub fn bmcp_protocol::DispatchMessage::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::DispatchMessage
+impl core::cmp::PartialEq for bmcp_protocol::DispatchMessage
+pub fn bmcp_protocol::DispatchMessage::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::DispatchMessage
+pub fn bmcp_protocol::DispatchMessage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::DispatchMessage
+impl core::marker::Forget for bmcp_protocol::DispatchMessage
+impl core::marker::Freeze for bmcp_protocol::DispatchMessage
+impl core::marker::Move for bmcp_protocol::DispatchMessage
+impl core::marker::Send for bmcp_protocol::DispatchMessage
+impl core::marker::Sync for bmcp_protocol::DispatchMessage
+impl core::marker::Unpin for bmcp_protocol::DispatchMessage
+impl core::marker::UnsafeUnpin for bmcp_protocol::DispatchMessage
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::DispatchMessage
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::DispatchMessage
+impl<T, U> core::convert::Into<U> for bmcp_protocol::DispatchMessage where U: core::convert::From<T>
+pub fn bmcp_protocol::DispatchMessage::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::DispatchMessage where U: core::convert::Into<T>
+pub type bmcp_protocol::DispatchMessage::Error = never
+pub fn bmcp_protocol::DispatchMessage::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::DispatchMessage where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::DispatchMessage::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::DispatchMessage::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::DispatchMessage where T: core::clone::Clone
+pub type bmcp_protocol::DispatchMessage::Owned = T
+pub fn bmcp_protocol::DispatchMessage::clone_into(&self, &mut T)
+pub fn bmcp_protocol::DispatchMessage::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::DispatchMessage where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::DispatchMessage::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::DispatchMessage where T: ?core::marker::Sized
+pub fn bmcp_protocol::DispatchMessage::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::DispatchMessage where T: ?core::marker::Sized
+pub fn bmcp_protocol::DispatchMessage::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::DispatchMessage where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::DispatchMessage::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::DispatchMessage
+pub fn bmcp_protocol::DispatchMessage::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::DispatchMessage
+pub type bmcp_protocol::DispatchMessage::Output = T
+pub enum bmcp_protocol::DispatchValidationState
+pub bmcp_protocol::DispatchValidationState::RootDiscriminatorOnly
+pub bmcp_protocol::DispatchValidationState::SemanticallyValidated
+pub bmcp_protocol::DispatchValidationState::StructurallyParsed
+impl core::clone::Clone for bmcp_protocol::DispatchValidationState
+pub fn bmcp_protocol::DispatchValidationState::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::DispatchValidationState
+impl core::cmp::PartialEq for bmcp_protocol::DispatchValidationState
+pub fn bmcp_protocol::DispatchValidationState::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::DispatchValidationState
+pub fn bmcp_protocol::DispatchValidationState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::DispatchValidationState
+impl core::marker::StructuralPartialEq for bmcp_protocol::DispatchValidationState
+impl core::marker::Forget for bmcp_protocol::DispatchValidationState
+impl core::marker::Freeze for bmcp_protocol::DispatchValidationState
+impl core::marker::Move for bmcp_protocol::DispatchValidationState
+impl core::marker::Send for bmcp_protocol::DispatchValidationState
+impl core::marker::Sync for bmcp_protocol::DispatchValidationState
+impl core::marker::Unpin for bmcp_protocol::DispatchValidationState
+impl core::marker::UnsafeUnpin for bmcp_protocol::DispatchValidationState
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::DispatchValidationState
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::DispatchValidationState
+impl<T, U> core::convert::Into<U> for bmcp_protocol::DispatchValidationState where U: core::convert::From<T>
+pub fn bmcp_protocol::DispatchValidationState::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::DispatchValidationState where U: core::convert::Into<T>
+pub type bmcp_protocol::DispatchValidationState::Error = never
+pub fn bmcp_protocol::DispatchValidationState::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::DispatchValidationState where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::DispatchValidationState::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::DispatchValidationState::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::DispatchValidationState where T: core::clone::Clone
+pub type bmcp_protocol::DispatchValidationState::Owned = T
+pub fn bmcp_protocol::DispatchValidationState::clone_into(&self, &mut T)
+pub fn bmcp_protocol::DispatchValidationState::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::DispatchValidationState where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::DispatchValidationState::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::DispatchValidationState where T: ?core::marker::Sized
+pub fn bmcp_protocol::DispatchValidationState::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::DispatchValidationState where T: ?core::marker::Sized
+pub fn bmcp_protocol::DispatchValidationState::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::DispatchValidationState where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::DispatchValidationState::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::DispatchValidationState
+pub fn bmcp_protocol::DispatchValidationState::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::DispatchValidationState
+pub type bmcp_protocol::DispatchValidationState::Output = T
+pub struct bmcp_protocol::StructurallyUnvalidatedMessage
+pub bmcp_protocol::StructurallyUnvalidatedMessage::message_type: &'static str
+pub bmcp_protocol::StructurallyUnvalidatedMessage::value: serde_json::value::Value
+impl core::clone::Clone for bmcp_protocol::StructurallyUnvalidatedMessage
+pub fn bmcp_protocol::StructurallyUnvalidatedMessage::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::StructurallyUnvalidatedMessage
+impl core::cmp::PartialEq for bmcp_protocol::StructurallyUnvalidatedMessage
+pub fn bmcp_protocol::StructurallyUnvalidatedMessage::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::StructurallyUnvalidatedMessage
+pub fn bmcp_protocol::StructurallyUnvalidatedMessage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::StructurallyUnvalidatedMessage
+impl core::marker::Forget for bmcp_protocol::StructurallyUnvalidatedMessage
+impl core::marker::Freeze for bmcp_protocol::StructurallyUnvalidatedMessage
+impl core::marker::Move for bmcp_protocol::StructurallyUnvalidatedMessage
+impl core::marker::Send for bmcp_protocol::StructurallyUnvalidatedMessage
+impl core::marker::Sync for bmcp_protocol::StructurallyUnvalidatedMessage
+impl core::marker::Unpin for bmcp_protocol::StructurallyUnvalidatedMessage
+impl core::marker::UnsafeUnpin for bmcp_protocol::StructurallyUnvalidatedMessage
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::StructurallyUnvalidatedMessage
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::StructurallyUnvalidatedMessage
+impl<T, U> core::convert::Into<U> for bmcp_protocol::StructurallyUnvalidatedMessage where U: core::convert::From<T>
+pub fn bmcp_protocol::StructurallyUnvalidatedMessage::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::StructurallyUnvalidatedMessage where U: core::convert::Into<T>
+pub type bmcp_protocol::StructurallyUnvalidatedMessage::Error = never
+pub fn bmcp_protocol::StructurallyUnvalidatedMessage::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::StructurallyUnvalidatedMessage where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::StructurallyUnvalidatedMessage::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::StructurallyUnvalidatedMessage::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::StructurallyUnvalidatedMessage where T: core::clone::Clone
+pub type bmcp_protocol::StructurallyUnvalidatedMessage::Owned = T
+pub fn bmcp_protocol::StructurallyUnvalidatedMessage::clone_into(&self, &mut T)
+pub fn bmcp_protocol::StructurallyUnvalidatedMessage::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::StructurallyUnvalidatedMessage where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::StructurallyUnvalidatedMessage::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::StructurallyUnvalidatedMessage where T: ?core::marker::Sized
+pub fn bmcp_protocol::StructurallyUnvalidatedMessage::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::StructurallyUnvalidatedMessage where T: ?core::marker::Sized
+pub fn bmcp_protocol::StructurallyUnvalidatedMessage::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::StructurallyUnvalidatedMessage where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::StructurallyUnvalidatedMessage::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::StructurallyUnvalidatedMessage
+pub fn bmcp_protocol::StructurallyUnvalidatedMessage::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::StructurallyUnvalidatedMessage
+pub type bmcp_protocol::StructurallyUnvalidatedMessage::Output = T
+pub const bmcp_protocol::BMCP_SCHEMA_ARTIFACT_REVISION: &str
+pub const bmcp_protocol::BMCP_WIRE_SCHEMA_VERSION: &str
+pub const bmcp_protocol::LEGACY_DISPATCH_MESSAGE_TYPES: &[&str]
+pub const bmcp_protocol::UNIFIED_1_2_17_MESSAGE_TYPES: &[&str]
+pub fn bmcp_protocol::parse_and_validate(&[u8]) -> core::result::Result<bmcp_protocol::evidence::AppliedDeliveryEvidence, bmcp_protocol::validate::EvidenceError>
+pub fn bmcp_protocol::parse_dispatch(&[u8]) -> core::result::Result<bmcp_protocol::DispatchMessage, bmcp_protocol::DispatchError>
+pub fn bmcp_protocol::parse_storage_receipt(&[u8]) -> core::result::Result<bmcp_protocol::storage_receipt::PreparedParticipantReceipt, bmcp_protocol::validate::EvidenceError>

@@ -1,0 +1,815 @@
+# public-api-snapshot generator=0.53.0 rustc=rustc 1.102.0-nightly (2be539647 2026-11-29) target=x86_64-unknown-linux-gnu features=default
+pub mod memory_event_store_sqlite
+pub mod memory_event_store_sqlite::authoritative_fence
+pub use memory_event_store_sqlite::authoritative_fence::CanonicalFenceTargetKind
+pub enum memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::AuthorityConflict(&'static str)
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::AuthorityRegression(&'static str)
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::Integrity(alloc::string::String)
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::InvalidProjection(&'static str)
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::InvalidScope(i64)
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::Io(core::io::error::Error)
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::MissingSchema(&'static str)
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::NonAuthoritativeIssuer(&'static str)
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::Sqlite(rusqlite::error::Error)
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::StaleProjection(&'static str)
+impl core::convert::From<core::io::error::Error> for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::from(core::io::error::Error) -> Self
+impl core::convert::From<rusqlite::error::Error> for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::from(rusqlite::error::Error) -> Self
+impl core::error::Error for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+impl core::fmt::Debug for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+impl core::marker::Freeze for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+impl core::marker::Move for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+impl core::marker::Send for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+impl core::marker::Sync for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+impl core::marker::Unpin for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+impl core::marker::UnsafeUnpin for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+impl !core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+impl !core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::Error = never
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::string::ToString for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError where T: core::fmt::Display + ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError
+pub type memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError::Output = T
+pub struct memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::d_commit_cursor: u64
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::d_fence_generation: u64
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::i_permission_epoch: u64
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::issuer: alloc::string::String
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::namespace_key: alloc::string::String
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::reason_digest: alloc::string::String
+impl core::clone::Clone for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::clone(&self) -> Self
+impl core::cmp::Eq for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+impl core::cmp::PartialEq for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+impl core::marker::Forget for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+impl core::marker::Freeze for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+impl core::marker::Move for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+impl core::marker::Send for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+impl core::marker::Sync for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+impl core::marker::Unpin for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+impl core::marker::UnsafeUnpin for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+impl core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+impl core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+impl<Q, K> hashbrown::Equivalent<K> for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::Error = never
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection where T: core::clone::Clone
+pub type memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::Owned = T
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::clone_into(&self, &mut T)
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::to_owned(&self) -> T
+impl<T> core::any::Any for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection where T: core::clone::Clone
+pub unsafe fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection
+pub type memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection::Output = T
+pub struct memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence
+impl memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::apply_projection(&self, &memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection) -> core::result::Result<(), memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError>
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::apply_target_projection(&self, &memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection) -> core::result::Result<(), memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError>
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::is_namespace_fenced(&self, &str) -> core::result::Result<bool, memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError>
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::is_target_fenced(&self, memory_domain::domain_value_objects::CanonicalFenceTargetKind, &str) -> core::result::Result<bool, memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError>
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::open(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<Self, memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError>
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::projection_for(&self, &str) -> core::result::Result<core::option::Option<memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection>, memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError>
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::projections(&self) -> core::result::Result<alloc::vec::Vec<memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection>, memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError>
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::restore_backup_with_gate(&self, impl core::convert::AsRef<std::path::Path>, impl core::convert::AsRef<std::path::Path>, &memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate) -> core::result::Result<usize, memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError>
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::restore_gate_from_persisted_state(&self) -> core::result::Result<memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate, memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError>
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::target_projection_for(&self, memory_domain::domain_value_objects::CanonicalFenceTargetKind, &str) -> core::result::Result<core::option::Option<memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection>, memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError>
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::target_projections(&self) -> core::result::Result<alloc::vec::Vec<memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection>, memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceError>
+impl core::clone::Clone for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::clone(&self) -> Self
+impl core::fmt::Debug for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl memory_event_store::publication_fence::PublicationFencePort for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::fence_projection(&self, &str) -> core::result::Result<core::option::Option<memory_event_store::publication_fence::FenceProjection>, memory_event_store::publication_fence::FenceLookupError>
+impl core::marker::Forget for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence
+impl core::marker::Freeze for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence
+impl core::marker::Move for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence
+impl core::marker::Send for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence
+impl core::marker::Sync for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence
+impl core::marker::Unpin for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence
+impl core::marker::UnsafeUnpin for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence
+impl core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence
+impl core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::Error = never
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence where T: core::clone::Clone
+pub type memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::Owned = T
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::clone_into(&self, &mut T)
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::to_owned(&self) -> T
+impl<T> core::any::Any for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence where T: core::clone::Clone
+pub unsafe fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence
+pub type memory_event_store_sqlite::authoritative_fence::AuthoritativeForgetFence::Output = T
+pub struct memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::d_commit_cursor: u64
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::d_fence_generation: u64
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::i_permission_epoch: u64
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::issuer: alloc::string::String
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::namespace_key: alloc::string::String
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::reason_digest: alloc::string::String
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::target_id: alloc::string::String
+pub memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::target_kind: memory_domain::domain_value_objects::CanonicalFenceTargetKind
+impl core::clone::Clone for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::clone(&self) -> Self
+impl core::cmp::Eq for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+impl core::cmp::PartialEq for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+impl core::marker::Forget for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+impl core::marker::Freeze for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+impl core::marker::Move for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+impl core::marker::Send for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+impl core::marker::Sync for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+impl core::marker::Unpin for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+impl core::marker::UnsafeUnpin for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+impl core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+impl core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+impl<Q, K> hashbrown::Equivalent<K> for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::Error = never
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection where T: core::clone::Clone
+pub type memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::Owned = T
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::clone_into(&self, &mut T)
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::to_owned(&self) -> T
+impl<T> core::any::Any for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection where T: core::clone::Clone
+pub unsafe fn memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+pub fn memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection
+pub type memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection::Output = T
+pub struct memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+pub memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::required_projections: alloc::vec::Vec<memory_event_store_sqlite::authoritative_fence::AuthoritativeFenceProjection>
+pub memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::required_targets: alloc::vec::Vec<memory_event_store_sqlite::authoritative_fence::AuthoritativeTargetFenceProjection>
+impl core::clone::Clone for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+pub fn memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::clone(&self) -> Self
+impl core::cmp::Eq for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+impl core::cmp::PartialEq for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+pub fn memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+pub fn memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+impl core::marker::Forget for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+impl core::marker::Freeze for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+impl core::marker::Move for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+impl core::marker::Send for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+impl core::marker::Sync for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+impl core::marker::Unpin for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+impl core::marker::UnsafeUnpin for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+impl core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+impl core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+impl<Q, K> hashbrown::Equivalent<K> for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::Error = never
+pub fn memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate where T: core::clone::Clone
+pub type memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::Owned = T
+pub fn memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::clone_into(&self, &mut T)
+pub fn memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::to_owned(&self) -> T
+impl<T> core::any::Any for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate where T: core::clone::Clone
+pub unsafe fn memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+pub fn memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate
+pub type memory_event_store_sqlite::authoritative_fence::AuthorityRestoreGate::Output = T
+pub const memory_event_store_sqlite::authoritative_fence::D_AUTHORITY_ISSUER: &str
+pub mod memory_event_store_sqlite::forget_fence
+pub enum memory_event_store_sqlite::forget_fence::ForgetFenceError
+pub memory_event_store_sqlite::forget_fence::ForgetFenceError::Integrity(alloc::string::String)
+pub memory_event_store_sqlite::forget_fence::ForgetFenceError::InvalidFence(&'static str)
+pub memory_event_store_sqlite::forget_fence::ForgetFenceError::InvalidScope(i64)
+pub memory_event_store_sqlite::forget_fence::ForgetFenceError::Io(core::io::error::Error)
+pub memory_event_store_sqlite::forget_fence::ForgetFenceError::MissingSchema(&'static str)
+pub memory_event_store_sqlite::forget_fence::ForgetFenceError::Sqlite(rusqlite::error::Error)
+impl core::convert::From<core::io::error::Error> for memory_event_store_sqlite::forget_fence::ForgetFenceError
+pub fn memory_event_store_sqlite::forget_fence::ForgetFenceError::from(core::io::error::Error) -> Self
+impl core::convert::From<rusqlite::error::Error> for memory_event_store_sqlite::forget_fence::ForgetFenceError
+pub fn memory_event_store_sqlite::forget_fence::ForgetFenceError::from(rusqlite::error::Error) -> Self
+impl core::error::Error for memory_event_store_sqlite::forget_fence::ForgetFenceError
+impl core::fmt::Debug for memory_event_store_sqlite::forget_fence::ForgetFenceError
+pub fn memory_event_store_sqlite::forget_fence::ForgetFenceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for memory_event_store_sqlite::forget_fence::ForgetFenceError
+pub fn memory_event_store_sqlite::forget_fence::ForgetFenceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for memory_event_store_sqlite::forget_fence::ForgetFenceError
+impl core::marker::Freeze for memory_event_store_sqlite::forget_fence::ForgetFenceError
+impl core::marker::Move for memory_event_store_sqlite::forget_fence::ForgetFenceError
+impl core::marker::Send for memory_event_store_sqlite::forget_fence::ForgetFenceError
+impl core::marker::Sync for memory_event_store_sqlite::forget_fence::ForgetFenceError
+impl core::marker::Unpin for memory_event_store_sqlite::forget_fence::ForgetFenceError
+impl core::marker::UnsafeUnpin for memory_event_store_sqlite::forget_fence::ForgetFenceError
+impl !core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::forget_fence::ForgetFenceError
+impl !core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::forget_fence::ForgetFenceError
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::forget_fence::ForgetFenceError where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::forget_fence::ForgetFenceError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::forget_fence::ForgetFenceError where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::forget_fence::ForgetFenceError::Error = never
+pub fn memory_event_store_sqlite::forget_fence::ForgetFenceError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::forget_fence::ForgetFenceError where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::forget_fence::ForgetFenceError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::forget_fence::ForgetFenceError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::string::ToString for memory_event_store_sqlite::forget_fence::ForgetFenceError where T: core::fmt::Display + ?core::marker::Sized
+pub fn memory_event_store_sqlite::forget_fence::ForgetFenceError::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for memory_event_store_sqlite::forget_fence::ForgetFenceError where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::forget_fence::ForgetFenceError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::forget_fence::ForgetFenceError where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::forget_fence::ForgetFenceError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::forget_fence::ForgetFenceError where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::forget_fence::ForgetFenceError::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for memory_event_store_sqlite::forget_fence::ForgetFenceError
+pub fn memory_event_store_sqlite::forget_fence::ForgetFenceError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::forget_fence::ForgetFenceError
+pub type memory_event_store_sqlite::forget_fence::ForgetFenceError::Output = T
+pub struct memory_event_store_sqlite::forget_fence::ForgetFence
+impl memory_event_store_sqlite::forget_fence::ForgetFence
+pub fn memory_event_store_sqlite::forget_fence::ForgetFence::open(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<Self, memory_event_store_sqlite::forget_fence::ForgetFenceError>
+pub fn memory_event_store_sqlite::forget_fence::ForgetFence::open_existing(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<Self, memory_event_store_sqlite::forget_fence::ForgetFenceError>
+pub fn memory_event_store_sqlite::forget_fence::ForgetFence::record_forget(&self, &str, &str) -> core::result::Result<i64, memory_event_store_sqlite::forget_fence::ForgetFenceError>
+pub fn memory_event_store_sqlite::forget_fence::ForgetFence::restore_backup(&self, impl core::convert::AsRef<std::path::Path>, impl core::convert::AsRef<std::path::Path>) -> core::result::Result<usize, memory_event_store_sqlite::forget_fence::ForgetFenceError>
+impl core::clone::Clone for memory_event_store_sqlite::forget_fence::ForgetFence
+pub fn memory_event_store_sqlite::forget_fence::ForgetFence::clone(&self) -> Self
+impl core::fmt::Debug for memory_event_store_sqlite::forget_fence::ForgetFence
+pub fn memory_event_store_sqlite::forget_fence::ForgetFence::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for memory_event_store_sqlite::forget_fence::ForgetFence
+impl core::marker::Freeze for memory_event_store_sqlite::forget_fence::ForgetFence
+impl core::marker::Move for memory_event_store_sqlite::forget_fence::ForgetFence
+impl core::marker::Send for memory_event_store_sqlite::forget_fence::ForgetFence
+impl core::marker::Sync for memory_event_store_sqlite::forget_fence::ForgetFence
+impl core::marker::Unpin for memory_event_store_sqlite::forget_fence::ForgetFence
+impl core::marker::UnsafeUnpin for memory_event_store_sqlite::forget_fence::ForgetFence
+impl core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::forget_fence::ForgetFence
+impl core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::forget_fence::ForgetFence
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::forget_fence::ForgetFence where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::forget_fence::ForgetFence::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::forget_fence::ForgetFence where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::forget_fence::ForgetFence::Error = never
+pub fn memory_event_store_sqlite::forget_fence::ForgetFence::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::forget_fence::ForgetFence where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::forget_fence::ForgetFence::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::forget_fence::ForgetFence::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_event_store_sqlite::forget_fence::ForgetFence where T: core::clone::Clone
+pub type memory_event_store_sqlite::forget_fence::ForgetFence::Owned = T
+pub fn memory_event_store_sqlite::forget_fence::ForgetFence::clone_into(&self, &mut T)
+pub fn memory_event_store_sqlite::forget_fence::ForgetFence::to_owned(&self) -> T
+impl<T> core::any::Any for memory_event_store_sqlite::forget_fence::ForgetFence where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::forget_fence::ForgetFence::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::forget_fence::ForgetFence where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::forget_fence::ForgetFence::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::forget_fence::ForgetFence where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::forget_fence::ForgetFence::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_event_store_sqlite::forget_fence::ForgetFence where T: core::clone::Clone
+pub unsafe fn memory_event_store_sqlite::forget_fence::ForgetFence::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_event_store_sqlite::forget_fence::ForgetFence
+pub fn memory_event_store_sqlite::forget_fence::ForgetFence::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::forget_fence::ForgetFence
+pub type memory_event_store_sqlite::forget_fence::ForgetFence::Output = T
+pub mod memory_event_store_sqlite::payload
+pub struct memory_event_store_sqlite::payload::StoredEvent
+pub memory_event_store_sqlite::payload::StoredEvent::envelope: memory_event_store::EventEnvelope
+pub memory_event_store_sqlite::payload::StoredEvent::payload_bytes: alloc::vec::Vec<u8>
+pub memory_event_store_sqlite::payload::StoredEvent::receipt: memory_event_store::AcceptedReceipt
+pub memory_event_store_sqlite::payload::StoredEvent::sequence: i64
+impl core::clone::Clone for memory_event_store_sqlite::payload::StoredEvent
+pub fn memory_event_store_sqlite::payload::StoredEvent::clone(&self) -> Self
+impl core::cmp::Eq for memory_event_store_sqlite::payload::StoredEvent
+impl core::cmp::PartialEq for memory_event_store_sqlite::payload::StoredEvent
+pub fn memory_event_store_sqlite::payload::StoredEvent::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_event_store_sqlite::payload::StoredEvent
+pub fn memory_event_store_sqlite::payload::StoredEvent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_event_store_sqlite::payload::StoredEvent
+impl core::marker::Forget for memory_event_store_sqlite::payload::StoredEvent
+impl core::marker::Freeze for memory_event_store_sqlite::payload::StoredEvent
+impl core::marker::Move for memory_event_store_sqlite::payload::StoredEvent
+impl core::marker::Send for memory_event_store_sqlite::payload::StoredEvent
+impl core::marker::Sync for memory_event_store_sqlite::payload::StoredEvent
+impl core::marker::Unpin for memory_event_store_sqlite::payload::StoredEvent
+impl core::marker::UnsafeUnpin for memory_event_store_sqlite::payload::StoredEvent
+impl core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::payload::StoredEvent
+impl core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::payload::StoredEvent
+impl<Q, K> hashbrown::Equivalent<K> for memory_event_store_sqlite::payload::StoredEvent where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn memory_event_store_sqlite::payload::StoredEvent::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::payload::StoredEvent where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::payload::StoredEvent::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::payload::StoredEvent where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::payload::StoredEvent::Error = never
+pub fn memory_event_store_sqlite::payload::StoredEvent::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::payload::StoredEvent where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::payload::StoredEvent::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::payload::StoredEvent::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_event_store_sqlite::payload::StoredEvent where T: core::clone::Clone
+pub type memory_event_store_sqlite::payload::StoredEvent::Owned = T
+pub fn memory_event_store_sqlite::payload::StoredEvent::clone_into(&self, &mut T)
+pub fn memory_event_store_sqlite::payload::StoredEvent::to_owned(&self) -> T
+impl<T> core::any::Any for memory_event_store_sqlite::payload::StoredEvent where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::payload::StoredEvent::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::payload::StoredEvent where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::payload::StoredEvent::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::payload::StoredEvent where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::payload::StoredEvent::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_event_store_sqlite::payload::StoredEvent where T: core::clone::Clone
+pub unsafe fn memory_event_store_sqlite::payload::StoredEvent::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_event_store_sqlite::payload::StoredEvent
+pub fn memory_event_store_sqlite::payload::StoredEvent::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::payload::StoredEvent
+pub type memory_event_store_sqlite::payload::StoredEvent::Output = T
+pub trait memory_event_store_sqlite::payload::PayloadEventStoreExt
+pub fn memory_event_store_sqlite::payload::PayloadEventStoreExt::accept_with_payload(&mut self, memory_event_store::EventEnvelope, &[u8], &[memory_domain::ScopeRef]) -> core::result::Result<memory_event_store::AcceptedReceipt, memory_event_store::EventStoreError>
+pub fn memory_event_store_sqlite::payload::PayloadEventStoreExt::read_after(&self, i64, usize, &[memory_domain::ScopeRef]) -> core::result::Result<alloc::vec::Vec<memory_event_store_sqlite::payload::StoredEvent>, memory_event_store::EventStoreError>
+impl memory_event_store_sqlite::payload::PayloadEventStoreExt for memory_event_store_sqlite::SqliteEventStore
+pub fn memory_event_store_sqlite::SqliteEventStore::accept_with_payload(&mut self, memory_event_store::EventEnvelope, &[u8], &[memory_domain::ScopeRef]) -> core::result::Result<memory_event_store::AcceptedReceipt, memory_event_store::EventStoreError>
+pub fn memory_event_store_sqlite::SqliteEventStore::read_after(&self, i64, usize, &[memory_domain::ScopeRef]) -> core::result::Result<alloc::vec::Vec<memory_event_store_sqlite::payload::StoredEvent>, memory_event_store::EventStoreError>
+pub struct memory_event_store_sqlite::AcceptedEventRow(_)
+impl core::clone::Clone for memory_event_store_sqlite::AcceptedEventRow
+pub fn memory_event_store_sqlite::AcceptedEventRow::clone(&self) -> Self
+impl core::cmp::Eq for memory_event_store_sqlite::AcceptedEventRow
+impl core::cmp::PartialEq for memory_event_store_sqlite::AcceptedEventRow
+pub fn memory_event_store_sqlite::AcceptedEventRow::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_event_store_sqlite::AcceptedEventRow
+pub fn memory_event_store_sqlite::AcceptedEventRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for memory_event_store_sqlite::AcceptedEventRow
+pub fn memory_event_store_sqlite::AcceptedEventRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for memory_event_store_sqlite::AcceptedEventRow
+pub fn memory_event_store_sqlite::AcceptedEventRow::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for memory_event_store_sqlite::AcceptedEventRow
+impl core::marker::StructuralPartialEq for memory_event_store_sqlite::AcceptedEventRow
+impl core::marker::Forget for memory_event_store_sqlite::AcceptedEventRow
+impl core::marker::Freeze for memory_event_store_sqlite::AcceptedEventRow
+impl core::marker::Move for memory_event_store_sqlite::AcceptedEventRow
+impl core::marker::Send for memory_event_store_sqlite::AcceptedEventRow
+impl core::marker::Sync for memory_event_store_sqlite::AcceptedEventRow
+impl core::marker::Unpin for memory_event_store_sqlite::AcceptedEventRow
+impl core::marker::UnsafeUnpin for memory_event_store_sqlite::AcceptedEventRow
+impl core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::AcceptedEventRow
+impl core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::AcceptedEventRow
+impl<Q, K> hashbrown::Equivalent<K> for memory_event_store_sqlite::AcceptedEventRow where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn memory_event_store_sqlite::AcceptedEventRow::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::AcceptedEventRow where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::AcceptedEventRow::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::AcceptedEventRow where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::AcceptedEventRow::Error = never
+pub fn memory_event_store_sqlite::AcceptedEventRow::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::AcceptedEventRow where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::AcceptedEventRow::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::AcceptedEventRow::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_event_store_sqlite::AcceptedEventRow where T: core::clone::Clone
+pub type memory_event_store_sqlite::AcceptedEventRow::Owned = T
+pub fn memory_event_store_sqlite::AcceptedEventRow::clone_into(&self, &mut T)
+pub fn memory_event_store_sqlite::AcceptedEventRow::to_owned(&self) -> T
+impl<T> alloc::string::ToString for memory_event_store_sqlite::AcceptedEventRow where T: core::fmt::Display + ?core::marker::Sized
+pub fn memory_event_store_sqlite::AcceptedEventRow::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for memory_event_store_sqlite::AcceptedEventRow where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::AcceptedEventRow::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::AcceptedEventRow where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::AcceptedEventRow::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::AcceptedEventRow where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::AcceptedEventRow::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_event_store_sqlite::AcceptedEventRow where T: core::clone::Clone
+pub unsafe fn memory_event_store_sqlite::AcceptedEventRow::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_event_store_sqlite::AcceptedEventRow
+pub fn memory_event_store_sqlite::AcceptedEventRow::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::AcceptedEventRow
+pub type memory_event_store_sqlite::AcceptedEventRow::Output = T
+pub struct memory_event_store_sqlite::AdmissionWriteTx<'a>
+impl memory_event_store_sqlite::AdmissionWriteTx<'_>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::commit(self) -> core::result::Result<(), memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::tx_mut(&mut self) -> &mut dyn memory_event_store::admission::AdmissionTx
+impl memory_event_store::admission::AdmissionTx for memory_event_store_sqlite::AdmissionWriteTx<'_>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::attestation(&self, &str) -> core::result::Result<core::option::Option<memory_event_store::admission::AttestationRow>, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::authorization_decision(&self, &str) -> core::result::Result<core::option::Option<memory_event_store::admission::AuthorizationDecisionRow>, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::canonical_commit(&self, &str) -> core::result::Result<core::option::Option<memory_event_store::admission::CanonicalCommitRow>, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::dependency_by_id(&self, &str) -> core::result::Result<core::option::Option<memory_event_store::admission::DependencyEdgeRow>, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::dependency_edges_for_artifact(&self, &str, &str) -> core::result::Result<alloc::vec::Vec<memory_event_store::admission::DependencyEdgeRow>, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::insert_attestation(&mut self, &str, &str, &str, &str, &str) -> core::result::Result<(), memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::insert_authorization_decision(&mut self, &str, &str, &str, &str, &str, &str) -> core::result::Result<(), memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::insert_canonical_commit(&mut self, &str, &str, &str, &str, &str) -> core::result::Result<(), memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::insert_dependency(&mut self, memory_event_store::admission::DependencyInsert<'_>) -> core::result::Result<(), memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::insert_producer_work(&mut self, &str, &str, &str, &str) -> core::result::Result<u64, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::insert_publication(&mut self, &str, &str, &str, &str, &str) -> core::result::Result<(), memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::is_producer_registered(&self, &str) -> core::result::Result<bool, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::meta(&self) -> core::result::Result<memory_event_store::admission::MetaRow, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::producer_work(&self, &str) -> core::result::Result<core::option::Option<memory_event_store::admission::ProducerWorkRow>, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::producer_work_exists(&self, &str) -> core::result::Result<bool, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::publication_by_id(&self, &str) -> core::result::Result<core::option::Option<memory_event_store::admission::PublicationRow>, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::update_meta(&mut self, u64, u64) -> core::result::Result<(), memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::update_producer_work_receipt(&mut self, &str, &str) -> core::result::Result<(), memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'_>::update_producer_work_state(&mut self, &str, &str) -> core::result::Result<(), memory_event_store::admission::AdmissionPortError>
+impl<'a> core::marker::Forget for memory_event_store_sqlite::AdmissionWriteTx<'a>
+impl<'a> core::marker::Freeze for memory_event_store_sqlite::AdmissionWriteTx<'a>
+impl<'a> core::marker::Move for memory_event_store_sqlite::AdmissionWriteTx<'a>
+impl<'a> !core::marker::Send for memory_event_store_sqlite::AdmissionWriteTx<'a>
+impl<'a> !core::marker::Sync for memory_event_store_sqlite::AdmissionWriteTx<'a>
+impl<'a> core::marker::Unpin for memory_event_store_sqlite::AdmissionWriteTx<'a>
+impl<'a> core::marker::UnsafeUnpin for memory_event_store_sqlite::AdmissionWriteTx<'a>
+impl<'a> !core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::AdmissionWriteTx<'a>
+impl<'a> !core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::AdmissionWriteTx<'a>
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::AdmissionWriteTx<'a> where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'a>::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::AdmissionWriteTx<'a> where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::AdmissionWriteTx<'a>::Error = never
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'a>::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::AdmissionWriteTx<'a> where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::AdmissionWriteTx<'a>::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'a>::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for memory_event_store_sqlite::AdmissionWriteTx<'a> where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'a>::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::AdmissionWriteTx<'a> where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'a>::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::AdmissionWriteTx<'a> where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'a>::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for memory_event_store_sqlite::AdmissionWriteTx<'a>
+pub fn memory_event_store_sqlite::AdmissionWriteTx<'a>::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::AdmissionWriteTx<'a>
+pub type memory_event_store_sqlite::AdmissionWriteTx<'a>::Output = T
+pub struct memory_event_store_sqlite::CompileOutboxRow(_)
+impl core::clone::Clone for memory_event_store_sqlite::CompileOutboxRow
+pub fn memory_event_store_sqlite::CompileOutboxRow::clone(&self) -> Self
+impl core::cmp::Eq for memory_event_store_sqlite::CompileOutboxRow
+impl core::cmp::PartialEq for memory_event_store_sqlite::CompileOutboxRow
+pub fn memory_event_store_sqlite::CompileOutboxRow::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_event_store_sqlite::CompileOutboxRow
+pub fn memory_event_store_sqlite::CompileOutboxRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for memory_event_store_sqlite::CompileOutboxRow
+pub fn memory_event_store_sqlite::CompileOutboxRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for memory_event_store_sqlite::CompileOutboxRow
+pub fn memory_event_store_sqlite::CompileOutboxRow::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for memory_event_store_sqlite::CompileOutboxRow
+impl core::marker::StructuralPartialEq for memory_event_store_sqlite::CompileOutboxRow
+impl core::marker::Forget for memory_event_store_sqlite::CompileOutboxRow
+impl core::marker::Freeze for memory_event_store_sqlite::CompileOutboxRow
+impl core::marker::Move for memory_event_store_sqlite::CompileOutboxRow
+impl core::marker::Send for memory_event_store_sqlite::CompileOutboxRow
+impl core::marker::Sync for memory_event_store_sqlite::CompileOutboxRow
+impl core::marker::Unpin for memory_event_store_sqlite::CompileOutboxRow
+impl core::marker::UnsafeUnpin for memory_event_store_sqlite::CompileOutboxRow
+impl core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::CompileOutboxRow
+impl core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::CompileOutboxRow
+impl<Q, K> hashbrown::Equivalent<K> for memory_event_store_sqlite::CompileOutboxRow where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn memory_event_store_sqlite::CompileOutboxRow::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::CompileOutboxRow where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::CompileOutboxRow::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::CompileOutboxRow where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::CompileOutboxRow::Error = never
+pub fn memory_event_store_sqlite::CompileOutboxRow::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::CompileOutboxRow where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::CompileOutboxRow::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::CompileOutboxRow::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_event_store_sqlite::CompileOutboxRow where T: core::clone::Clone
+pub type memory_event_store_sqlite::CompileOutboxRow::Owned = T
+pub fn memory_event_store_sqlite::CompileOutboxRow::clone_into(&self, &mut T)
+pub fn memory_event_store_sqlite::CompileOutboxRow::to_owned(&self) -> T
+impl<T> alloc::string::ToString for memory_event_store_sqlite::CompileOutboxRow where T: core::fmt::Display + ?core::marker::Sized
+pub fn memory_event_store_sqlite::CompileOutboxRow::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for memory_event_store_sqlite::CompileOutboxRow where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::CompileOutboxRow::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::CompileOutboxRow where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::CompileOutboxRow::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::CompileOutboxRow where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::CompileOutboxRow::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_event_store_sqlite::CompileOutboxRow where T: core::clone::Clone
+pub unsafe fn memory_event_store_sqlite::CompileOutboxRow::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_event_store_sqlite::CompileOutboxRow
+pub fn memory_event_store_sqlite::CompileOutboxRow::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::CompileOutboxRow
+pub type memory_event_store_sqlite::CompileOutboxRow::Output = T
+pub struct memory_event_store_sqlite::PendingCompileIntent
+impl memory_event_store_sqlite::PendingCompileIntent
+pub fn memory_event_store_sqlite::PendingCompileIntent::created_at(&self) -> &str
+pub fn memory_event_store_sqlite::PendingCompileIntent::envelope(&self) -> &memory_event_store::EventEnvelope
+pub fn memory_event_store_sqlite::PendingCompileIntent::event_row(&self) -> memory_event_store_sqlite::AcceptedEventRow
+pub fn memory_event_store_sqlite::PendingCompileIntent::intent_kind(&self) -> &str
+pub fn memory_event_store_sqlite::PendingCompileIntent::outbox_row(&self) -> memory_event_store_sqlite::CompileOutboxRow
+pub fn memory_event_store_sqlite::PendingCompileIntent::payload_bytes(&self) -> alloc::vec::Vec<u8>
+pub fn memory_event_store_sqlite::PendingCompileIntent::receipt(&self) -> &memory_event_store::AcceptedReceipt
+impl core::clone::Clone for memory_event_store_sqlite::PendingCompileIntent
+pub fn memory_event_store_sqlite::PendingCompileIntent::clone(&self) -> Self
+impl core::cmp::Eq for memory_event_store_sqlite::PendingCompileIntent
+impl core::cmp::PartialEq for memory_event_store_sqlite::PendingCompileIntent
+pub fn memory_event_store_sqlite::PendingCompileIntent::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_event_store_sqlite::PendingCompileIntent
+pub fn memory_event_store_sqlite::PendingCompileIntent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_event_store_sqlite::PendingCompileIntent
+impl memory_event_store::compiler_input::CompileIntent for memory_event_store_sqlite::PendingCompileIntent
+pub fn memory_event_store_sqlite::PendingCompileIntent::envelope_payload_digest(&self) -> &str
+pub fn memory_event_store_sqlite::PendingCompileIntent::event_id(&self) -> &str
+pub fn memory_event_store_sqlite::PendingCompileIntent::payload_bytes(&self) -> alloc::vec::Vec<u8>
+pub fn memory_event_store_sqlite::PendingCompileIntent::receipt_id(&self) -> &str
+pub fn memory_event_store_sqlite::PendingCompileIntent::receipt_payload_digest(&self) -> &str
+impl core::marker::Forget for memory_event_store_sqlite::PendingCompileIntent
+impl core::marker::Freeze for memory_event_store_sqlite::PendingCompileIntent
+impl core::marker::Move for memory_event_store_sqlite::PendingCompileIntent
+impl core::marker::Send for memory_event_store_sqlite::PendingCompileIntent
+impl core::marker::Sync for memory_event_store_sqlite::PendingCompileIntent
+impl core::marker::Unpin for memory_event_store_sqlite::PendingCompileIntent
+impl core::marker::UnsafeUnpin for memory_event_store_sqlite::PendingCompileIntent
+impl core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::PendingCompileIntent
+impl core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::PendingCompileIntent
+impl<Q, K> hashbrown::Equivalent<K> for memory_event_store_sqlite::PendingCompileIntent where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn memory_event_store_sqlite::PendingCompileIntent::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::PendingCompileIntent where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::PendingCompileIntent::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::PendingCompileIntent where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::PendingCompileIntent::Error = never
+pub fn memory_event_store_sqlite::PendingCompileIntent::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::PendingCompileIntent where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::PendingCompileIntent::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::PendingCompileIntent::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_event_store_sqlite::PendingCompileIntent where T: core::clone::Clone
+pub type memory_event_store_sqlite::PendingCompileIntent::Owned = T
+pub fn memory_event_store_sqlite::PendingCompileIntent::clone_into(&self, &mut T)
+pub fn memory_event_store_sqlite::PendingCompileIntent::to_owned(&self) -> T
+impl<T> core::any::Any for memory_event_store_sqlite::PendingCompileIntent where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::PendingCompileIntent::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::PendingCompileIntent where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::PendingCompileIntent::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::PendingCompileIntent where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::PendingCompileIntent::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_event_store_sqlite::PendingCompileIntent where T: core::clone::Clone
+pub unsafe fn memory_event_store_sqlite::PendingCompileIntent::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_event_store_sqlite::PendingCompileIntent
+pub fn memory_event_store_sqlite::PendingCompileIntent::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::PendingCompileIntent
+pub type memory_event_store_sqlite::PendingCompileIntent::Output = T
+pub struct memory_event_store_sqlite::SqliteAdmissionLedger
+impl memory_event_store_sqlite::SqliteAdmissionLedger
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::begin_immediate(&mut self) -> core::result::Result<memory_event_store_sqlite::AdmissionWriteTx<'_>, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::in_memory() -> core::result::Result<Self, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::open(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<Self, memory_event_store::admission::AdmissionPortError>
+impl memory_event_store::admission::AdmissionLedgerPort for memory_event_store_sqlite::SqliteAdmissionLedger
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::attestation(&self, &str) -> core::result::Result<core::option::Option<memory_event_store::admission::AttestationRow>, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::authorization_decision(&self, &str) -> core::result::Result<core::option::Option<memory_event_store::admission::AuthorizationDecisionRow>, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::canonical_commit(&self, &str) -> core::result::Result<core::option::Option<memory_event_store::admission::CanonicalCommitRow>, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::dependency_edges_for_artifact(&self, &str, &str) -> core::result::Result<alloc::vec::Vec<memory_event_store::admission::DependencyEdgeRow>, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::dependency_ledger_count(&self) -> core::result::Result<u64, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::initialize(&mut self) -> core::result::Result<(), memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::insert_producer(&mut self, &str, &str, &str) -> core::result::Result<(), memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::is_artifact_visible(&self, &str, &str) -> core::result::Result<bool, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::is_producer_registered(&self, &str) -> core::result::Result<bool, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::meta(&self) -> core::result::Result<memory_event_store::admission::MetaRow, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::producer_ledger_count(&self) -> core::result::Result<u64, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::producer_work(&self, &str) -> core::result::Result<core::option::Option<memory_event_store::admission::ProducerWorkRow>, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::producer_work_exists(&self, &str) -> core::result::Result<bool, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::publication_by_id(&self, &str) -> core::result::Result<core::option::Option<memory_event_store::admission::PublicationRow>, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::publication_receipt_count(&self) -> core::result::Result<u64, memory_event_store::admission::AdmissionPortError>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::with_immediate_tx<T, E, F>(&mut self, F) -> core::result::Result<T, E> where F: core::ops::function::FnOnce(&mut dyn memory_event_store::admission::AdmissionTx) -> core::result::Result<T, E>, E: core::convert::From<memory_event_store::admission::AdmissionPortError>
+impl core::marker::Forget for memory_event_store_sqlite::SqliteAdmissionLedger
+impl !core::marker::Freeze for memory_event_store_sqlite::SqliteAdmissionLedger
+impl core::marker::Move for memory_event_store_sqlite::SqliteAdmissionLedger
+impl core::marker::Send for memory_event_store_sqlite::SqliteAdmissionLedger
+impl !core::marker::Sync for memory_event_store_sqlite::SqliteAdmissionLedger
+impl core::marker::Unpin for memory_event_store_sqlite::SqliteAdmissionLedger
+impl core::marker::UnsafeUnpin for memory_event_store_sqlite::SqliteAdmissionLedger
+impl !core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::SqliteAdmissionLedger
+impl !core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::SqliteAdmissionLedger
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::SqliteAdmissionLedger where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::SqliteAdmissionLedger where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::SqliteAdmissionLedger::Error = never
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::SqliteAdmissionLedger where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::SqliteAdmissionLedger::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for memory_event_store_sqlite::SqliteAdmissionLedger where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::SqliteAdmissionLedger where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::SqliteAdmissionLedger where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for memory_event_store_sqlite::SqliteAdmissionLedger
+pub fn memory_event_store_sqlite::SqliteAdmissionLedger::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::SqliteAdmissionLedger
+pub type memory_event_store_sqlite::SqliteAdmissionLedger::Output = T
+pub struct memory_event_store_sqlite::SqliteCompileOutbox
+impl memory_event_store::uow_ports::CompileOutboxPort<memory_storage_sqlite::uow::ActiveWriteTx<'_>> for memory_event_store_sqlite::SqliteCompileOutbox
+pub fn memory_event_store_sqlite::SqliteCompileOutbox::enqueue_compile(&self, &mut memory_storage_sqlite::uow::ActiveWriteTx<'_>, i64) -> core::result::Result<i64, memory_event_store::uow_ports::UowPortError>
+impl core::marker::Forget for memory_event_store_sqlite::SqliteCompileOutbox
+impl core::marker::Freeze for memory_event_store_sqlite::SqliteCompileOutbox
+impl core::marker::Move for memory_event_store_sqlite::SqliteCompileOutbox
+impl core::marker::Send for memory_event_store_sqlite::SqliteCompileOutbox
+impl core::marker::Sync for memory_event_store_sqlite::SqliteCompileOutbox
+impl core::marker::Unpin for memory_event_store_sqlite::SqliteCompileOutbox
+impl core::marker::UnsafeUnpin for memory_event_store_sqlite::SqliteCompileOutbox
+impl core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::SqliteCompileOutbox
+impl core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::SqliteCompileOutbox
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::SqliteCompileOutbox where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::SqliteCompileOutbox::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::SqliteCompileOutbox where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::SqliteCompileOutbox::Error = never
+pub fn memory_event_store_sqlite::SqliteCompileOutbox::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::SqliteCompileOutbox where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::SqliteCompileOutbox::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::SqliteCompileOutbox::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for memory_event_store_sqlite::SqliteCompileOutbox where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::SqliteCompileOutbox::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::SqliteCompileOutbox where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::SqliteCompileOutbox::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::SqliteCompileOutbox where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::SqliteCompileOutbox::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for memory_event_store_sqlite::SqliteCompileOutbox
+pub fn memory_event_store_sqlite::SqliteCompileOutbox::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::SqliteCompileOutbox
+pub type memory_event_store_sqlite::SqliteCompileOutbox::Output = T
+pub struct memory_event_store_sqlite::SqliteEventAcceptance
+impl memory_event_store::uow_ports::EventAcceptancePort<memory_storage_sqlite::uow::ActiveWriteTx<'_>> for memory_event_store_sqlite::SqliteEventAcceptance
+pub fn memory_event_store_sqlite::SqliteEventAcceptance::accept_event(&self, &mut memory_storage_sqlite::uow::ActiveWriteTx<'_>, &memory_event_store::uow_ports::EventAcceptanceDraft) -> core::result::Result<i64, memory_event_store::uow_ports::UowPortError>
+impl core::marker::Forget for memory_event_store_sqlite::SqliteEventAcceptance
+impl core::marker::Freeze for memory_event_store_sqlite::SqliteEventAcceptance
+impl core::marker::Move for memory_event_store_sqlite::SqliteEventAcceptance
+impl core::marker::Send for memory_event_store_sqlite::SqliteEventAcceptance
+impl core::marker::Sync for memory_event_store_sqlite::SqliteEventAcceptance
+impl core::marker::Unpin for memory_event_store_sqlite::SqliteEventAcceptance
+impl core::marker::UnsafeUnpin for memory_event_store_sqlite::SqliteEventAcceptance
+impl core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::SqliteEventAcceptance
+impl core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::SqliteEventAcceptance
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::SqliteEventAcceptance where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::SqliteEventAcceptance::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::SqliteEventAcceptance where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::SqliteEventAcceptance::Error = never
+pub fn memory_event_store_sqlite::SqliteEventAcceptance::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::SqliteEventAcceptance where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::SqliteEventAcceptance::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::SqliteEventAcceptance::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for memory_event_store_sqlite::SqliteEventAcceptance where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::SqliteEventAcceptance::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::SqliteEventAcceptance where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::SqliteEventAcceptance::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::SqliteEventAcceptance where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::SqliteEventAcceptance::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for memory_event_store_sqlite::SqliteEventAcceptance
+pub fn memory_event_store_sqlite::SqliteEventAcceptance::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::SqliteEventAcceptance
+pub type memory_event_store_sqlite::SqliteEventAcceptance::Output = T
+pub struct memory_event_store_sqlite::SqliteEventStore
+impl memory_event_store_sqlite::SqliteEventStore
+pub fn memory_event_store_sqlite::SqliteEventStore::accept_event_row_in_transaction(&memory_storage_sqlite::uow::ActiveWriteTx<'_>, memory_event_store::EventEnvelope, &[memory_domain::ScopeRef]) -> core::result::Result<i64, memory_event_store::EventStoreError>
+pub fn memory_event_store_sqlite::SqliteEventStore::accept_in_transaction(&memory_storage_sqlite::uow::ActiveWriteTx<'_>, memory_event_store::EventEnvelope, &[memory_domain::ScopeRef]) -> core::result::Result<memory_event_store::AcceptedReceipt, memory_event_store::EventStoreError>
+pub fn memory_event_store_sqlite::SqliteEventStore::enqueue_compile_in_transaction(&memory_storage_sqlite::uow::ActiveWriteTx<'_>, i64) -> core::result::Result<i64, memory_event_store::EventStoreError>
+pub fn memory_event_store_sqlite::SqliteEventStore::in_memory() -> core::result::Result<Self, memory_event_store::EventStoreError>
+pub fn memory_event_store_sqlite::SqliteEventStore::open(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<Self, memory_event_store::EventStoreError>
+pub fn memory_event_store_sqlite::SqliteEventStore::pending_compile_intents(&self) -> core::result::Result<alloc::vec::Vec<memory_event_store_sqlite::PendingCompileIntent>, memory_event_store::EventStoreError>
+impl memory_event_store::EventStore for memory_event_store_sqlite::SqliteEventStore
+pub fn memory_event_store_sqlite::SqliteEventStore::accept(&mut self, memory_event_store::EventEnvelope, &[memory_domain::ScopeRef]) -> core::result::Result<memory_event_store::AcceptedReceipt, memory_event_store::EventStoreError>
+pub fn memory_event_store_sqlite::SqliteEventStore::replay(&mut self, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<memory_event_store::AcceptedReceipt, memory_event_store::EventStoreError>
+pub fn memory_event_store_sqlite::SqliteEventStore::status(&self, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_event_store::AcceptedReceipt>, memory_event_store::EventStoreError>
+impl memory_event_store_sqlite::payload::PayloadEventStoreExt for memory_event_store_sqlite::SqliteEventStore
+pub fn memory_event_store_sqlite::SqliteEventStore::accept_with_payload(&mut self, memory_event_store::EventEnvelope, &[u8], &[memory_domain::ScopeRef]) -> core::result::Result<memory_event_store::AcceptedReceipt, memory_event_store::EventStoreError>
+pub fn memory_event_store_sqlite::SqliteEventStore::read_after(&self, i64, usize, &[memory_domain::ScopeRef]) -> core::result::Result<alloc::vec::Vec<memory_event_store_sqlite::payload::StoredEvent>, memory_event_store::EventStoreError>
+impl core::marker::Forget for memory_event_store_sqlite::SqliteEventStore
+impl !core::marker::Freeze for memory_event_store_sqlite::SqliteEventStore
+impl core::marker::Move for memory_event_store_sqlite::SqliteEventStore
+impl core::marker::Send for memory_event_store_sqlite::SqliteEventStore
+impl !core::marker::Sync for memory_event_store_sqlite::SqliteEventStore
+impl core::marker::Unpin for memory_event_store_sqlite::SqliteEventStore
+impl core::marker::UnsafeUnpin for memory_event_store_sqlite::SqliteEventStore
+impl !core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::SqliteEventStore
+impl !core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::SqliteEventStore
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::SqliteEventStore where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::SqliteEventStore::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::SqliteEventStore where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::SqliteEventStore::Error = never
+pub fn memory_event_store_sqlite::SqliteEventStore::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::SqliteEventStore where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::SqliteEventStore::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::SqliteEventStore::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for memory_event_store_sqlite::SqliteEventStore where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::SqliteEventStore::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::SqliteEventStore where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::SqliteEventStore::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::SqliteEventStore where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::SqliteEventStore::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for memory_event_store_sqlite::SqliteEventStore
+pub fn memory_event_store_sqlite::SqliteEventStore::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::SqliteEventStore
+pub type memory_event_store_sqlite::SqliteEventStore::Output = T
+pub struct memory_event_store_sqlite::StoredEvent
+pub memory_event_store_sqlite::StoredEvent::envelope: memory_event_store::EventEnvelope
+pub memory_event_store_sqlite::StoredEvent::payload_bytes: alloc::vec::Vec<u8>
+pub memory_event_store_sqlite::StoredEvent::receipt: memory_event_store::AcceptedReceipt
+pub memory_event_store_sqlite::StoredEvent::sequence: i64
+impl core::clone::Clone for memory_event_store_sqlite::payload::StoredEvent
+pub fn memory_event_store_sqlite::payload::StoredEvent::clone(&self) -> Self
+impl core::cmp::Eq for memory_event_store_sqlite::payload::StoredEvent
+impl core::cmp::PartialEq for memory_event_store_sqlite::payload::StoredEvent
+pub fn memory_event_store_sqlite::payload::StoredEvent::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_event_store_sqlite::payload::StoredEvent
+pub fn memory_event_store_sqlite::payload::StoredEvent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_event_store_sqlite::payload::StoredEvent
+impl core::marker::Forget for memory_event_store_sqlite::payload::StoredEvent
+impl core::marker::Freeze for memory_event_store_sqlite::payload::StoredEvent
+impl core::marker::Move for memory_event_store_sqlite::payload::StoredEvent
+impl core::marker::Send for memory_event_store_sqlite::payload::StoredEvent
+impl core::marker::Sync for memory_event_store_sqlite::payload::StoredEvent
+impl core::marker::Unpin for memory_event_store_sqlite::payload::StoredEvent
+impl core::marker::UnsafeUnpin for memory_event_store_sqlite::payload::StoredEvent
+impl core::panic::unwind_safe::RefUnwindSafe for memory_event_store_sqlite::payload::StoredEvent
+impl core::panic::unwind_safe::UnwindSafe for memory_event_store_sqlite::payload::StoredEvent
+impl<Q, K> hashbrown::Equivalent<K> for memory_event_store_sqlite::payload::StoredEvent where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn memory_event_store_sqlite::payload::StoredEvent::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for memory_event_store_sqlite::payload::StoredEvent where U: core::convert::From<T>
+pub fn memory_event_store_sqlite::payload::StoredEvent::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_event_store_sqlite::payload::StoredEvent where U: core::convert::Into<T>
+pub type memory_event_store_sqlite::payload::StoredEvent::Error = never
+pub fn memory_event_store_sqlite::payload::StoredEvent::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_event_store_sqlite::payload::StoredEvent where U: core::convert::TryFrom<T>
+pub type memory_event_store_sqlite::payload::StoredEvent::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_event_store_sqlite::payload::StoredEvent::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_event_store_sqlite::payload::StoredEvent where T: core::clone::Clone
+pub type memory_event_store_sqlite::payload::StoredEvent::Owned = T
+pub fn memory_event_store_sqlite::payload::StoredEvent::clone_into(&self, &mut T)
+pub fn memory_event_store_sqlite::payload::StoredEvent::to_owned(&self) -> T
+impl<T> core::any::Any for memory_event_store_sqlite::payload::StoredEvent where T: 'static + ?core::marker::Sized
+pub fn memory_event_store_sqlite::payload::StoredEvent::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_event_store_sqlite::payload::StoredEvent where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::payload::StoredEvent::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_event_store_sqlite::payload::StoredEvent where T: ?core::marker::Sized
+pub fn memory_event_store_sqlite::payload::StoredEvent::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_event_store_sqlite::payload::StoredEvent where T: core::clone::Clone
+pub unsafe fn memory_event_store_sqlite::payload::StoredEvent::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_event_store_sqlite::payload::StoredEvent
+pub fn memory_event_store_sqlite::payload::StoredEvent::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_event_store_sqlite::payload::StoredEvent
+pub type memory_event_store_sqlite::payload::StoredEvent::Output = T
+pub trait memory_event_store_sqlite::PayloadEventStoreExt
+pub fn memory_event_store_sqlite::PayloadEventStoreExt::accept_with_payload(&mut self, memory_event_store::EventEnvelope, &[u8], &[memory_domain::ScopeRef]) -> core::result::Result<memory_event_store::AcceptedReceipt, memory_event_store::EventStoreError>
+pub fn memory_event_store_sqlite::PayloadEventStoreExt::read_after(&self, i64, usize, &[memory_domain::ScopeRef]) -> core::result::Result<alloc::vec::Vec<memory_event_store_sqlite::payload::StoredEvent>, memory_event_store::EventStoreError>
+impl memory_event_store_sqlite::payload::PayloadEventStoreExt for memory_event_store_sqlite::SqliteEventStore
+pub fn memory_event_store_sqlite::SqliteEventStore::accept_with_payload(&mut self, memory_event_store::EventEnvelope, &[u8], &[memory_domain::ScopeRef]) -> core::result::Result<memory_event_store::AcceptedReceipt, memory_event_store::EventStoreError>
+pub fn memory_event_store_sqlite::SqliteEventStore::read_after(&self, i64, usize, &[memory_domain::ScopeRef]) -> core::result::Result<alloc::vec::Vec<memory_event_store_sqlite::payload::StoredEvent>, memory_event_store::EventStoreError>
+pub fn memory_event_store_sqlite::initialize_admission_schema(&rusqlite::Connection) -> rusqlite::Result<()>

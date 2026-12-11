@@ -1,0 +1,572 @@
+# public-api-snapshot generator=0.53.0 rustc=rustc 1.102.0-nightly (2be539647 2026-11-29) target=x86_64-unknown-linux-gnu features=default
+pub mod memory_store
+pub use memory_store::IndexPartitionKind
+pub use memory_store::IndexWatermark
+pub use memory_store::MemoryStorage
+pub use memory_store::PrepareRequest
+pub use memory_store::PublicationState
+pub mod memory_store::composition
+pub enum memory_store::composition::CompositionError
+pub memory_store::composition::CompositionError::Event(memory_event_store::EventStoreError)
+pub memory_store::composition::CompositionError::IdempotencyKeyMismatch
+pub memory_store::composition::CompositionError::InvalidDomain(memory_domain::DomainError)
+pub memory_store::composition::CompositionError::MemoryIdentityMismatch
+pub memory_store::composition::CompositionError::MissingCommitSequence
+pub memory_store::composition::CompositionError::Storage(memory_storage::StorageError)
+impl core::clone::Clone for memory_store::composition::CompositionError
+pub fn memory_store::composition::CompositionError::clone(&self) -> Self
+impl core::cmp::Eq for memory_store::composition::CompositionError
+impl core::cmp::PartialEq for memory_store::composition::CompositionError
+pub fn memory_store::composition::CompositionError::eq(&self, &Self) -> bool
+impl core::convert::From<memory_event_store::EventStoreError> for memory_store::composition::CompositionError
+pub fn memory_store::composition::CompositionError::from(memory_event_store::EventStoreError) -> Self
+impl core::convert::From<memory_storage::StorageError> for memory_store::composition::CompositionError
+pub fn memory_store::composition::CompositionError::from(memory_storage::StorageError) -> Self
+impl core::fmt::Debug for memory_store::composition::CompositionError
+pub fn memory_store::composition::CompositionError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for memory_store::composition::CompositionError
+pub fn memory_store::composition::CompositionError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_store::composition::CompositionError
+impl core::marker::Forget for memory_store::composition::CompositionError
+impl core::marker::Freeze for memory_store::composition::CompositionError
+impl core::marker::Move for memory_store::composition::CompositionError
+impl core::marker::Send for memory_store::composition::CompositionError
+impl core::marker::Sync for memory_store::composition::CompositionError
+impl core::marker::Unpin for memory_store::composition::CompositionError
+impl core::marker::UnsafeUnpin for memory_store::composition::CompositionError
+impl core::panic::unwind_safe::RefUnwindSafe for memory_store::composition::CompositionError
+impl core::panic::unwind_safe::UnwindSafe for memory_store::composition::CompositionError
+impl<T, U> core::convert::Into<U> for memory_store::composition::CompositionError where U: core::convert::From<T>
+pub fn memory_store::composition::CompositionError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_store::composition::CompositionError where U: core::convert::Into<T>
+pub type memory_store::composition::CompositionError::Error = never
+pub fn memory_store::composition::CompositionError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_store::composition::CompositionError where U: core::convert::TryFrom<T>
+pub type memory_store::composition::CompositionError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_store::composition::CompositionError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_store::composition::CompositionError where T: core::clone::Clone
+pub type memory_store::composition::CompositionError::Owned = T
+pub fn memory_store::composition::CompositionError::clone_into(&self, &mut T)
+pub fn memory_store::composition::CompositionError::to_owned(&self) -> T
+impl<T> alloc::string::ToString for memory_store::composition::CompositionError where T: core::fmt::Display + ?core::marker::Sized
+pub fn memory_store::composition::CompositionError::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for memory_store::composition::CompositionError where T: 'static + ?core::marker::Sized
+pub fn memory_store::composition::CompositionError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_store::composition::CompositionError where T: ?core::marker::Sized
+pub fn memory_store::composition::CompositionError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_store::composition::CompositionError where T: ?core::marker::Sized
+pub fn memory_store::composition::CompositionError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_store::composition::CompositionError where T: core::clone::Clone
+pub unsafe fn memory_store::composition::CompositionError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_store::composition::CompositionError
+pub fn memory_store::composition::CompositionError::from(T) -> T
+pub struct memory_store::composition::ComposedCommit
+pub memory_store::composition::ComposedCommit::envelope: memory_event_store::EventEnvelope
+pub memory_store::composition::ComposedCommit::expected_current_version: core::option::Option<memory_domain::OpaqueId>
+pub memory_store::composition::ComposedCommit::generation: u64
+pub memory_store::composition::ComposedCommit::idempotency_key: alloc::string::String
+pub memory_store::composition::ComposedCommit::memory_id: memory_domain::OpaqueId
+pub memory_store::composition::ComposedCommit::publication_id: alloc::string::String
+pub memory_store::composition::ComposedCommit::request_digest: alloc::string::String
+pub memory_store::composition::ComposedCommit::revision: memory_store::MemoryRevision
+impl core::clone::Clone for memory_store::composition::ComposedCommit
+pub fn memory_store::composition::ComposedCommit::clone(&self) -> Self
+impl core::cmp::Eq for memory_store::composition::ComposedCommit
+impl core::cmp::PartialEq for memory_store::composition::ComposedCommit
+pub fn memory_store::composition::ComposedCommit::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_store::composition::ComposedCommit
+pub fn memory_store::composition::ComposedCommit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_store::composition::ComposedCommit
+impl core::marker::Forget for memory_store::composition::ComposedCommit
+impl core::marker::Freeze for memory_store::composition::ComposedCommit
+impl core::marker::Move for memory_store::composition::ComposedCommit
+impl core::marker::Send for memory_store::composition::ComposedCommit
+impl core::marker::Sync for memory_store::composition::ComposedCommit
+impl core::marker::Unpin for memory_store::composition::ComposedCommit
+impl core::marker::UnsafeUnpin for memory_store::composition::ComposedCommit
+impl core::panic::unwind_safe::RefUnwindSafe for memory_store::composition::ComposedCommit
+impl core::panic::unwind_safe::UnwindSafe for memory_store::composition::ComposedCommit
+impl<T, U> core::convert::Into<U> for memory_store::composition::ComposedCommit where U: core::convert::From<T>
+pub fn memory_store::composition::ComposedCommit::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_store::composition::ComposedCommit where U: core::convert::Into<T>
+pub type memory_store::composition::ComposedCommit::Error = never
+pub fn memory_store::composition::ComposedCommit::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_store::composition::ComposedCommit where U: core::convert::TryFrom<T>
+pub type memory_store::composition::ComposedCommit::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_store::composition::ComposedCommit::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_store::composition::ComposedCommit where T: core::clone::Clone
+pub type memory_store::composition::ComposedCommit::Owned = T
+pub fn memory_store::composition::ComposedCommit::clone_into(&self, &mut T)
+pub fn memory_store::composition::ComposedCommit::to_owned(&self) -> T
+impl<T> core::any::Any for memory_store::composition::ComposedCommit where T: 'static + ?core::marker::Sized
+pub fn memory_store::composition::ComposedCommit::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_store::composition::ComposedCommit where T: ?core::marker::Sized
+pub fn memory_store::composition::ComposedCommit::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_store::composition::ComposedCommit where T: ?core::marker::Sized
+pub fn memory_store::composition::ComposedCommit::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_store::composition::ComposedCommit where T: core::clone::Clone
+pub unsafe fn memory_store::composition::ComposedCommit::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_store::composition::ComposedCommit
+pub fn memory_store::composition::ComposedCommit::from(T) -> T
+pub struct memory_store::composition::ComposedMemoryStore<S: memory_storage::MemoryStorage, E: memory_event_store::EventStore>
+impl<S: memory_storage::MemoryStorage, E: memory_event_store::EventStore> memory_store::composition::ComposedMemoryStore<S, E>
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::commit(&mut self, memory_store::composition::ComposedCommit, &[memory_domain::ScopeRef]) -> core::result::Result<memory_store::composition::ComposedReceipt, memory_store::composition::CompositionError>
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::into_parts(self) -> (S, E)
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::new(S, E) -> Self
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::read_composed(&self, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_store::composition::ComposedView>, memory_store::composition::CompositionError>
+impl<S, E> core::marker::Forget for memory_store::composition::ComposedMemoryStore<S, E>
+impl<S, E> core::marker::Freeze for memory_store::composition::ComposedMemoryStore<S, E> where S: core::marker::Freeze, E: core::marker::Freeze
+impl<S, E> core::marker::Move for memory_store::composition::ComposedMemoryStore<S, E>
+impl<S, E> core::marker::Send for memory_store::composition::ComposedMemoryStore<S, E> where E: core::marker::Send, S: core::marker::Send
+impl<S, E> core::marker::Sync for memory_store::composition::ComposedMemoryStore<S, E> where E: core::marker::Sync, S: core::marker::Sync
+impl<S, E> core::marker::Unpin for memory_store::composition::ComposedMemoryStore<S, E> where E: core::marker::Unpin, S: core::marker::Unpin
+impl<S, E> core::marker::UnsafeUnpin for memory_store::composition::ComposedMemoryStore<S, E> where S: core::marker::UnsafeUnpin, E: core::marker::UnsafeUnpin
+impl<S, E> core::panic::unwind_safe::RefUnwindSafe for memory_store::composition::ComposedMemoryStore<S, E> where S: core::panic::unwind_safe::RefUnwindSafe, E: core::panic::unwind_safe::RefUnwindSafe
+impl<S, E> core::panic::unwind_safe::UnwindSafe for memory_store::composition::ComposedMemoryStore<S, E> where S: core::panic::unwind_safe::UnwindSafe, E: core::panic::unwind_safe::UnwindSafe
+impl<T, U> core::convert::Into<U> for memory_store::composition::ComposedMemoryStore<S, E> where U: core::convert::From<T>
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_store::composition::ComposedMemoryStore<S, E> where U: core::convert::Into<T>
+pub type memory_store::composition::ComposedMemoryStore<S, E>::Error = never
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_store::composition::ComposedMemoryStore<S, E> where U: core::convert::TryFrom<T>
+pub type memory_store::composition::ComposedMemoryStore<S, E>::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for memory_store::composition::ComposedMemoryStore<S, E> where T: 'static + ?core::marker::Sized
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_store::composition::ComposedMemoryStore<S, E> where T: ?core::marker::Sized
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_store::composition::ComposedMemoryStore<S, E> where T: ?core::marker::Sized
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for memory_store::composition::ComposedMemoryStore<S, E>
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::from(T) -> T
+pub struct memory_store::composition::ComposedReceipt
+pub memory_store::composition::ComposedReceipt::commit_sequence: memory_storage::CommitSequence
+pub memory_store::composition::ComposedReceipt::event: memory_event_store::AcceptedReceipt
+pub memory_store::composition::ComposedReceipt::idempotency_key: alloc::string::String
+pub memory_store::composition::ComposedReceipt::memory_id: memory_domain::OpaqueId
+pub memory_store::composition::ComposedReceipt::version_id: memory_domain::OpaqueId
+impl core::clone::Clone for memory_store::composition::ComposedReceipt
+pub fn memory_store::composition::ComposedReceipt::clone(&self) -> Self
+impl core::cmp::Eq for memory_store::composition::ComposedReceipt
+impl core::cmp::PartialEq for memory_store::composition::ComposedReceipt
+pub fn memory_store::composition::ComposedReceipt::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_store::composition::ComposedReceipt
+pub fn memory_store::composition::ComposedReceipt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_store::composition::ComposedReceipt
+impl core::marker::Forget for memory_store::composition::ComposedReceipt
+impl core::marker::Freeze for memory_store::composition::ComposedReceipt
+impl core::marker::Move for memory_store::composition::ComposedReceipt
+impl core::marker::Send for memory_store::composition::ComposedReceipt
+impl core::marker::Sync for memory_store::composition::ComposedReceipt
+impl core::marker::Unpin for memory_store::composition::ComposedReceipt
+impl core::marker::UnsafeUnpin for memory_store::composition::ComposedReceipt
+impl core::panic::unwind_safe::RefUnwindSafe for memory_store::composition::ComposedReceipt
+impl core::panic::unwind_safe::UnwindSafe for memory_store::composition::ComposedReceipt
+impl<T, U> core::convert::Into<U> for memory_store::composition::ComposedReceipt where U: core::convert::From<T>
+pub fn memory_store::composition::ComposedReceipt::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_store::composition::ComposedReceipt where U: core::convert::Into<T>
+pub type memory_store::composition::ComposedReceipt::Error = never
+pub fn memory_store::composition::ComposedReceipt::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_store::composition::ComposedReceipt where U: core::convert::TryFrom<T>
+pub type memory_store::composition::ComposedReceipt::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_store::composition::ComposedReceipt::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_store::composition::ComposedReceipt where T: core::clone::Clone
+pub type memory_store::composition::ComposedReceipt::Owned = T
+pub fn memory_store::composition::ComposedReceipt::clone_into(&self, &mut T)
+pub fn memory_store::composition::ComposedReceipt::to_owned(&self) -> T
+impl<T> core::any::Any for memory_store::composition::ComposedReceipt where T: 'static + ?core::marker::Sized
+pub fn memory_store::composition::ComposedReceipt::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_store::composition::ComposedReceipt where T: ?core::marker::Sized
+pub fn memory_store::composition::ComposedReceipt::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_store::composition::ComposedReceipt where T: ?core::marker::Sized
+pub fn memory_store::composition::ComposedReceipt::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_store::composition::ComposedReceipt where T: core::clone::Clone
+pub unsafe fn memory_store::composition::ComposedReceipt::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_store::composition::ComposedReceipt
+pub fn memory_store::composition::ComposedReceipt::from(T) -> T
+pub struct memory_store::composition::ComposedView
+pub memory_store::composition::ComposedView::commit_sequence: memory_storage::CommitSequence
+pub memory_store::composition::ComposedView::events: alloc::vec::Vec<memory_event_store::AcceptedReceipt>
+pub memory_store::composition::ComposedView::version: memory_domain::MemoryVersion
+impl core::clone::Clone for memory_store::composition::ComposedView
+pub fn memory_store::composition::ComposedView::clone(&self) -> Self
+impl core::cmp::Eq for memory_store::composition::ComposedView
+impl core::cmp::PartialEq for memory_store::composition::ComposedView
+pub fn memory_store::composition::ComposedView::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_store::composition::ComposedView
+pub fn memory_store::composition::ComposedView::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_store::composition::ComposedView
+impl core::marker::Forget for memory_store::composition::ComposedView
+impl core::marker::Freeze for memory_store::composition::ComposedView
+impl core::marker::Move for memory_store::composition::ComposedView
+impl core::marker::Send for memory_store::composition::ComposedView
+impl core::marker::Sync for memory_store::composition::ComposedView
+impl core::marker::Unpin for memory_store::composition::ComposedView
+impl core::marker::UnsafeUnpin for memory_store::composition::ComposedView
+impl core::panic::unwind_safe::RefUnwindSafe for memory_store::composition::ComposedView
+impl core::panic::unwind_safe::UnwindSafe for memory_store::composition::ComposedView
+impl<T, U> core::convert::Into<U> for memory_store::composition::ComposedView where U: core::convert::From<T>
+pub fn memory_store::composition::ComposedView::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_store::composition::ComposedView where U: core::convert::Into<T>
+pub type memory_store::composition::ComposedView::Error = never
+pub fn memory_store::composition::ComposedView::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_store::composition::ComposedView where U: core::convert::TryFrom<T>
+pub type memory_store::composition::ComposedView::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_store::composition::ComposedView::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_store::composition::ComposedView where T: core::clone::Clone
+pub type memory_store::composition::ComposedView::Owned = T
+pub fn memory_store::composition::ComposedView::clone_into(&self, &mut T)
+pub fn memory_store::composition::ComposedView::to_owned(&self) -> T
+impl<T> core::any::Any for memory_store::composition::ComposedView where T: 'static + ?core::marker::Sized
+pub fn memory_store::composition::ComposedView::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_store::composition::ComposedView where T: ?core::marker::Sized
+pub fn memory_store::composition::ComposedView::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_store::composition::ComposedView where T: ?core::marker::Sized
+pub fn memory_store::composition::ComposedView::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_store::composition::ComposedView where T: core::clone::Clone
+pub unsafe fn memory_store::composition::ComposedView::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_store::composition::ComposedView
+pub fn memory_store::composition::ComposedView::from(T) -> T
+pub enum memory_store::CompositionError
+pub memory_store::CompositionError::Event(memory_event_store::EventStoreError)
+pub memory_store::CompositionError::IdempotencyKeyMismatch
+pub memory_store::CompositionError::InvalidDomain(memory_domain::DomainError)
+pub memory_store::CompositionError::MemoryIdentityMismatch
+pub memory_store::CompositionError::MissingCommitSequence
+pub memory_store::CompositionError::Storage(memory_storage::StorageError)
+impl core::clone::Clone for memory_store::composition::CompositionError
+pub fn memory_store::composition::CompositionError::clone(&self) -> Self
+impl core::cmp::Eq for memory_store::composition::CompositionError
+impl core::cmp::PartialEq for memory_store::composition::CompositionError
+pub fn memory_store::composition::CompositionError::eq(&self, &Self) -> bool
+impl core::convert::From<memory_event_store::EventStoreError> for memory_store::composition::CompositionError
+pub fn memory_store::composition::CompositionError::from(memory_event_store::EventStoreError) -> Self
+impl core::convert::From<memory_storage::StorageError> for memory_store::composition::CompositionError
+pub fn memory_store::composition::CompositionError::from(memory_storage::StorageError) -> Self
+impl core::fmt::Debug for memory_store::composition::CompositionError
+pub fn memory_store::composition::CompositionError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for memory_store::composition::CompositionError
+pub fn memory_store::composition::CompositionError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_store::composition::CompositionError
+impl core::marker::Forget for memory_store::composition::CompositionError
+impl core::marker::Freeze for memory_store::composition::CompositionError
+impl core::marker::Move for memory_store::composition::CompositionError
+impl core::marker::Send for memory_store::composition::CompositionError
+impl core::marker::Sync for memory_store::composition::CompositionError
+impl core::marker::Unpin for memory_store::composition::CompositionError
+impl core::marker::UnsafeUnpin for memory_store::composition::CompositionError
+impl core::panic::unwind_safe::RefUnwindSafe for memory_store::composition::CompositionError
+impl core::panic::unwind_safe::UnwindSafe for memory_store::composition::CompositionError
+impl<T, U> core::convert::Into<U> for memory_store::composition::CompositionError where U: core::convert::From<T>
+pub fn memory_store::composition::CompositionError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_store::composition::CompositionError where U: core::convert::Into<T>
+pub type memory_store::composition::CompositionError::Error = never
+pub fn memory_store::composition::CompositionError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_store::composition::CompositionError where U: core::convert::TryFrom<T>
+pub type memory_store::composition::CompositionError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_store::composition::CompositionError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_store::composition::CompositionError where T: core::clone::Clone
+pub type memory_store::composition::CompositionError::Owned = T
+pub fn memory_store::composition::CompositionError::clone_into(&self, &mut T)
+pub fn memory_store::composition::CompositionError::to_owned(&self) -> T
+impl<T> alloc::string::ToString for memory_store::composition::CompositionError where T: core::fmt::Display + ?core::marker::Sized
+pub fn memory_store::composition::CompositionError::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for memory_store::composition::CompositionError where T: 'static + ?core::marker::Sized
+pub fn memory_store::composition::CompositionError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_store::composition::CompositionError where T: ?core::marker::Sized
+pub fn memory_store::composition::CompositionError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_store::composition::CompositionError where T: ?core::marker::Sized
+pub fn memory_store::composition::CompositionError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_store::composition::CompositionError where T: core::clone::Clone
+pub unsafe fn memory_store::composition::CompositionError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_store::composition::CompositionError
+pub fn memory_store::composition::CompositionError::from(T) -> T
+pub enum memory_store::MemoryStoreError
+pub memory_store::MemoryStoreError::InvalidDomain(memory_domain::DomainError)
+pub memory_store::MemoryStoreError::MemoryIdentityMismatch
+pub memory_store::MemoryStoreError::Storage(memory_storage::StorageError)
+impl core::clone::Clone for memory_store::MemoryStoreError
+pub fn memory_store::MemoryStoreError::clone(&self) -> Self
+impl core::cmp::Eq for memory_store::MemoryStoreError
+impl core::cmp::PartialEq for memory_store::MemoryStoreError
+pub fn memory_store::MemoryStoreError::eq(&self, &Self) -> bool
+impl core::convert::From<memory_storage::StorageError> for memory_store::MemoryStoreError
+pub fn memory_store::MemoryStoreError::from(memory_storage::StorageError) -> Self
+impl core::fmt::Debug for memory_store::MemoryStoreError
+pub fn memory_store::MemoryStoreError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_store::MemoryStoreError
+impl core::marker::Forget for memory_store::MemoryStoreError
+impl core::marker::Freeze for memory_store::MemoryStoreError
+impl core::marker::Move for memory_store::MemoryStoreError
+impl core::marker::Send for memory_store::MemoryStoreError
+impl core::marker::Sync for memory_store::MemoryStoreError
+impl core::marker::Unpin for memory_store::MemoryStoreError
+impl core::marker::UnsafeUnpin for memory_store::MemoryStoreError
+impl core::panic::unwind_safe::RefUnwindSafe for memory_store::MemoryStoreError
+impl core::panic::unwind_safe::UnwindSafe for memory_store::MemoryStoreError
+impl<T, U> core::convert::Into<U> for memory_store::MemoryStoreError where U: core::convert::From<T>
+pub fn memory_store::MemoryStoreError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_store::MemoryStoreError where U: core::convert::Into<T>
+pub type memory_store::MemoryStoreError::Error = never
+pub fn memory_store::MemoryStoreError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_store::MemoryStoreError where U: core::convert::TryFrom<T>
+pub type memory_store::MemoryStoreError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_store::MemoryStoreError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_store::MemoryStoreError where T: core::clone::Clone
+pub type memory_store::MemoryStoreError::Owned = T
+pub fn memory_store::MemoryStoreError::clone_into(&self, &mut T)
+pub fn memory_store::MemoryStoreError::to_owned(&self) -> T
+impl<T> core::any::Any for memory_store::MemoryStoreError where T: 'static + ?core::marker::Sized
+pub fn memory_store::MemoryStoreError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_store::MemoryStoreError where T: ?core::marker::Sized
+pub fn memory_store::MemoryStoreError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_store::MemoryStoreError where T: ?core::marker::Sized
+pub fn memory_store::MemoryStoreError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_store::MemoryStoreError where T: core::clone::Clone
+pub unsafe fn memory_store::MemoryStoreError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_store::MemoryStoreError
+pub fn memory_store::MemoryStoreError::from(T) -> T
+pub struct memory_store::ComposedCommit
+pub memory_store::ComposedCommit::envelope: memory_event_store::EventEnvelope
+pub memory_store::ComposedCommit::expected_current_version: core::option::Option<memory_domain::OpaqueId>
+pub memory_store::ComposedCommit::generation: u64
+pub memory_store::ComposedCommit::idempotency_key: alloc::string::String
+pub memory_store::ComposedCommit::memory_id: memory_domain::OpaqueId
+pub memory_store::ComposedCommit::publication_id: alloc::string::String
+pub memory_store::ComposedCommit::request_digest: alloc::string::String
+pub memory_store::ComposedCommit::revision: memory_store::MemoryRevision
+impl core::clone::Clone for memory_store::composition::ComposedCommit
+pub fn memory_store::composition::ComposedCommit::clone(&self) -> Self
+impl core::cmp::Eq for memory_store::composition::ComposedCommit
+impl core::cmp::PartialEq for memory_store::composition::ComposedCommit
+pub fn memory_store::composition::ComposedCommit::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_store::composition::ComposedCommit
+pub fn memory_store::composition::ComposedCommit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_store::composition::ComposedCommit
+impl core::marker::Forget for memory_store::composition::ComposedCommit
+impl core::marker::Freeze for memory_store::composition::ComposedCommit
+impl core::marker::Move for memory_store::composition::ComposedCommit
+impl core::marker::Send for memory_store::composition::ComposedCommit
+impl core::marker::Sync for memory_store::composition::ComposedCommit
+impl core::marker::Unpin for memory_store::composition::ComposedCommit
+impl core::marker::UnsafeUnpin for memory_store::composition::ComposedCommit
+impl core::panic::unwind_safe::RefUnwindSafe for memory_store::composition::ComposedCommit
+impl core::panic::unwind_safe::UnwindSafe for memory_store::composition::ComposedCommit
+impl<T, U> core::convert::Into<U> for memory_store::composition::ComposedCommit where U: core::convert::From<T>
+pub fn memory_store::composition::ComposedCommit::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_store::composition::ComposedCommit where U: core::convert::Into<T>
+pub type memory_store::composition::ComposedCommit::Error = never
+pub fn memory_store::composition::ComposedCommit::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_store::composition::ComposedCommit where U: core::convert::TryFrom<T>
+pub type memory_store::composition::ComposedCommit::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_store::composition::ComposedCommit::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_store::composition::ComposedCommit where T: core::clone::Clone
+pub type memory_store::composition::ComposedCommit::Owned = T
+pub fn memory_store::composition::ComposedCommit::clone_into(&self, &mut T)
+pub fn memory_store::composition::ComposedCommit::to_owned(&self) -> T
+impl<T> core::any::Any for memory_store::composition::ComposedCommit where T: 'static + ?core::marker::Sized
+pub fn memory_store::composition::ComposedCommit::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_store::composition::ComposedCommit where T: ?core::marker::Sized
+pub fn memory_store::composition::ComposedCommit::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_store::composition::ComposedCommit where T: ?core::marker::Sized
+pub fn memory_store::composition::ComposedCommit::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_store::composition::ComposedCommit where T: core::clone::Clone
+pub unsafe fn memory_store::composition::ComposedCommit::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_store::composition::ComposedCommit
+pub fn memory_store::composition::ComposedCommit::from(T) -> T
+pub struct memory_store::ComposedMemoryStore<S: memory_storage::MemoryStorage, E: memory_event_store::EventStore>
+impl<S: memory_storage::MemoryStorage, E: memory_event_store::EventStore> memory_store::composition::ComposedMemoryStore<S, E>
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::commit(&mut self, memory_store::composition::ComposedCommit, &[memory_domain::ScopeRef]) -> core::result::Result<memory_store::composition::ComposedReceipt, memory_store::composition::CompositionError>
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::into_parts(self) -> (S, E)
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::new(S, E) -> Self
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::read_composed(&self, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_store::composition::ComposedView>, memory_store::composition::CompositionError>
+impl<S, E> core::marker::Forget for memory_store::composition::ComposedMemoryStore<S, E>
+impl<S, E> core::marker::Freeze for memory_store::composition::ComposedMemoryStore<S, E> where S: core::marker::Freeze, E: core::marker::Freeze
+impl<S, E> core::marker::Move for memory_store::composition::ComposedMemoryStore<S, E>
+impl<S, E> core::marker::Send for memory_store::composition::ComposedMemoryStore<S, E> where E: core::marker::Send, S: core::marker::Send
+impl<S, E> core::marker::Sync for memory_store::composition::ComposedMemoryStore<S, E> where E: core::marker::Sync, S: core::marker::Sync
+impl<S, E> core::marker::Unpin for memory_store::composition::ComposedMemoryStore<S, E> where E: core::marker::Unpin, S: core::marker::Unpin
+impl<S, E> core::marker::UnsafeUnpin for memory_store::composition::ComposedMemoryStore<S, E> where S: core::marker::UnsafeUnpin, E: core::marker::UnsafeUnpin
+impl<S, E> core::panic::unwind_safe::RefUnwindSafe for memory_store::composition::ComposedMemoryStore<S, E> where S: core::panic::unwind_safe::RefUnwindSafe, E: core::panic::unwind_safe::RefUnwindSafe
+impl<S, E> core::panic::unwind_safe::UnwindSafe for memory_store::composition::ComposedMemoryStore<S, E> where S: core::panic::unwind_safe::UnwindSafe, E: core::panic::unwind_safe::UnwindSafe
+impl<T, U> core::convert::Into<U> for memory_store::composition::ComposedMemoryStore<S, E> where U: core::convert::From<T>
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_store::composition::ComposedMemoryStore<S, E> where U: core::convert::Into<T>
+pub type memory_store::composition::ComposedMemoryStore<S, E>::Error = never
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_store::composition::ComposedMemoryStore<S, E> where U: core::convert::TryFrom<T>
+pub type memory_store::composition::ComposedMemoryStore<S, E>::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for memory_store::composition::ComposedMemoryStore<S, E> where T: 'static + ?core::marker::Sized
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_store::composition::ComposedMemoryStore<S, E> where T: ?core::marker::Sized
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_store::composition::ComposedMemoryStore<S, E> where T: ?core::marker::Sized
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for memory_store::composition::ComposedMemoryStore<S, E>
+pub fn memory_store::composition::ComposedMemoryStore<S, E>::from(T) -> T
+pub struct memory_store::ComposedReceipt
+pub memory_store::ComposedReceipt::commit_sequence: memory_storage::CommitSequence
+pub memory_store::ComposedReceipt::event: memory_event_store::AcceptedReceipt
+pub memory_store::ComposedReceipt::idempotency_key: alloc::string::String
+pub memory_store::ComposedReceipt::memory_id: memory_domain::OpaqueId
+pub memory_store::ComposedReceipt::version_id: memory_domain::OpaqueId
+impl core::clone::Clone for memory_store::composition::ComposedReceipt
+pub fn memory_store::composition::ComposedReceipt::clone(&self) -> Self
+impl core::cmp::Eq for memory_store::composition::ComposedReceipt
+impl core::cmp::PartialEq for memory_store::composition::ComposedReceipt
+pub fn memory_store::composition::ComposedReceipt::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_store::composition::ComposedReceipt
+pub fn memory_store::composition::ComposedReceipt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_store::composition::ComposedReceipt
+impl core::marker::Forget for memory_store::composition::ComposedReceipt
+impl core::marker::Freeze for memory_store::composition::ComposedReceipt
+impl core::marker::Move for memory_store::composition::ComposedReceipt
+impl core::marker::Send for memory_store::composition::ComposedReceipt
+impl core::marker::Sync for memory_store::composition::ComposedReceipt
+impl core::marker::Unpin for memory_store::composition::ComposedReceipt
+impl core::marker::UnsafeUnpin for memory_store::composition::ComposedReceipt
+impl core::panic::unwind_safe::RefUnwindSafe for memory_store::composition::ComposedReceipt
+impl core::panic::unwind_safe::UnwindSafe for memory_store::composition::ComposedReceipt
+impl<T, U> core::convert::Into<U> for memory_store::composition::ComposedReceipt where U: core::convert::From<T>
+pub fn memory_store::composition::ComposedReceipt::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_store::composition::ComposedReceipt where U: core::convert::Into<T>
+pub type memory_store::composition::ComposedReceipt::Error = never
+pub fn memory_store::composition::ComposedReceipt::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_store::composition::ComposedReceipt where U: core::convert::TryFrom<T>
+pub type memory_store::composition::ComposedReceipt::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_store::composition::ComposedReceipt::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_store::composition::ComposedReceipt where T: core::clone::Clone
+pub type memory_store::composition::ComposedReceipt::Owned = T
+pub fn memory_store::composition::ComposedReceipt::clone_into(&self, &mut T)
+pub fn memory_store::composition::ComposedReceipt::to_owned(&self) -> T
+impl<T> core::any::Any for memory_store::composition::ComposedReceipt where T: 'static + ?core::marker::Sized
+pub fn memory_store::composition::ComposedReceipt::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_store::composition::ComposedReceipt where T: ?core::marker::Sized
+pub fn memory_store::composition::ComposedReceipt::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_store::composition::ComposedReceipt where T: ?core::marker::Sized
+pub fn memory_store::composition::ComposedReceipt::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_store::composition::ComposedReceipt where T: core::clone::Clone
+pub unsafe fn memory_store::composition::ComposedReceipt::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_store::composition::ComposedReceipt
+pub fn memory_store::composition::ComposedReceipt::from(T) -> T
+pub struct memory_store::ComposedView
+pub memory_store::ComposedView::commit_sequence: memory_storage::CommitSequence
+pub memory_store::ComposedView::events: alloc::vec::Vec<memory_event_store::AcceptedReceipt>
+pub memory_store::ComposedView::version: memory_domain::MemoryVersion
+impl core::clone::Clone for memory_store::composition::ComposedView
+pub fn memory_store::composition::ComposedView::clone(&self) -> Self
+impl core::cmp::Eq for memory_store::composition::ComposedView
+impl core::cmp::PartialEq for memory_store::composition::ComposedView
+pub fn memory_store::composition::ComposedView::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_store::composition::ComposedView
+pub fn memory_store::composition::ComposedView::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for memory_store::composition::ComposedView
+impl core::marker::Forget for memory_store::composition::ComposedView
+impl core::marker::Freeze for memory_store::composition::ComposedView
+impl core::marker::Move for memory_store::composition::ComposedView
+impl core::marker::Send for memory_store::composition::ComposedView
+impl core::marker::Sync for memory_store::composition::ComposedView
+impl core::marker::Unpin for memory_store::composition::ComposedView
+impl core::marker::UnsafeUnpin for memory_store::composition::ComposedView
+impl core::panic::unwind_safe::RefUnwindSafe for memory_store::composition::ComposedView
+impl core::panic::unwind_safe::UnwindSafe for memory_store::composition::ComposedView
+impl<T, U> core::convert::Into<U> for memory_store::composition::ComposedView where U: core::convert::From<T>
+pub fn memory_store::composition::ComposedView::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_store::composition::ComposedView where U: core::convert::Into<T>
+pub type memory_store::composition::ComposedView::Error = never
+pub fn memory_store::composition::ComposedView::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_store::composition::ComposedView where U: core::convert::TryFrom<T>
+pub type memory_store::composition::ComposedView::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_store::composition::ComposedView::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_store::composition::ComposedView where T: core::clone::Clone
+pub type memory_store::composition::ComposedView::Owned = T
+pub fn memory_store::composition::ComposedView::clone_into(&self, &mut T)
+pub fn memory_store::composition::ComposedView::to_owned(&self) -> T
+impl<T> core::any::Any for memory_store::composition::ComposedView where T: 'static + ?core::marker::Sized
+pub fn memory_store::composition::ComposedView::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_store::composition::ComposedView where T: ?core::marker::Sized
+pub fn memory_store::composition::ComposedView::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_store::composition::ComposedView where T: ?core::marker::Sized
+pub fn memory_store::composition::ComposedView::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_store::composition::ComposedView where T: core::clone::Clone
+pub unsafe fn memory_store::composition::ComposedView::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_store::composition::ComposedView
+pub fn memory_store::composition::ComposedView::from(T) -> T
+pub struct memory_store::MemoryStore<S: memory_storage::MemoryStorage>
+impl<S: memory_storage::MemoryStorage> memory_store::MemoryStore<S>
+pub fn memory_store::MemoryStore<S>::commit_version_with_trust(&mut self, memory_storage::CommitRequest, memory_domain::trust::ContentTrustState, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage::CommitReceipt, memory_store::MemoryStoreError>
+pub fn memory_store::MemoryStore<S>::create_memory(&mut self, memory_domain::Memory, &[memory_domain::ScopeRef]) -> core::result::Result<(), memory_store::MemoryStoreError>
+pub fn memory_store::MemoryStore<S>::forget_memory(&mut self, &memory_domain::OpaqueId, &str, &[memory_domain::ScopeRef]) -> core::result::Result<i64, memory_store::MemoryStoreError>
+pub fn memory_store::MemoryStore<S>::forget_version(&mut self, &memory_domain::OpaqueId, &memory_domain::OpaqueId, &str, &[memory_domain::ScopeRef]) -> core::result::Result<i64, memory_store::MemoryStoreError>
+pub fn memory_store::MemoryStore<S>::into_storage(self) -> S
+pub fn memory_store::MemoryStore<S>::list_changes(&self, core::option::Option<memory_storage::CommitSequence>, &[memory_domain::ScopeRef], usize) -> core::result::Result<memory_storage::ChangePage, memory_store::MemoryStoreError>
+pub fn memory_store::MemoryStore<S>::new(S) -> Self
+pub fn memory_store::MemoryStore<S>::prepare_version(&mut self, memory_storage::PrepareRequest, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage::PreparedCommitReceipt, memory_store::MemoryStoreError>
+pub fn memory_store::MemoryStore<S>::prepare_version_with_trust(&mut self, memory_storage::PrepareRequest, memory_domain::trust::ContentTrustState, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage::PreparedCommitReceipt, memory_store::MemoryStoreError>
+pub fn memory_store::MemoryStore<S>::publication_state(&self, &str, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_storage::PublicationState>, memory_store::MemoryStoreError>
+pub fn memory_store::MemoryStore<S>::publish_prepared(&mut self, &str, core::option::Option<memory_domain::OpaqueId>, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage::CommitReceipt, memory_store::MemoryStoreError>
+pub fn memory_store::MemoryStore<S>::read_content_trust(&self, &memory_domain::OpaqueId, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_domain::trust::ContentTrustState>, memory_store::MemoryStoreError>
+pub fn memory_store::MemoryStore<S>::read_current(&self, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_store::MemoryRevision>, memory_store::MemoryStoreError>
+pub fn memory_store::MemoryStore<S>::read_memory(&self, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_domain::Memory>, memory_store::MemoryStoreError>
+pub fn memory_store::MemoryStore<S>::read_revision(&self, &memory_domain::OpaqueId, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_store::MemoryRevision>, memory_store::MemoryStoreError>
+pub fn memory_store::MemoryStore<S>::resolve_idempotency(&self, &str, &str, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_storage::CommitReceipt>, memory_store::MemoryStoreError>
+pub fn memory_store::MemoryStore<S>::storage_mut(&mut self) -> &mut S
+pub fn memory_store::MemoryStore<S>::write_revision(&mut self, memory_store::RevisionWrite, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage::CommitReceipt, memory_store::MemoryStoreError>
+impl<S> core::marker::Forget for memory_store::MemoryStore<S>
+impl<S> core::marker::Freeze for memory_store::MemoryStore<S> where S: core::marker::Freeze
+impl<S> core::marker::Move for memory_store::MemoryStore<S>
+impl<S> core::marker::Send for memory_store::MemoryStore<S> where S: core::marker::Send
+impl<S> core::marker::Sync for memory_store::MemoryStore<S> where S: core::marker::Sync
+impl<S> core::marker::Unpin for memory_store::MemoryStore<S> where S: core::marker::Unpin
+impl<S> core::marker::UnsafeUnpin for memory_store::MemoryStore<S> where S: core::marker::UnsafeUnpin
+impl<S> core::panic::unwind_safe::RefUnwindSafe for memory_store::MemoryStore<S> where S: core::panic::unwind_safe::RefUnwindSafe
+impl<S> core::panic::unwind_safe::UnwindSafe for memory_store::MemoryStore<S> where S: core::panic::unwind_safe::UnwindSafe
+impl<T, U> core::convert::Into<U> for memory_store::MemoryStore<S> where U: core::convert::From<T>
+pub fn memory_store::MemoryStore<S>::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_store::MemoryStore<S> where U: core::convert::Into<T>
+pub type memory_store::MemoryStore<S>::Error = never
+pub fn memory_store::MemoryStore<S>::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_store::MemoryStore<S> where U: core::convert::TryFrom<T>
+pub type memory_store::MemoryStore<S>::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_store::MemoryStore<S>::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for memory_store::MemoryStore<S> where T: 'static + ?core::marker::Sized
+pub fn memory_store::MemoryStore<S>::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_store::MemoryStore<S> where T: ?core::marker::Sized
+pub fn memory_store::MemoryStore<S>::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_store::MemoryStore<S> where T: ?core::marker::Sized
+pub fn memory_store::MemoryStore<S>::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for memory_store::MemoryStore<S>
+pub fn memory_store::MemoryStore<S>::from(T) -> T
+pub struct memory_store::RevisionWrite
+pub memory_store::RevisionWrite::expected_current_version: core::option::Option<memory_domain::OpaqueId>
+pub memory_store::RevisionWrite::idempotency_key: alloc::string::String
+pub memory_store::RevisionWrite::memory_id: memory_domain::OpaqueId
+pub memory_store::RevisionWrite::request_digest: alloc::string::String
+pub memory_store::RevisionWrite::revision: memory_store::MemoryRevision
+impl core::marker::Forget for memory_store::RevisionWrite
+impl core::marker::Freeze for memory_store::RevisionWrite
+impl core::marker::Move for memory_store::RevisionWrite
+impl core::marker::Send for memory_store::RevisionWrite
+impl core::marker::Sync for memory_store::RevisionWrite
+impl core::marker::Unpin for memory_store::RevisionWrite
+impl core::marker::UnsafeUnpin for memory_store::RevisionWrite
+impl core::panic::unwind_safe::RefUnwindSafe for memory_store::RevisionWrite
+impl core::panic::unwind_safe::UnwindSafe for memory_store::RevisionWrite
+impl<T, U> core::convert::Into<U> for memory_store::RevisionWrite where U: core::convert::From<T>
+pub fn memory_store::RevisionWrite::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_store::RevisionWrite where U: core::convert::Into<T>
+pub type memory_store::RevisionWrite::Error = never
+pub fn memory_store::RevisionWrite::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_store::RevisionWrite where U: core::convert::TryFrom<T>
+pub type memory_store::RevisionWrite::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_store::RevisionWrite::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for memory_store::RevisionWrite where T: 'static + ?core::marker::Sized
+pub fn memory_store::RevisionWrite::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_store::RevisionWrite where T: ?core::marker::Sized
+pub fn memory_store::RevisionWrite::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_store::RevisionWrite where T: ?core::marker::Sized
+pub fn memory_store::RevisionWrite::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for memory_store::RevisionWrite
+pub fn memory_store::RevisionWrite::from(T) -> T
+pub type memory_store::MemoryRevision = memory_domain::MemoryVersion

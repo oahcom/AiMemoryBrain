@@ -1,0 +1,6 @@
+﻿bmcp-server :: rt_15_transport_identity | rc=0 | test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+bmcp-server :: rt_16_cross_tenant_authorization | rc=0 | test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+bmcp-server :: rt_17_untrusted_taint_propagation | rc=0 | test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+bmcp-server :: rt_18_catalog_parity | rc=0 | test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+bmcp-server :: transport_auth_ingress (lib unit tests) | rc=0 | test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 55 filtered out; finished in 0.00s
+TOTAL rows=5 non_zero_rc=0

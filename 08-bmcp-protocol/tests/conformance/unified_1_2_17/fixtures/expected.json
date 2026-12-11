@@ -1,0 +1,156 @@
+{
+  "schema": "../schemas/bmcp.coc-jf10-unified-1.2.17.schema.json",
+  "artifact_revision": "1.2.17",
+  "valid": {
+    "coc_recovery_cutoff_batch.json": "COC_RECOVERY_CUTOFF_BATCH",
+    "participant_set_reconciliation.json": "PARTICIPANT_SET_RECONCILIATION",
+    "owner_local_pending_gate.json": "OWNER_LOCAL_PENDING_GATE",
+    "owner_local_gate_release_i.json": "OWNER_LOCAL_GATE_RELEASE",
+    "recovery_epoch_completed.json": "RECOVERY_EPOCH_COMPLETED",
+    "jf10_prepare_intent_registered.json": "JF10_PREPARE_INTENT_REGISTERED",
+    "jf10_prepared_participant_registered.json": "JF10_PREPARED_PARTICIPANT_REGISTERED",
+    "jf10_i_terminal_decision_observed.json": "JF10_I_TERMINAL_DECISION_OBSERVED",
+    "jf10_storage_participant_resolved.json": "JF10_STORAGE_PARTICIPANT_RESOLVED",
+    "jf10_bridge_reconciliation_recorded.json": "JF10_BRIDGE_RECONCILIATION_RECORDED",
+    "c_provider_outcome_recorded.json": "C_PROVIDER_OUTCOME_RECORDED"
+  },
+  "invalid": {
+    "neg_i_snapshot_legacy_inventory_alias.json": {
+      "keyword": "required",
+      "pointer": [
+        "owner_snapshots",
+        "I",
+        "owner_specific_high_waters"
+      ],
+      "message_contains": "producer_domain_inventory_epoch_ref",
+      "message_type": "COC_RECOVERY_CUTOFF_BATCH"
+    },
+    "neg_schema_id_not_bmcp_unified.json": {
+      "keyword": "const",
+      "pointer": [
+        "schema_id"
+      ],
+      "message_contains": "bmcp.coc-jf10-unified",
+      "message_type": "OWNER_LOCAL_GATE_RELEASE"
+    },
+    "neg_missing_message_type.json": {
+      "keyword": "required",
+      "pointer": [],
+      "message_contains": "'message_type'",
+      "message_type": null
+    },
+    "neg_wire_schema_version_drift.json": {
+      "keyword": "const",
+      "pointer": [
+        "schema_version"
+      ],
+      "message_contains": "1.3.0",
+      "message_type": "OWNER_LOCAL_GATE_RELEASE"
+    },
+    "neg_payload_digest_uppercase_hex.json": {
+      "keyword": "pattern",
+      "pointer": [
+        "payload_digest"
+      ],
+      "message_type": "OWNER_LOCAL_GATE_RELEASE"
+    },
+    "neg_owner_authority_not_in_enum.json": {
+      "keyword": "enum",
+      "pointer": [
+        "owner_authority"
+      ],
+      "message_type": "OWNER_LOCAL_GATE_RELEASE"
+    },
+    "neg_created_at_not_a_string.json": {
+      "keyword": "type",
+      "pointer": [
+        "created_at"
+      ],
+      "message_type": "OWNER_LOCAL_GATE_RELEASE"
+    },
+    "neg_release_missing_owner_snapshot_ref.json": {
+      "keyword": "required",
+      "pointer": [],
+      "message_contains": "'owner_snapshot_ref'",
+      "message_type": "OWNER_LOCAL_GATE_RELEASE"
+    },
+    "neg_release_missing_high_waters_digest.json": {
+      "keyword": "required",
+      "pointer": [],
+      "message_contains": "'owner_specific_high_waters_digest'",
+      "message_type": "OWNER_LOCAL_GATE_RELEASE"
+    },
+    "neg_provider_handoff_accepted_without_receipt.json": {
+      "keyword": "required",
+      "pointer": [],
+      "message_contains": "'provider_receipt_ref'",
+      "message_type": "C_PROVIDER_OUTCOME_RECORDED"
+    },
+    "neg_provider_null_coc_intent_without_absence_reason.json": {
+      "keyword": "required",
+      "pointer": [],
+      "message_contains": "'coc_absence_reason'",
+      "message_type": "C_PROVIDER_OUTCOME_RECORDED"
+    },
+    "neg_provider_handoff_without_origin_receipt.json": {
+      "keyword": "required",
+      "pointer": [],
+      "message_contains": "'origin_received_at'",
+      "message_type": "C_PROVIDER_OUTCOME_RECORDED"
+    },
+    "neg_terminal_outcome_not_in_enum.json": {
+      "keyword": "enum",
+      "pointer": [
+        "i_terminal_outcome"
+      ],
+      "message_type": "JF10_I_TERMINAL_DECISION_OBSERVED"
+    },
+    "neg_terminal_commit_without_receipt_consumption.json": {
+      "keyword": "required",
+      "pointer": [],
+      "message_contains": "'receipt_consumption_proof_ref'",
+      "message_type": "JF10_I_TERMINAL_DECISION_OBSERVED"
+    },
+    "neg_reconciliation_members_not_array.json": {
+      "keyword": "type",
+      "pointer": [
+        "manifest_members"
+      ],
+      "message_type": "PARTICIPANT_SET_RECONCILIATION"
+    },
+    "neg_snapshot_negative_request_count.json": {
+      "keyword": "minimum",
+      "pointer": [
+        "owner_snapshots",
+        "D",
+        "request_count"
+      ],
+      "message_contains": "less than the minimum",
+      "message_type": "COC_RECOVERY_CUTOFF_BATCH"
+    },
+    "neg_snapshot_closed_world_extra_property.json": {
+      "keyword": "additionalProperties",
+      "pointer": [
+        "owner_snapshots",
+        "I"
+      ],
+      "message_contains": "owner_snapshot_ref",
+      "message_type": "COC_RECOVERY_CUTOFF_BATCH"
+    },
+    "neg_batch_missing_owner_snapshot_c.json": {
+      "keyword": "required",
+      "pointer": [
+        "owner_snapshots"
+      ],
+      "message_contains": "'C'",
+      "message_type": "COC_RECOVERY_CUTOFF_BATCH"
+    },
+    "neg_storage_resolution_outcome_not_in_enum.json": {
+      "keyword": "enum",
+      "pointer": [
+        "storage_resolution_outcome"
+      ],
+      "message_type": "JF10_STORAGE_PARTICIPANT_RESOLVED"
+    }
+  }
+}

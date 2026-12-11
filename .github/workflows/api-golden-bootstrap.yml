@@ -1,0 +1,120 @@
+name: API Golden Bootstrap
+
+# This workflow forcibly regenerates all API golden snapshots from the selected
+# source ref and uploads them as an artifact. Existing snapshots are overwritten,
+# so it also repairs drift, not just missing files.
+# It does not commit or submit changes. Persisting generated snapshots is handled
+# by the api-golden-refresh workflow or a manually created PR.
+#
+# The validation heredoc uses GitHub Actions' default bash -e shell.
+# YAML block-scalar indentation is stripped by YAML parsing, so the Python
+# source reaches the shell with its code starting at column zero.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git ref to regenerate all snapshots from"
+        required: true
+        default: main
+        type: string
+
+concurrency:
+  group: api-golden-bootstrap-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    name: bootstrap-api-golden-snapshots
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install pinned nightly toolchain
+        run: |
+          rustup toolchain install nightly-2026-11-30 \
+            --profile minimal \
+            --component rust-src
+
+      - name: Install cargo-public-api
+        run: cargo +stable install cargo-public-api --version 0.53.0 --locked
+
+      - name: Verify generator and snapshot toolchain
+        run: |
+          cargo +stable public-api --version
+          rustup run nightly-2026-11-30 rustc --version
+
+      - name: Run snapshot checker self-tests
+        run: python3 scripts/ci/public_api_snapshot.py --self-test
+
+      - name: Force-regenerate all API golden snapshots
+        run: python3 scripts/ci/public_api_snapshot.py --mode bootstrap
+
+      - name: Validate snapshot count and provenance headers
+        run: |
+          python3 - <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          snapshot_dir = Path("scripts/ci/api-snapshot")
+          files = sorted(snapshot_dir.glob("*__*.txt"))
+
+          expected_count = 26
+          if len(files) != expected_count:
+              print(
+                  f"ERROR: expected {expected_count} API snapshot files, "
+                  f"found {len(files)}",
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+
+          provenance_pattern = re.compile(
+              r"^# public-api-snapshot "
+              r"generator=0\.53\.0 "
+              r"rustc=rustc .+ "
+              r"target=x86_64-unknown-linux-gnu "
+              r"features=(default|all-features)$"
+          )
+
+          errors = []
+          for path in files:
+              try:
+                  with path.open("r", encoding="utf-8") as handle:
+                      first_line = handle.readline().rstrip("\r\n")
+              except (OSError, UnicodeError) as exc:
+                  errors.append(f"{path}: cannot read first line: {exc}")
+                  continue
+
+              if not provenance_pattern.fullmatch(first_line):
+                  errors.append(
+                      f"{path}: invalid provenance header: {first_line!r}"
+                  )
+
+          if errors:
+              for error in errors:
+                  print(f"ERROR: {error}", file=sys.stderr)
+              sys.exit(1)
+
+          print(
+              f"Validated {len(files)} API snapshot files "
+              "and all provenance headers."
+          )
+          PY
+
+      - name: Upload API golden snapshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-golden-snapshots
+          path: scripts/ci/api-snapshot/*__*.txt
+          retention-days: 14

@@ -1,0 +1,14 @@
+# RT evidence: rt_18_catalog_parity
+# target: crates/bmcp-server/tests/rt_18_catalog_parity.rs
+# command: cargo test -p bmcp-server --test rt_18_catalog_parity
+# commit: 8dbed4a101695a920e52304e11870348d7ab7af3
+# captured_at: 2026-12-03T09:56:35Z
+# exit_code: 0
+
+running 5 tests
+test rt_18_published_catalog_matches_the_pinned_contract ... ok
+test rt_18_unknown_and_phase2_tools_are_rejected_not_silently_dispatched ... ok
+test rt_18_return_shape_matches_the_published_output_envelope ... ok
+test rt_18_authz_parity_gates_every_identity_tool_fail_closed ... ok
+test rt_18_schema_dispatch_parity_rejects_arguments_the_schema_forbids ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

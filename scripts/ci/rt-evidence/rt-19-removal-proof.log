@@ -1,0 +1,10 @@
+﻿# RT-19 removal-proof + ratchet -- raw capture
+# command: python scripts/ci/test_rt_19_crate_layering.py
+# captured_at: 2026-12-03T09:35:52Z
+# exit_code: 0
+
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 2.624s
+
+OK

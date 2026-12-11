@@ -1,0 +1,4 @@
+[workspace]
+resolver = "2"
+members = ["crates/bmcp-server", "crates/memory-domain", "crates/memory-authorization", "crates/memory-storage", "crates/memory-storage-sqlite", "crates/memory-event-store", "crates/memory-event-store-sqlite", "crates/memory-store", "crates/memory-context", "crates/memory-compiler", "crates/memory-runtime", "crates/agent-integration", "crates/bmcp-protocol", "crates/brain-cli", "benchmarks/brain-bench"]
+exclude = ["AiMemoryBrain"]

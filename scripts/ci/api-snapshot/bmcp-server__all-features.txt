@@ -1,0 +1,1488 @@
+# public-api-snapshot generator=0.53.0 rustc=rustc 1.102.0-nightly (2be539647 2026-11-29) target=x86_64-unknown-linux-gnu features=all-features
+pub mod bmcp_server
+pub mod bmcp_server::composition
+pub struct bmcp_server::composition::ProductionMemoryReadComposition
+impl bmcp_server::composition::ProductionMemoryReadComposition
+pub fn bmcp_server::composition::ProductionMemoryReadComposition::handle_request(&self, &[u8], &[u8], &dyn bmcp_server::TransportAuthenticator) -> bmcp_server::RequestOutcome
+pub fn bmcp_server::composition::ProductionMemoryReadComposition::open(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<Self, bmcp_server::memory_read::MemoryReadPortError>
+impl core::marker::Forget for bmcp_server::composition::ProductionMemoryReadComposition
+impl !core::marker::Freeze for bmcp_server::composition::ProductionMemoryReadComposition
+impl core::marker::Move for bmcp_server::composition::ProductionMemoryReadComposition
+impl core::marker::Send for bmcp_server::composition::ProductionMemoryReadComposition
+impl core::marker::Sync for bmcp_server::composition::ProductionMemoryReadComposition
+impl core::marker::Unpin for bmcp_server::composition::ProductionMemoryReadComposition
+impl core::marker::UnsafeUnpin for bmcp_server::composition::ProductionMemoryReadComposition
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::composition::ProductionMemoryReadComposition
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::composition::ProductionMemoryReadComposition
+impl<T, U> core::convert::Into<U> for bmcp_server::composition::ProductionMemoryReadComposition where U: core::convert::From<T>
+pub fn bmcp_server::composition::ProductionMemoryReadComposition::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::composition::ProductionMemoryReadComposition where U: core::convert::Into<T>
+pub type bmcp_server::composition::ProductionMemoryReadComposition::Error = never
+pub fn bmcp_server::composition::ProductionMemoryReadComposition::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::composition::ProductionMemoryReadComposition where U: core::convert::TryFrom<T>
+pub type bmcp_server::composition::ProductionMemoryReadComposition::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::composition::ProductionMemoryReadComposition::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for bmcp_server::composition::ProductionMemoryReadComposition where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::composition::ProductionMemoryReadComposition::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::composition::ProductionMemoryReadComposition where T: ?core::marker::Sized
+pub fn bmcp_server::composition::ProductionMemoryReadComposition::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::composition::ProductionMemoryReadComposition where T: ?core::marker::Sized
+pub fn bmcp_server::composition::ProductionMemoryReadComposition::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for bmcp_server::composition::ProductionMemoryReadComposition
+pub fn bmcp_server::composition::ProductionMemoryReadComposition::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::composition::ProductionMemoryReadComposition
+pub type bmcp_server::composition::ProductionMemoryReadComposition::Output = T
+pub mod bmcp_server::memory_read
+pub enum bmcp_server::memory_read::ContentTrustDto
+pub bmcp_server::memory_read::ContentTrustDto::Rejected
+pub bmcp_server::memory_read::ContentTrustDto::Trusted
+pub bmcp_server::memory_read::ContentTrustDto::Unverified
+impl core::clone::Clone for bmcp_server::memory_read::ContentTrustDto
+pub fn bmcp_server::memory_read::ContentTrustDto::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::ContentTrustDto
+impl core::cmp::PartialEq for bmcp_server::memory_read::ContentTrustDto
+pub fn bmcp_server::memory_read::ContentTrustDto::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::ContentTrustDto
+pub fn bmcp_server::memory_read::ContentTrustDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_server::memory_read::ContentTrustDto
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::ContentTrustDto
+impl core::marker::Forget for bmcp_server::memory_read::ContentTrustDto
+impl core::marker::Freeze for bmcp_server::memory_read::ContentTrustDto
+impl core::marker::Move for bmcp_server::memory_read::ContentTrustDto
+impl core::marker::Send for bmcp_server::memory_read::ContentTrustDto
+impl core::marker::Sync for bmcp_server::memory_read::ContentTrustDto
+impl core::marker::Unpin for bmcp_server::memory_read::ContentTrustDto
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::ContentTrustDto
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::ContentTrustDto
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::ContentTrustDto
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::ContentTrustDto where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ContentTrustDto::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::ContentTrustDto where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::ContentTrustDto::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::ContentTrustDto where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::ContentTrustDto::Error = never
+pub fn bmcp_server::memory_read::ContentTrustDto::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::ContentTrustDto where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::ContentTrustDto::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::ContentTrustDto::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::ContentTrustDto where T: core::clone::Clone
+pub type bmcp_server::memory_read::ContentTrustDto::Owned = T
+pub fn bmcp_server::memory_read::ContentTrustDto::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::ContentTrustDto::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::ContentTrustDto where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ContentTrustDto::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::ContentTrustDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ContentTrustDto::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::ContentTrustDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ContentTrustDto::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::ContentTrustDto where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::ContentTrustDto::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::ContentTrustDto
+pub fn bmcp_server::memory_read::ContentTrustDto::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::ContentTrustDto
+pub type bmcp_server::memory_read::ContentTrustDto::Output = T
+pub enum bmcp_server::memory_read::MemoryReadPortError
+pub bmcp_server::memory_read::MemoryReadPortError::IntegrityFailure
+pub bmcp_server::memory_read::MemoryReadPortError::InvalidRequest
+pub bmcp_server::memory_read::MemoryReadPortError::NotFound
+pub bmcp_server::memory_read::MemoryReadPortError::Unauthorized
+pub bmcp_server::memory_read::MemoryReadPortError::Unavailable
+pub bmcp_server::memory_read::MemoryReadPortError::Unknown
+impl bmcp_server::memory_read::MemoryReadPortError
+pub const fn bmcp_server::memory_read::MemoryReadPortError::code(self) -> &'static str
+pub fn bmcp_server::memory_read::MemoryReadPortError::tool_error_text(self) -> alloc::string::String
+impl core::clone::Clone for bmcp_server::memory_read::MemoryReadPortError
+pub fn bmcp_server::memory_read::MemoryReadPortError::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::MemoryReadPortError
+impl core::cmp::PartialEq for bmcp_server::memory_read::MemoryReadPortError
+pub fn bmcp_server::memory_read::MemoryReadPortError::eq(&self, &Self) -> bool
+impl core::error::Error for bmcp_server::memory_read::MemoryReadPortError
+impl core::fmt::Debug for bmcp_server::memory_read::MemoryReadPortError
+pub fn bmcp_server::memory_read::MemoryReadPortError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for bmcp_server::memory_read::MemoryReadPortError
+pub fn bmcp_server::memory_read::MemoryReadPortError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_server::memory_read::MemoryReadPortError
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::MemoryReadPortError
+impl core::marker::Forget for bmcp_server::memory_read::MemoryReadPortError
+impl core::marker::Freeze for bmcp_server::memory_read::MemoryReadPortError
+impl core::marker::Move for bmcp_server::memory_read::MemoryReadPortError
+impl core::marker::Send for bmcp_server::memory_read::MemoryReadPortError
+impl core::marker::Sync for bmcp_server::memory_read::MemoryReadPortError
+impl core::marker::Unpin for bmcp_server::memory_read::MemoryReadPortError
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::MemoryReadPortError
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::MemoryReadPortError
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::MemoryReadPortError
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::MemoryReadPortError where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryReadPortError::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::MemoryReadPortError where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::MemoryReadPortError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::MemoryReadPortError where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::MemoryReadPortError::Error = never
+pub fn bmcp_server::memory_read::MemoryReadPortError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::MemoryReadPortError where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::MemoryReadPortError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::MemoryReadPortError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::MemoryReadPortError where T: core::clone::Clone
+pub type bmcp_server::memory_read::MemoryReadPortError::Owned = T
+pub fn bmcp_server::memory_read::MemoryReadPortError::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::MemoryReadPortError::to_owned(&self) -> T
+impl<T> alloc::string::ToString for bmcp_server::memory_read::MemoryReadPortError where T: core::fmt::Display + ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryReadPortError::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for bmcp_server::memory_read::MemoryReadPortError where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryReadPortError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::MemoryReadPortError where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryReadPortError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::MemoryReadPortError where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryReadPortError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::MemoryReadPortError where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::MemoryReadPortError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::MemoryReadPortError
+pub fn bmcp_server::memory_read::MemoryReadPortError::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::MemoryReadPortError
+pub type bmcp_server::memory_read::MemoryReadPortError::Output = T
+pub enum bmcp_server::memory_read::ProvenanceBindingKindDto
+pub bmcp_server::memory_read::ProvenanceBindingKindDto::Candidate
+pub bmcp_server::memory_read::ProvenanceBindingKindDto::Message
+impl core::clone::Clone for bmcp_server::memory_read::ProvenanceBindingKindDto
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::cmp::PartialEq for bmcp_server::memory_read::ProvenanceBindingKindDto
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::ProvenanceBindingKindDto
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::marker::Forget for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::marker::Freeze for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::marker::Move for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::marker::Send for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::marker::Sync for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::marker::Unpin for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::ProvenanceBindingKindDto where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::ProvenanceBindingKindDto where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::ProvenanceBindingKindDto where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::ProvenanceBindingKindDto::Error = never
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::ProvenanceBindingKindDto where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::ProvenanceBindingKindDto::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::ProvenanceBindingKindDto where T: core::clone::Clone
+pub type bmcp_server::memory_read::ProvenanceBindingKindDto::Owned = T
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::ProvenanceBindingKindDto where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::ProvenanceBindingKindDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::ProvenanceBindingKindDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::ProvenanceBindingKindDto where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::ProvenanceBindingKindDto::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::ProvenanceBindingKindDto
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::ProvenanceBindingKindDto
+pub type bmcp_server::memory_read::ProvenanceBindingKindDto::Output = T
+pub enum bmcp_server::memory_read::ProvenanceSourceLevelDto
+pub bmcp_server::memory_read::ProvenanceSourceLevelDto::AuthenticatedExternal
+pub bmcp_server::memory_read::ProvenanceSourceLevelDto::Local
+pub bmcp_server::memory_read::ProvenanceSourceLevelDto::UnauthenticatedExternal
+pub bmcp_server::memory_read::ProvenanceSourceLevelDto::Unknown
+impl core::clone::Clone for bmcp_server::memory_read::ProvenanceSourceLevelDto
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::cmp::PartialEq for bmcp_server::memory_read::ProvenanceSourceLevelDto
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::ProvenanceSourceLevelDto
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::marker::Forget for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::marker::Freeze for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::marker::Move for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::marker::Send for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::marker::Sync for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::marker::Unpin for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::ProvenanceSourceLevelDto where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::ProvenanceSourceLevelDto where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::ProvenanceSourceLevelDto where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::ProvenanceSourceLevelDto::Error = never
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::ProvenanceSourceLevelDto where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::ProvenanceSourceLevelDto::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::ProvenanceSourceLevelDto where T: core::clone::Clone
+pub type bmcp_server::memory_read::ProvenanceSourceLevelDto::Owned = T
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::ProvenanceSourceLevelDto where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::ProvenanceSourceLevelDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::ProvenanceSourceLevelDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::ProvenanceSourceLevelDto where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::ProvenanceSourceLevelDto::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::ProvenanceSourceLevelDto
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::ProvenanceSourceLevelDto
+pub type bmcp_server::memory_read::ProvenanceSourceLevelDto::Output = T
+pub enum bmcp_server::memory_read::ProvenanceVerificationStatusDto
+pub bmcp_server::memory_read::ProvenanceVerificationStatusDto::Invalid
+pub bmcp_server::memory_read::ProvenanceVerificationStatusDto::Unchecked
+pub bmcp_server::memory_read::ProvenanceVerificationStatusDto::Verified
+impl core::clone::Clone for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::cmp::PartialEq for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::marker::Forget for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::marker::Freeze for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::marker::Move for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::marker::Send for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::marker::Sync for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::marker::Unpin for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::ProvenanceVerificationStatusDto where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::ProvenanceVerificationStatusDto where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::ProvenanceVerificationStatusDto where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::ProvenanceVerificationStatusDto::Error = never
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::ProvenanceVerificationStatusDto where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::ProvenanceVerificationStatusDto::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::ProvenanceVerificationStatusDto where T: core::clone::Clone
+pub type bmcp_server::memory_read::ProvenanceVerificationStatusDto::Owned = T
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::ProvenanceVerificationStatusDto where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::ProvenanceVerificationStatusDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::ProvenanceVerificationStatusDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::ProvenanceVerificationStatusDto where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+pub type bmcp_server::memory_read::ProvenanceVerificationStatusDto::Output = T
+pub struct bmcp_server::memory_read::MemoryCandidateDto
+pub bmcp_server::memory_read::MemoryCandidateDto::candidate_id: alloc::string::String
+pub bmcp_server::memory_read::MemoryCandidateDto::provenance: bmcp_server::memory_read::ProvenanceRecordDto
+pub bmcp_server::memory_read::MemoryCandidateDto::taint: bmcp_server::memory_read::TaintSetDto
+pub bmcp_server::memory_read::MemoryCandidateDto::tenant_id: alloc::string::String
+pub bmcp_server::memory_read::MemoryCandidateDto::trust: bmcp_server::memory_read::ContentTrustDto
+impl core::clone::Clone for bmcp_server::memory_read::MemoryCandidateDto
+pub fn bmcp_server::memory_read::MemoryCandidateDto::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::MemoryCandidateDto
+impl core::cmp::PartialEq for bmcp_server::memory_read::MemoryCandidateDto
+pub fn bmcp_server::memory_read::MemoryCandidateDto::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::MemoryCandidateDto
+pub fn bmcp_server::memory_read::MemoryCandidateDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::MemoryCandidateDto
+impl core::marker::Forget for bmcp_server::memory_read::MemoryCandidateDto
+impl core::marker::Freeze for bmcp_server::memory_read::MemoryCandidateDto
+impl core::marker::Move for bmcp_server::memory_read::MemoryCandidateDto
+impl core::marker::Send for bmcp_server::memory_read::MemoryCandidateDto
+impl core::marker::Sync for bmcp_server::memory_read::MemoryCandidateDto
+impl core::marker::Unpin for bmcp_server::memory_read::MemoryCandidateDto
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::MemoryCandidateDto
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::MemoryCandidateDto
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::MemoryCandidateDto
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::MemoryCandidateDto where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryCandidateDto::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::MemoryCandidateDto where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::MemoryCandidateDto::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::MemoryCandidateDto where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::MemoryCandidateDto::Error = never
+pub fn bmcp_server::memory_read::MemoryCandidateDto::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::MemoryCandidateDto where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::MemoryCandidateDto::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::MemoryCandidateDto::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::MemoryCandidateDto where T: core::clone::Clone
+pub type bmcp_server::memory_read::MemoryCandidateDto::Owned = T
+pub fn bmcp_server::memory_read::MemoryCandidateDto::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::MemoryCandidateDto::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::MemoryCandidateDto where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryCandidateDto::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::MemoryCandidateDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryCandidateDto::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::MemoryCandidateDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryCandidateDto::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::MemoryCandidateDto where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::MemoryCandidateDto::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::MemoryCandidateDto
+pub fn bmcp_server::memory_read::MemoryCandidateDto::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::MemoryCandidateDto
+pub type bmcp_server::memory_read::MemoryCandidateDto::Output = T
+pub struct bmcp_server::memory_read::ProvenanceRecordDto
+pub bmcp_server::memory_read::ProvenanceRecordDto::binding_id: alloc::string::String
+pub bmcp_server::memory_read::ProvenanceRecordDto::binding_kind: bmcp_server::memory_read::ProvenanceBindingKindDto
+pub bmcp_server::memory_read::ProvenanceRecordDto::signature_ref: core::option::Option<alloc::string::String>
+pub bmcp_server::memory_read::ProvenanceRecordDto::signature_status: bmcp_server::memory_read::ProvenanceVerificationStatusDto
+pub bmcp_server::memory_read::ProvenanceRecordDto::source_level: bmcp_server::memory_read::ProvenanceSourceLevelDto
+pub bmcp_server::memory_read::ProvenanceRecordDto::source_subject: alloc::string::String
+impl core::clone::Clone for bmcp_server::memory_read::ProvenanceRecordDto
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::cmp::PartialEq for bmcp_server::memory_read::ProvenanceRecordDto
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::ProvenanceRecordDto
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::marker::Forget for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::marker::Freeze for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::marker::Move for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::marker::Send for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::marker::Sync for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::marker::Unpin for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::ProvenanceRecordDto
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::ProvenanceRecordDto where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::ProvenanceRecordDto where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::ProvenanceRecordDto where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::ProvenanceRecordDto::Error = never
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::ProvenanceRecordDto where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::ProvenanceRecordDto::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::ProvenanceRecordDto where T: core::clone::Clone
+pub type bmcp_server::memory_read::ProvenanceRecordDto::Owned = T
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::ProvenanceRecordDto where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::ProvenanceRecordDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::ProvenanceRecordDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::ProvenanceRecordDto where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::ProvenanceRecordDto::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::ProvenanceRecordDto
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::ProvenanceRecordDto
+pub type bmcp_server::memory_read::ProvenanceRecordDto::Output = T
+pub struct bmcp_server::memory_read::ReadVerifiedRequest
+pub bmcp_server::memory_read::ReadVerifiedRequest::candidate_id: alloc::string::String
+pub bmcp_server::memory_read::ReadVerifiedRequest::principal_id: alloc::string::String
+pub bmcp_server::memory_read::ReadVerifiedRequest::tenant_id: alloc::string::String
+impl core::clone::Clone for bmcp_server::memory_read::ReadVerifiedRequest
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::cmp::PartialEq for bmcp_server::memory_read::ReadVerifiedRequest
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::ReadVerifiedRequest
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::marker::Forget for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::marker::Freeze for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::marker::Move for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::marker::Send for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::marker::Sync for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::marker::Unpin for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::ReadVerifiedRequest
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::ReadVerifiedRequest where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::ReadVerifiedRequest where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::ReadVerifiedRequest where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::ReadVerifiedRequest::Error = never
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::ReadVerifiedRequest where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::ReadVerifiedRequest::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::ReadVerifiedRequest where T: core::clone::Clone
+pub type bmcp_server::memory_read::ReadVerifiedRequest::Owned = T
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::ReadVerifiedRequest where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::ReadVerifiedRequest where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::ReadVerifiedRequest where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::ReadVerifiedRequest where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::ReadVerifiedRequest::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::ReadVerifiedRequest
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::ReadVerifiedRequest
+pub type bmcp_server::memory_read::ReadVerifiedRequest::Output = T
+pub struct bmcp_server::memory_read::ReadVerifiedResponse
+pub bmcp_server::memory_read::ReadVerifiedResponse::candidate_id: alloc::string::String
+pub bmcp_server::memory_read::ReadVerifiedResponse::content: alloc::string::String
+pub bmcp_server::memory_read::ReadVerifiedResponse::provenance: bmcp_server::memory_read::ProvenanceRecordDto
+pub bmcp_server::memory_read::ReadVerifiedResponse::taint: bmcp_server::memory_read::TaintSetDto
+pub bmcp_server::memory_read::ReadVerifiedResponse::tenant_id: alloc::string::String
+pub bmcp_server::memory_read::ReadVerifiedResponse::trust: bmcp_server::memory_read::ContentTrustDto
+impl core::clone::Clone for bmcp_server::memory_read::ReadVerifiedResponse
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::cmp::PartialEq for bmcp_server::memory_read::ReadVerifiedResponse
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::ReadVerifiedResponse
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::marker::Forget for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::marker::Freeze for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::marker::Move for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::marker::Send for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::marker::Sync for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::marker::Unpin for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::ReadVerifiedResponse
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::ReadVerifiedResponse where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::ReadVerifiedResponse where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::ReadVerifiedResponse where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::ReadVerifiedResponse::Error = never
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::ReadVerifiedResponse where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::ReadVerifiedResponse::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::ReadVerifiedResponse where T: core::clone::Clone
+pub type bmcp_server::memory_read::ReadVerifiedResponse::Owned = T
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::ReadVerifiedResponse where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::ReadVerifiedResponse where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::ReadVerifiedResponse where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::ReadVerifiedResponse where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::ReadVerifiedResponse::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::ReadVerifiedResponse
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::ReadVerifiedResponse
+pub type bmcp_server::memory_read::ReadVerifiedResponse::Output = T
+pub struct bmcp_server::memory_read::SearchCandidatesRequest
+pub bmcp_server::memory_read::SearchCandidatesRequest::limit: u32
+pub bmcp_server::memory_read::SearchCandidatesRequest::principal_id: alloc::string::String
+pub bmcp_server::memory_read::SearchCandidatesRequest::query: alloc::string::String
+pub bmcp_server::memory_read::SearchCandidatesRequest::tenant_id: alloc::string::String
+impl core::clone::Clone for bmcp_server::memory_read::SearchCandidatesRequest
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::cmp::PartialEq for bmcp_server::memory_read::SearchCandidatesRequest
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::SearchCandidatesRequest
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::marker::Forget for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::marker::Freeze for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::marker::Move for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::marker::Send for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::marker::Sync for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::marker::Unpin for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::SearchCandidatesRequest
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::SearchCandidatesRequest where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::SearchCandidatesRequest where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::SearchCandidatesRequest where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::SearchCandidatesRequest::Error = never
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::SearchCandidatesRequest where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::SearchCandidatesRequest::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::SearchCandidatesRequest where T: core::clone::Clone
+pub type bmcp_server::memory_read::SearchCandidatesRequest::Owned = T
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::SearchCandidatesRequest where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::SearchCandidatesRequest where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::SearchCandidatesRequest where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::SearchCandidatesRequest where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::SearchCandidatesRequest::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::SearchCandidatesRequest
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::SearchCandidatesRequest
+pub type bmcp_server::memory_read::SearchCandidatesRequest::Output = T
+pub struct bmcp_server::memory_read::SearchCandidatesResponse
+pub bmcp_server::memory_read::SearchCandidatesResponse::candidates: alloc::vec::Vec<bmcp_server::memory_read::MemoryCandidateDto>
+impl core::clone::Clone for bmcp_server::memory_read::SearchCandidatesResponse
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::cmp::PartialEq for bmcp_server::memory_read::SearchCandidatesResponse
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::SearchCandidatesResponse
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::marker::Forget for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::marker::Freeze for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::marker::Move for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::marker::Send for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::marker::Sync for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::marker::Unpin for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::SearchCandidatesResponse
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::SearchCandidatesResponse where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::SearchCandidatesResponse where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::SearchCandidatesResponse where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::SearchCandidatesResponse::Error = never
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::SearchCandidatesResponse where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::SearchCandidatesResponse::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::SearchCandidatesResponse where T: core::clone::Clone
+pub type bmcp_server::memory_read::SearchCandidatesResponse::Owned = T
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::SearchCandidatesResponse where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::SearchCandidatesResponse where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::SearchCandidatesResponse where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::SearchCandidatesResponse where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::SearchCandidatesResponse::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::SearchCandidatesResponse
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::SearchCandidatesResponse
+pub type bmcp_server::memory_read::SearchCandidatesResponse::Output = T
+pub struct bmcp_server::memory_read::TaintSetDto
+impl bmcp_server::memory_read::TaintSetDto
+pub const fn bmcp_server::memory_read::TaintSetDto::derived_from_untrusted(self) -> bool
+pub const fn bmcp_server::memory_read::TaintSetDto::from_bits(bool, bool) -> Self
+pub const fn bmcp_server::memory_read::TaintSetDto::untrusted_source(self) -> bool
+impl core::clone::Clone for bmcp_server::memory_read::TaintSetDto
+pub fn bmcp_server::memory_read::TaintSetDto::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::TaintSetDto
+impl core::cmp::PartialEq for bmcp_server::memory_read::TaintSetDto
+pub fn bmcp_server::memory_read::TaintSetDto::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::TaintSetDto
+pub fn bmcp_server::memory_read::TaintSetDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_server::memory_read::TaintSetDto
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::TaintSetDto
+impl core::marker::Forget for bmcp_server::memory_read::TaintSetDto
+impl core::marker::Freeze for bmcp_server::memory_read::TaintSetDto
+impl core::marker::Move for bmcp_server::memory_read::TaintSetDto
+impl core::marker::Send for bmcp_server::memory_read::TaintSetDto
+impl core::marker::Sync for bmcp_server::memory_read::TaintSetDto
+impl core::marker::Unpin for bmcp_server::memory_read::TaintSetDto
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::TaintSetDto
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::TaintSetDto
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::TaintSetDto
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::TaintSetDto where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::TaintSetDto::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::TaintSetDto where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::TaintSetDto::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::TaintSetDto where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::TaintSetDto::Error = never
+pub fn bmcp_server::memory_read::TaintSetDto::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::TaintSetDto where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::TaintSetDto::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::TaintSetDto::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::TaintSetDto where T: core::clone::Clone
+pub type bmcp_server::memory_read::TaintSetDto::Owned = T
+pub fn bmcp_server::memory_read::TaintSetDto::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::TaintSetDto::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::TaintSetDto where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::TaintSetDto::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::TaintSetDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::TaintSetDto::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::TaintSetDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::TaintSetDto::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::TaintSetDto where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::TaintSetDto::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::TaintSetDto
+pub fn bmcp_server::memory_read::TaintSetDto::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::TaintSetDto
+pub type bmcp_server::memory_read::TaintSetDto::Output = T
+pub trait bmcp_server::memory_read::MemoryReadPort: core::marker::Send + core::marker::Sync
+pub fn bmcp_server::memory_read::MemoryReadPort::read_verified(&self, bmcp_server::memory_read::ReadVerifiedRequest) -> core::result::Result<bmcp_server::memory_read::ReadVerifiedResponse, bmcp_server::memory_read::MemoryReadPortError>
+pub fn bmcp_server::memory_read::MemoryReadPort::search_candidates(&self, bmcp_server::memory_read::SearchCandidatesRequest) -> core::result::Result<bmcp_server::memory_read::SearchCandidatesResponse, bmcp_server::memory_read::MemoryReadPortError>
+pub enum bmcp_server::ContentTrustDto
+pub bmcp_server::ContentTrustDto::Rejected
+pub bmcp_server::ContentTrustDto::Trusted
+pub bmcp_server::ContentTrustDto::Unverified
+impl core::clone::Clone for bmcp_server::memory_read::ContentTrustDto
+pub fn bmcp_server::memory_read::ContentTrustDto::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::ContentTrustDto
+impl core::cmp::PartialEq for bmcp_server::memory_read::ContentTrustDto
+pub fn bmcp_server::memory_read::ContentTrustDto::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::ContentTrustDto
+pub fn bmcp_server::memory_read::ContentTrustDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_server::memory_read::ContentTrustDto
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::ContentTrustDto
+impl core::marker::Forget for bmcp_server::memory_read::ContentTrustDto
+impl core::marker::Freeze for bmcp_server::memory_read::ContentTrustDto
+impl core::marker::Move for bmcp_server::memory_read::ContentTrustDto
+impl core::marker::Send for bmcp_server::memory_read::ContentTrustDto
+impl core::marker::Sync for bmcp_server::memory_read::ContentTrustDto
+impl core::marker::Unpin for bmcp_server::memory_read::ContentTrustDto
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::ContentTrustDto
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::ContentTrustDto
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::ContentTrustDto
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::ContentTrustDto where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ContentTrustDto::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::ContentTrustDto where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::ContentTrustDto::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::ContentTrustDto where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::ContentTrustDto::Error = never
+pub fn bmcp_server::memory_read::ContentTrustDto::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::ContentTrustDto where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::ContentTrustDto::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::ContentTrustDto::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::ContentTrustDto where T: core::clone::Clone
+pub type bmcp_server::memory_read::ContentTrustDto::Owned = T
+pub fn bmcp_server::memory_read::ContentTrustDto::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::ContentTrustDto::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::ContentTrustDto where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ContentTrustDto::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::ContentTrustDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ContentTrustDto::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::ContentTrustDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ContentTrustDto::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::ContentTrustDto where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::ContentTrustDto::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::ContentTrustDto
+pub fn bmcp_server::memory_read::ContentTrustDto::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::ContentTrustDto
+pub type bmcp_server::memory_read::ContentTrustDto::Output = T
+pub enum bmcp_server::MemoryReadPortError
+pub bmcp_server::MemoryReadPortError::IntegrityFailure
+pub bmcp_server::MemoryReadPortError::InvalidRequest
+pub bmcp_server::MemoryReadPortError::NotFound
+pub bmcp_server::MemoryReadPortError::Unauthorized
+pub bmcp_server::MemoryReadPortError::Unavailable
+pub bmcp_server::MemoryReadPortError::Unknown
+impl bmcp_server::memory_read::MemoryReadPortError
+pub const fn bmcp_server::memory_read::MemoryReadPortError::code(self) -> &'static str
+pub fn bmcp_server::memory_read::MemoryReadPortError::tool_error_text(self) -> alloc::string::String
+impl core::clone::Clone for bmcp_server::memory_read::MemoryReadPortError
+pub fn bmcp_server::memory_read::MemoryReadPortError::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::MemoryReadPortError
+impl core::cmp::PartialEq for bmcp_server::memory_read::MemoryReadPortError
+pub fn bmcp_server::memory_read::MemoryReadPortError::eq(&self, &Self) -> bool
+impl core::error::Error for bmcp_server::memory_read::MemoryReadPortError
+impl core::fmt::Debug for bmcp_server::memory_read::MemoryReadPortError
+pub fn bmcp_server::memory_read::MemoryReadPortError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for bmcp_server::memory_read::MemoryReadPortError
+pub fn bmcp_server::memory_read::MemoryReadPortError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_server::memory_read::MemoryReadPortError
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::MemoryReadPortError
+impl core::marker::Forget for bmcp_server::memory_read::MemoryReadPortError
+impl core::marker::Freeze for bmcp_server::memory_read::MemoryReadPortError
+impl core::marker::Move for bmcp_server::memory_read::MemoryReadPortError
+impl core::marker::Send for bmcp_server::memory_read::MemoryReadPortError
+impl core::marker::Sync for bmcp_server::memory_read::MemoryReadPortError
+impl core::marker::Unpin for bmcp_server::memory_read::MemoryReadPortError
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::MemoryReadPortError
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::MemoryReadPortError
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::MemoryReadPortError
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::MemoryReadPortError where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryReadPortError::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::MemoryReadPortError where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::MemoryReadPortError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::MemoryReadPortError where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::MemoryReadPortError::Error = never
+pub fn bmcp_server::memory_read::MemoryReadPortError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::MemoryReadPortError where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::MemoryReadPortError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::MemoryReadPortError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::MemoryReadPortError where T: core::clone::Clone
+pub type bmcp_server::memory_read::MemoryReadPortError::Owned = T
+pub fn bmcp_server::memory_read::MemoryReadPortError::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::MemoryReadPortError::to_owned(&self) -> T
+impl<T> alloc::string::ToString for bmcp_server::memory_read::MemoryReadPortError where T: core::fmt::Display + ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryReadPortError::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for bmcp_server::memory_read::MemoryReadPortError where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryReadPortError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::MemoryReadPortError where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryReadPortError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::MemoryReadPortError where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryReadPortError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::MemoryReadPortError where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::MemoryReadPortError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::MemoryReadPortError
+pub fn bmcp_server::memory_read::MemoryReadPortError::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::MemoryReadPortError
+pub type bmcp_server::memory_read::MemoryReadPortError::Output = T
+pub enum bmcp_server::ProvenanceBindingKindDto
+pub bmcp_server::ProvenanceBindingKindDto::Candidate
+pub bmcp_server::ProvenanceBindingKindDto::Message
+impl core::clone::Clone for bmcp_server::memory_read::ProvenanceBindingKindDto
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::cmp::PartialEq for bmcp_server::memory_read::ProvenanceBindingKindDto
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::ProvenanceBindingKindDto
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::marker::Forget for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::marker::Freeze for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::marker::Move for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::marker::Send for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::marker::Sync for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::marker::Unpin for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::ProvenanceBindingKindDto
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::ProvenanceBindingKindDto where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::ProvenanceBindingKindDto where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::ProvenanceBindingKindDto where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::ProvenanceBindingKindDto::Error = never
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::ProvenanceBindingKindDto where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::ProvenanceBindingKindDto::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::ProvenanceBindingKindDto where T: core::clone::Clone
+pub type bmcp_server::memory_read::ProvenanceBindingKindDto::Owned = T
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::ProvenanceBindingKindDto where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::ProvenanceBindingKindDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::ProvenanceBindingKindDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::ProvenanceBindingKindDto where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::ProvenanceBindingKindDto::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::ProvenanceBindingKindDto
+pub fn bmcp_server::memory_read::ProvenanceBindingKindDto::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::ProvenanceBindingKindDto
+pub type bmcp_server::memory_read::ProvenanceBindingKindDto::Output = T
+pub enum bmcp_server::ProvenanceSourceLevelDto
+pub bmcp_server::ProvenanceSourceLevelDto::AuthenticatedExternal
+pub bmcp_server::ProvenanceSourceLevelDto::Local
+pub bmcp_server::ProvenanceSourceLevelDto::UnauthenticatedExternal
+pub bmcp_server::ProvenanceSourceLevelDto::Unknown
+impl core::clone::Clone for bmcp_server::memory_read::ProvenanceSourceLevelDto
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::cmp::PartialEq for bmcp_server::memory_read::ProvenanceSourceLevelDto
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::ProvenanceSourceLevelDto
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::marker::Forget for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::marker::Freeze for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::marker::Move for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::marker::Send for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::marker::Sync for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::marker::Unpin for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::ProvenanceSourceLevelDto
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::ProvenanceSourceLevelDto where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::ProvenanceSourceLevelDto where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::ProvenanceSourceLevelDto where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::ProvenanceSourceLevelDto::Error = never
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::ProvenanceSourceLevelDto where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::ProvenanceSourceLevelDto::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::ProvenanceSourceLevelDto where T: core::clone::Clone
+pub type bmcp_server::memory_read::ProvenanceSourceLevelDto::Owned = T
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::ProvenanceSourceLevelDto where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::ProvenanceSourceLevelDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::ProvenanceSourceLevelDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::ProvenanceSourceLevelDto where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::ProvenanceSourceLevelDto::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::ProvenanceSourceLevelDto
+pub fn bmcp_server::memory_read::ProvenanceSourceLevelDto::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::ProvenanceSourceLevelDto
+pub type bmcp_server::memory_read::ProvenanceSourceLevelDto::Output = T
+pub enum bmcp_server::ProvenanceVerificationStatusDto
+pub bmcp_server::ProvenanceVerificationStatusDto::Invalid
+pub bmcp_server::ProvenanceVerificationStatusDto::Unchecked
+pub bmcp_server::ProvenanceVerificationStatusDto::Verified
+impl core::clone::Clone for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::cmp::PartialEq for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::marker::Forget for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::marker::Freeze for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::marker::Move for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::marker::Send for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::marker::Sync for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::marker::Unpin for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::ProvenanceVerificationStatusDto where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::ProvenanceVerificationStatusDto where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::ProvenanceVerificationStatusDto where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::ProvenanceVerificationStatusDto::Error = never
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::ProvenanceVerificationStatusDto where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::ProvenanceVerificationStatusDto::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::ProvenanceVerificationStatusDto where T: core::clone::Clone
+pub type bmcp_server::memory_read::ProvenanceVerificationStatusDto::Owned = T
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::ProvenanceVerificationStatusDto where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::ProvenanceVerificationStatusDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::ProvenanceVerificationStatusDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::ProvenanceVerificationStatusDto where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+pub fn bmcp_server::memory_read::ProvenanceVerificationStatusDto::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::ProvenanceVerificationStatusDto
+pub type bmcp_server::memory_read::ProvenanceVerificationStatusDto::Output = T
+pub enum bmcp_server::RequestOutcome
+pub bmcp_server::RequestOutcome::Rejected
+pub bmcp_server::RequestOutcome::Rejected::reason: alloc::string::String
+pub bmcp_server::RequestOutcome::Responded
+pub bmcp_server::RequestOutcome::Responded::body: alloc::string::String
+pub bmcp_server::RequestOutcome::Unknown
+pub bmcp_server::RequestOutcome::Unknown::reason: alloc::string::String
+impl core::cmp::Eq for bmcp_server::RequestOutcome
+impl core::cmp::PartialEq for bmcp_server::RequestOutcome
+pub fn bmcp_server::RequestOutcome::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::RequestOutcome
+pub fn bmcp_server::RequestOutcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_server::RequestOutcome
+impl core::marker::Forget for bmcp_server::RequestOutcome
+impl core::marker::Freeze for bmcp_server::RequestOutcome
+impl core::marker::Move for bmcp_server::RequestOutcome
+impl core::marker::Send for bmcp_server::RequestOutcome
+impl core::marker::Sync for bmcp_server::RequestOutcome
+impl core::marker::Unpin for bmcp_server::RequestOutcome
+impl core::marker::UnsafeUnpin for bmcp_server::RequestOutcome
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::RequestOutcome
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::RequestOutcome
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::RequestOutcome where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::RequestOutcome::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::RequestOutcome where U: core::convert::From<T>
+pub fn bmcp_server::RequestOutcome::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::RequestOutcome where U: core::convert::Into<T>
+pub type bmcp_server::RequestOutcome::Error = never
+pub fn bmcp_server::RequestOutcome::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::RequestOutcome where U: core::convert::TryFrom<T>
+pub type bmcp_server::RequestOutcome::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::RequestOutcome::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for bmcp_server::RequestOutcome where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::RequestOutcome::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::RequestOutcome where T: ?core::marker::Sized
+pub fn bmcp_server::RequestOutcome::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::RequestOutcome where T: ?core::marker::Sized
+pub fn bmcp_server::RequestOutcome::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for bmcp_server::RequestOutcome
+pub fn bmcp_server::RequestOutcome::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::RequestOutcome
+pub type bmcp_server::RequestOutcome::Output = T
+pub enum bmcp_server::StartError
+pub bmcp_server::StartError::Bind
+pub bmcp_server::StartError::Bind::addr: alloc::string::String
+pub bmcp_server::StartError::Bind::source: core::io::error::Error
+pub bmcp_server::StartError::Io(core::io::error::Error)
+impl core::error::Error for bmcp_server::StartError
+pub fn bmcp_server::StartError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for bmcp_server::StartError
+pub fn bmcp_server::StartError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for bmcp_server::StartError
+pub fn bmcp_server::StartError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for bmcp_server::StartError
+impl core::marker::Freeze for bmcp_server::StartError
+impl core::marker::Move for bmcp_server::StartError
+impl core::marker::Send for bmcp_server::StartError
+impl core::marker::Sync for bmcp_server::StartError
+impl core::marker::Unpin for bmcp_server::StartError
+impl core::marker::UnsafeUnpin for bmcp_server::StartError
+impl !core::panic::unwind_safe::RefUnwindSafe for bmcp_server::StartError
+impl !core::panic::unwind_safe::UnwindSafe for bmcp_server::StartError
+impl<T, U> core::convert::Into<U> for bmcp_server::StartError where U: core::convert::From<T>
+pub fn bmcp_server::StartError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::StartError where U: core::convert::Into<T>
+pub type bmcp_server::StartError::Error = never
+pub fn bmcp_server::StartError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::StartError where U: core::convert::TryFrom<T>
+pub type bmcp_server::StartError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::StartError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::string::ToString for bmcp_server::StartError where T: core::fmt::Display + ?core::marker::Sized
+pub fn bmcp_server::StartError::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for bmcp_server::StartError where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::StartError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::StartError where T: ?core::marker::Sized
+pub fn bmcp_server::StartError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::StartError where T: ?core::marker::Sized
+pub fn bmcp_server::StartError::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for bmcp_server::StartError
+pub fn bmcp_server::StartError::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::StartError
+pub type bmcp_server::StartError::Output = T
+pub enum bmcp_server::TransportAuthenticationError
+pub bmcp_server::TransportAuthenticationError::InvalidCredential
+pub bmcp_server::TransportAuthenticationError::InvalidIdentity
+pub bmcp_server::TransportAuthenticationError::MissingCredential
+pub bmcp_server::TransportAuthenticationError::Unavailable
+impl core::clone::Clone for bmcp_server::TransportAuthenticationError
+pub fn bmcp_server::TransportAuthenticationError::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::TransportAuthenticationError
+impl core::cmp::PartialEq for bmcp_server::TransportAuthenticationError
+pub fn bmcp_server::TransportAuthenticationError::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::TransportAuthenticationError
+pub fn bmcp_server::TransportAuthenticationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_server::TransportAuthenticationError
+impl core::marker::StructuralPartialEq for bmcp_server::TransportAuthenticationError
+impl core::marker::Forget for bmcp_server::TransportAuthenticationError
+impl core::marker::Freeze for bmcp_server::TransportAuthenticationError
+impl core::marker::Move for bmcp_server::TransportAuthenticationError
+impl core::marker::Send for bmcp_server::TransportAuthenticationError
+impl core::marker::Sync for bmcp_server::TransportAuthenticationError
+impl core::marker::Unpin for bmcp_server::TransportAuthenticationError
+impl core::marker::UnsafeUnpin for bmcp_server::TransportAuthenticationError
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::TransportAuthenticationError
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::TransportAuthenticationError
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::TransportAuthenticationError where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::TransportAuthenticationError::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::TransportAuthenticationError where U: core::convert::From<T>
+pub fn bmcp_server::TransportAuthenticationError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::TransportAuthenticationError where U: core::convert::Into<T>
+pub type bmcp_server::TransportAuthenticationError::Error = never
+pub fn bmcp_server::TransportAuthenticationError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::TransportAuthenticationError where U: core::convert::TryFrom<T>
+pub type bmcp_server::TransportAuthenticationError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::TransportAuthenticationError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::TransportAuthenticationError where T: core::clone::Clone
+pub type bmcp_server::TransportAuthenticationError::Owned = T
+pub fn bmcp_server::TransportAuthenticationError::clone_into(&self, &mut T)
+pub fn bmcp_server::TransportAuthenticationError::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::TransportAuthenticationError where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::TransportAuthenticationError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::TransportAuthenticationError where T: ?core::marker::Sized
+pub fn bmcp_server::TransportAuthenticationError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::TransportAuthenticationError where T: ?core::marker::Sized
+pub fn bmcp_server::TransportAuthenticationError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::TransportAuthenticationError where T: core::clone::Clone
+pub unsafe fn bmcp_server::TransportAuthenticationError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::TransportAuthenticationError
+pub fn bmcp_server::TransportAuthenticationError::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::TransportAuthenticationError
+pub type bmcp_server::TransportAuthenticationError::Output = T
+pub struct bmcp_server::AuthenticatedTransportIdentity
+pub bmcp_server::AuthenticatedTransportIdentity::capabilities: alloc::collections::btree::set::BTreeSet<alloc::string::String>
+pub bmcp_server::AuthenticatedTransportIdentity::principal_class: alloc::string::String
+pub bmcp_server::AuthenticatedTransportIdentity::principal_id: alloc::string::String
+pub bmcp_server::AuthenticatedTransportIdentity::scopes: alloc::collections::btree::set::BTreeSet<alloc::string::String>
+pub bmcp_server::AuthenticatedTransportIdentity::tenant_id: alloc::string::String
+impl bmcp_server::AuthenticatedTransportIdentity
+pub fn bmcp_server::AuthenticatedTransportIdentity::from_verified_claims(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::iter::traits::collect::IntoIterator<Item = alloc::string::String>, impl core::iter::traits::collect::IntoIterator<Item = alloc::string::String>) -> core::result::Result<Self, bmcp_server::TransportAuthenticationError>
+impl core::clone::Clone for bmcp_server::AuthenticatedTransportIdentity
+pub fn bmcp_server::AuthenticatedTransportIdentity::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::AuthenticatedTransportIdentity
+impl core::cmp::PartialEq for bmcp_server::AuthenticatedTransportIdentity
+pub fn bmcp_server::AuthenticatedTransportIdentity::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::AuthenticatedTransportIdentity
+pub fn bmcp_server::AuthenticatedTransportIdentity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_server::AuthenticatedTransportIdentity
+impl core::marker::Forget for bmcp_server::AuthenticatedTransportIdentity
+impl core::marker::Freeze for bmcp_server::AuthenticatedTransportIdentity
+impl core::marker::Move for bmcp_server::AuthenticatedTransportIdentity
+impl core::marker::Send for bmcp_server::AuthenticatedTransportIdentity
+impl core::marker::Sync for bmcp_server::AuthenticatedTransportIdentity
+impl core::marker::Unpin for bmcp_server::AuthenticatedTransportIdentity
+impl core::marker::UnsafeUnpin for bmcp_server::AuthenticatedTransportIdentity
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::AuthenticatedTransportIdentity
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::AuthenticatedTransportIdentity
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::AuthenticatedTransportIdentity where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::AuthenticatedTransportIdentity::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::AuthenticatedTransportIdentity where U: core::convert::From<T>
+pub fn bmcp_server::AuthenticatedTransportIdentity::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::AuthenticatedTransportIdentity where U: core::convert::Into<T>
+pub type bmcp_server::AuthenticatedTransportIdentity::Error = never
+pub fn bmcp_server::AuthenticatedTransportIdentity::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::AuthenticatedTransportIdentity where U: core::convert::TryFrom<T>
+pub type bmcp_server::AuthenticatedTransportIdentity::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::AuthenticatedTransportIdentity::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::AuthenticatedTransportIdentity where T: core::clone::Clone
+pub type bmcp_server::AuthenticatedTransportIdentity::Owned = T
+pub fn bmcp_server::AuthenticatedTransportIdentity::clone_into(&self, &mut T)
+pub fn bmcp_server::AuthenticatedTransportIdentity::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::AuthenticatedTransportIdentity where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::AuthenticatedTransportIdentity::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::AuthenticatedTransportIdentity where T: ?core::marker::Sized
+pub fn bmcp_server::AuthenticatedTransportIdentity::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::AuthenticatedTransportIdentity where T: ?core::marker::Sized
+pub fn bmcp_server::AuthenticatedTransportIdentity::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::AuthenticatedTransportIdentity where T: core::clone::Clone
+pub unsafe fn bmcp_server::AuthenticatedTransportIdentity::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::AuthenticatedTransportIdentity
+pub fn bmcp_server::AuthenticatedTransportIdentity::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::AuthenticatedTransportIdentity
+pub type bmcp_server::AuthenticatedTransportIdentity::Output = T
+pub struct bmcp_server::MemoryCandidateDto
+pub bmcp_server::MemoryCandidateDto::candidate_id: alloc::string::String
+pub bmcp_server::MemoryCandidateDto::provenance: bmcp_server::memory_read::ProvenanceRecordDto
+pub bmcp_server::MemoryCandidateDto::taint: bmcp_server::memory_read::TaintSetDto
+pub bmcp_server::MemoryCandidateDto::tenant_id: alloc::string::String
+pub bmcp_server::MemoryCandidateDto::trust: bmcp_server::memory_read::ContentTrustDto
+impl core::clone::Clone for bmcp_server::memory_read::MemoryCandidateDto
+pub fn bmcp_server::memory_read::MemoryCandidateDto::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::MemoryCandidateDto
+impl core::cmp::PartialEq for bmcp_server::memory_read::MemoryCandidateDto
+pub fn bmcp_server::memory_read::MemoryCandidateDto::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::MemoryCandidateDto
+pub fn bmcp_server::memory_read::MemoryCandidateDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::MemoryCandidateDto
+impl core::marker::Forget for bmcp_server::memory_read::MemoryCandidateDto
+impl core::marker::Freeze for bmcp_server::memory_read::MemoryCandidateDto
+impl core::marker::Move for bmcp_server::memory_read::MemoryCandidateDto
+impl core::marker::Send for bmcp_server::memory_read::MemoryCandidateDto
+impl core::marker::Sync for bmcp_server::memory_read::MemoryCandidateDto
+impl core::marker::Unpin for bmcp_server::memory_read::MemoryCandidateDto
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::MemoryCandidateDto
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::MemoryCandidateDto
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::MemoryCandidateDto
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::MemoryCandidateDto where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryCandidateDto::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::MemoryCandidateDto where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::MemoryCandidateDto::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::MemoryCandidateDto where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::MemoryCandidateDto::Error = never
+pub fn bmcp_server::memory_read::MemoryCandidateDto::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::MemoryCandidateDto where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::MemoryCandidateDto::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::MemoryCandidateDto::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::MemoryCandidateDto where T: core::clone::Clone
+pub type bmcp_server::memory_read::MemoryCandidateDto::Owned = T
+pub fn bmcp_server::memory_read::MemoryCandidateDto::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::MemoryCandidateDto::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::MemoryCandidateDto where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryCandidateDto::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::MemoryCandidateDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryCandidateDto::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::MemoryCandidateDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::MemoryCandidateDto::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::MemoryCandidateDto where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::MemoryCandidateDto::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::MemoryCandidateDto
+pub fn bmcp_server::memory_read::MemoryCandidateDto::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::MemoryCandidateDto
+pub type bmcp_server::memory_read::MemoryCandidateDto::Output = T
+pub struct bmcp_server::ProvenanceRecordDto
+pub bmcp_server::ProvenanceRecordDto::binding_id: alloc::string::String
+pub bmcp_server::ProvenanceRecordDto::binding_kind: bmcp_server::memory_read::ProvenanceBindingKindDto
+pub bmcp_server::ProvenanceRecordDto::signature_ref: core::option::Option<alloc::string::String>
+pub bmcp_server::ProvenanceRecordDto::signature_status: bmcp_server::memory_read::ProvenanceVerificationStatusDto
+pub bmcp_server::ProvenanceRecordDto::source_level: bmcp_server::memory_read::ProvenanceSourceLevelDto
+pub bmcp_server::ProvenanceRecordDto::source_subject: alloc::string::String
+impl core::clone::Clone for bmcp_server::memory_read::ProvenanceRecordDto
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::cmp::PartialEq for bmcp_server::memory_read::ProvenanceRecordDto
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::ProvenanceRecordDto
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::marker::Forget for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::marker::Freeze for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::marker::Move for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::marker::Send for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::marker::Sync for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::marker::Unpin for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::ProvenanceRecordDto
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::ProvenanceRecordDto
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::ProvenanceRecordDto where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::ProvenanceRecordDto where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::ProvenanceRecordDto where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::ProvenanceRecordDto::Error = never
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::ProvenanceRecordDto where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::ProvenanceRecordDto::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::ProvenanceRecordDto where T: core::clone::Clone
+pub type bmcp_server::memory_read::ProvenanceRecordDto::Owned = T
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::ProvenanceRecordDto where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::ProvenanceRecordDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::ProvenanceRecordDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::ProvenanceRecordDto where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::ProvenanceRecordDto::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::ProvenanceRecordDto
+pub fn bmcp_server::memory_read::ProvenanceRecordDto::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::ProvenanceRecordDto
+pub type bmcp_server::memory_read::ProvenanceRecordDto::Output = T
+pub struct bmcp_server::ReadVerifiedRequest
+pub bmcp_server::ReadVerifiedRequest::candidate_id: alloc::string::String
+pub bmcp_server::ReadVerifiedRequest::principal_id: alloc::string::String
+pub bmcp_server::ReadVerifiedRequest::tenant_id: alloc::string::String
+impl core::clone::Clone for bmcp_server::memory_read::ReadVerifiedRequest
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::cmp::PartialEq for bmcp_server::memory_read::ReadVerifiedRequest
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::ReadVerifiedRequest
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::marker::Forget for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::marker::Freeze for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::marker::Move for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::marker::Send for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::marker::Sync for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::marker::Unpin for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::ReadVerifiedRequest
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::ReadVerifiedRequest
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::ReadVerifiedRequest where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::ReadVerifiedRequest where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::ReadVerifiedRequest where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::ReadVerifiedRequest::Error = never
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::ReadVerifiedRequest where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::ReadVerifiedRequest::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::ReadVerifiedRequest where T: core::clone::Clone
+pub type bmcp_server::memory_read::ReadVerifiedRequest::Owned = T
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::ReadVerifiedRequest where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::ReadVerifiedRequest where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::ReadVerifiedRequest where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::ReadVerifiedRequest where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::ReadVerifiedRequest::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::ReadVerifiedRequest
+pub fn bmcp_server::memory_read::ReadVerifiedRequest::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::ReadVerifiedRequest
+pub type bmcp_server::memory_read::ReadVerifiedRequest::Output = T
+pub struct bmcp_server::ReadVerifiedResponse
+pub bmcp_server::ReadVerifiedResponse::candidate_id: alloc::string::String
+pub bmcp_server::ReadVerifiedResponse::content: alloc::string::String
+pub bmcp_server::ReadVerifiedResponse::provenance: bmcp_server::memory_read::ProvenanceRecordDto
+pub bmcp_server::ReadVerifiedResponse::taint: bmcp_server::memory_read::TaintSetDto
+pub bmcp_server::ReadVerifiedResponse::tenant_id: alloc::string::String
+pub bmcp_server::ReadVerifiedResponse::trust: bmcp_server::memory_read::ContentTrustDto
+impl core::clone::Clone for bmcp_server::memory_read::ReadVerifiedResponse
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::cmp::PartialEq for bmcp_server::memory_read::ReadVerifiedResponse
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::ReadVerifiedResponse
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::marker::Forget for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::marker::Freeze for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::marker::Move for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::marker::Send for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::marker::Sync for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::marker::Unpin for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::ReadVerifiedResponse
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::ReadVerifiedResponse
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::ReadVerifiedResponse where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::ReadVerifiedResponse where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::ReadVerifiedResponse where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::ReadVerifiedResponse::Error = never
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::ReadVerifiedResponse where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::ReadVerifiedResponse::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::ReadVerifiedResponse where T: core::clone::Clone
+pub type bmcp_server::memory_read::ReadVerifiedResponse::Owned = T
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::ReadVerifiedResponse where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::ReadVerifiedResponse where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::ReadVerifiedResponse where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::ReadVerifiedResponse where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::ReadVerifiedResponse::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::ReadVerifiedResponse
+pub fn bmcp_server::memory_read::ReadVerifiedResponse::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::ReadVerifiedResponse
+pub type bmcp_server::memory_read::ReadVerifiedResponse::Output = T
+pub struct bmcp_server::RunningServer
+impl bmcp_server::RunningServer
+pub fn bmcp_server::RunningServer::local_addr(&self) -> core::net::socket_addr::SocketAddr
+pub fn bmcp_server::RunningServer::shutdown(self) -> core::result::Result<(), bmcp_server::StartError>
+pub fn bmcp_server::RunningServer::start(bmcp_server::ServerConfig) -> core::result::Result<Self, bmcp_server::StartError>
+pub fn bmcp_server::RunningServer::start_with_tools_list_hash_enforcement(bmcp_server::ServerConfig, bool) -> core::result::Result<Self, bmcp_server::StartError>
+impl core::ops::drop::Drop for bmcp_server::RunningServer
+pub fn bmcp_server::RunningServer::drop(&mut self)
+impl core::marker::Forget for bmcp_server::RunningServer
+impl core::marker::Freeze for bmcp_server::RunningServer
+impl core::marker::Move for bmcp_server::RunningServer
+impl core::marker::Send for bmcp_server::RunningServer
+impl core::marker::Sync for bmcp_server::RunningServer
+impl core::marker::Unpin for bmcp_server::RunningServer
+impl core::marker::UnsafeUnpin for bmcp_server::RunningServer
+impl !core::panic::unwind_safe::RefUnwindSafe for bmcp_server::RunningServer
+impl !core::panic::unwind_safe::UnwindSafe for bmcp_server::RunningServer
+impl<T, U> core::convert::Into<U> for bmcp_server::RunningServer where U: core::convert::From<T>
+pub fn bmcp_server::RunningServer::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::RunningServer where U: core::convert::Into<T>
+pub type bmcp_server::RunningServer::Error = never
+pub fn bmcp_server::RunningServer::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::RunningServer where U: core::convert::TryFrom<T>
+pub type bmcp_server::RunningServer::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::RunningServer::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for bmcp_server::RunningServer where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::RunningServer::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::RunningServer where T: ?core::marker::Sized
+pub fn bmcp_server::RunningServer::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::RunningServer where T: ?core::marker::Sized
+pub fn bmcp_server::RunningServer::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for bmcp_server::RunningServer
+pub fn bmcp_server::RunningServer::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::RunningServer
+pub type bmcp_server::RunningServer::Output = T
+pub struct bmcp_server::SearchCandidatesRequest
+pub bmcp_server::SearchCandidatesRequest::limit: u32
+pub bmcp_server::SearchCandidatesRequest::principal_id: alloc::string::String
+pub bmcp_server::SearchCandidatesRequest::query: alloc::string::String
+pub bmcp_server::SearchCandidatesRequest::tenant_id: alloc::string::String
+impl core::clone::Clone for bmcp_server::memory_read::SearchCandidatesRequest
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::cmp::PartialEq for bmcp_server::memory_read::SearchCandidatesRequest
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::SearchCandidatesRequest
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::marker::Forget for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::marker::Freeze for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::marker::Move for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::marker::Send for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::marker::Sync for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::marker::Unpin for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::SearchCandidatesRequest
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::SearchCandidatesRequest
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::SearchCandidatesRequest where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::SearchCandidatesRequest where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::SearchCandidatesRequest where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::SearchCandidatesRequest::Error = never
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::SearchCandidatesRequest where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::SearchCandidatesRequest::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::SearchCandidatesRequest where T: core::clone::Clone
+pub type bmcp_server::memory_read::SearchCandidatesRequest::Owned = T
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::SearchCandidatesRequest where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::SearchCandidatesRequest where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::SearchCandidatesRequest where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::SearchCandidatesRequest where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::SearchCandidatesRequest::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::SearchCandidatesRequest
+pub fn bmcp_server::memory_read::SearchCandidatesRequest::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::SearchCandidatesRequest
+pub type bmcp_server::memory_read::SearchCandidatesRequest::Output = T
+pub struct bmcp_server::SearchCandidatesResponse
+pub bmcp_server::SearchCandidatesResponse::candidates: alloc::vec::Vec<bmcp_server::memory_read::MemoryCandidateDto>
+impl core::clone::Clone for bmcp_server::memory_read::SearchCandidatesResponse
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::cmp::PartialEq for bmcp_server::memory_read::SearchCandidatesResponse
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::SearchCandidatesResponse
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::marker::Forget for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::marker::Freeze for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::marker::Move for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::marker::Send for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::marker::Sync for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::marker::Unpin for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::SearchCandidatesResponse
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::SearchCandidatesResponse
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::SearchCandidatesResponse where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::SearchCandidatesResponse where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::SearchCandidatesResponse where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::SearchCandidatesResponse::Error = never
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::SearchCandidatesResponse where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::SearchCandidatesResponse::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::SearchCandidatesResponse where T: core::clone::Clone
+pub type bmcp_server::memory_read::SearchCandidatesResponse::Owned = T
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::SearchCandidatesResponse where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::SearchCandidatesResponse where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::SearchCandidatesResponse where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::SearchCandidatesResponse where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::SearchCandidatesResponse::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::SearchCandidatesResponse
+pub fn bmcp_server::memory_read::SearchCandidatesResponse::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::SearchCandidatesResponse
+pub type bmcp_server::memory_read::SearchCandidatesResponse::Output = T
+pub struct bmcp_server::ServerConfig
+pub bmcp_server::ServerConfig::bind_addr: alloc::string::String
+pub bmcp_server::ServerConfig::max_concurrency: usize
+pub bmcp_server::ServerConfig::request_deadline_ms: u64
+impl bmcp_server::ServerConfig
+pub fn bmcp_server::ServerConfig::new(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn bmcp_server::ServerConfig::with_max_concurrency(self, usize) -> Self
+pub fn bmcp_server::ServerConfig::with_request_deadline_ms(self, u64) -> Self
+impl core::clone::Clone for bmcp_server::ServerConfig
+pub fn bmcp_server::ServerConfig::clone(&self) -> Self
+impl core::fmt::Debug for bmcp_server::ServerConfig
+pub fn bmcp_server::ServerConfig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for bmcp_server::ServerConfig
+impl core::marker::Freeze for bmcp_server::ServerConfig
+impl core::marker::Move for bmcp_server::ServerConfig
+impl core::marker::Send for bmcp_server::ServerConfig
+impl core::marker::Sync for bmcp_server::ServerConfig
+impl core::marker::Unpin for bmcp_server::ServerConfig
+impl core::marker::UnsafeUnpin for bmcp_server::ServerConfig
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::ServerConfig
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::ServerConfig
+impl<T, U> core::convert::Into<U> for bmcp_server::ServerConfig where U: core::convert::From<T>
+pub fn bmcp_server::ServerConfig::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::ServerConfig where U: core::convert::Into<T>
+pub type bmcp_server::ServerConfig::Error = never
+pub fn bmcp_server::ServerConfig::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::ServerConfig where U: core::convert::TryFrom<T>
+pub type bmcp_server::ServerConfig::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::ServerConfig::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::ServerConfig where T: core::clone::Clone
+pub type bmcp_server::ServerConfig::Owned = T
+pub fn bmcp_server::ServerConfig::clone_into(&self, &mut T)
+pub fn bmcp_server::ServerConfig::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::ServerConfig where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::ServerConfig::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::ServerConfig where T: ?core::marker::Sized
+pub fn bmcp_server::ServerConfig::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::ServerConfig where T: ?core::marker::Sized
+pub fn bmcp_server::ServerConfig::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::ServerConfig where T: core::clone::Clone
+pub unsafe fn bmcp_server::ServerConfig::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::ServerConfig
+pub fn bmcp_server::ServerConfig::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::ServerConfig
+pub type bmcp_server::ServerConfig::Output = T
+pub struct bmcp_server::TaintSetDto
+impl bmcp_server::memory_read::TaintSetDto
+pub const fn bmcp_server::memory_read::TaintSetDto::derived_from_untrusted(self) -> bool
+pub const fn bmcp_server::memory_read::TaintSetDto::from_bits(bool, bool) -> Self
+pub const fn bmcp_server::memory_read::TaintSetDto::untrusted_source(self) -> bool
+impl core::clone::Clone for bmcp_server::memory_read::TaintSetDto
+pub fn bmcp_server::memory_read::TaintSetDto::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::memory_read::TaintSetDto
+impl core::cmp::PartialEq for bmcp_server::memory_read::TaintSetDto
+pub fn bmcp_server::memory_read::TaintSetDto::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_server::memory_read::TaintSetDto
+pub fn bmcp_server::memory_read::TaintSetDto::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_server::memory_read::TaintSetDto
+impl core::marker::StructuralPartialEq for bmcp_server::memory_read::TaintSetDto
+impl core::marker::Forget for bmcp_server::memory_read::TaintSetDto
+impl core::marker::Freeze for bmcp_server::memory_read::TaintSetDto
+impl core::marker::Move for bmcp_server::memory_read::TaintSetDto
+impl core::marker::Send for bmcp_server::memory_read::TaintSetDto
+impl core::marker::Sync for bmcp_server::memory_read::TaintSetDto
+impl core::marker::Unpin for bmcp_server::memory_read::TaintSetDto
+impl core::marker::UnsafeUnpin for bmcp_server::memory_read::TaintSetDto
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::memory_read::TaintSetDto
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::memory_read::TaintSetDto
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::memory_read::TaintSetDto where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::memory_read::TaintSetDto::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::memory_read::TaintSetDto where U: core::convert::From<T>
+pub fn bmcp_server::memory_read::TaintSetDto::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::memory_read::TaintSetDto where U: core::convert::Into<T>
+pub type bmcp_server::memory_read::TaintSetDto::Error = never
+pub fn bmcp_server::memory_read::TaintSetDto::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::memory_read::TaintSetDto where U: core::convert::TryFrom<T>
+pub type bmcp_server::memory_read::TaintSetDto::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::memory_read::TaintSetDto::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::memory_read::TaintSetDto where T: core::clone::Clone
+pub type bmcp_server::memory_read::TaintSetDto::Owned = T
+pub fn bmcp_server::memory_read::TaintSetDto::clone_into(&self, &mut T)
+pub fn bmcp_server::memory_read::TaintSetDto::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::memory_read::TaintSetDto where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::memory_read::TaintSetDto::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::memory_read::TaintSetDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::TaintSetDto::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::memory_read::TaintSetDto where T: ?core::marker::Sized
+pub fn bmcp_server::memory_read::TaintSetDto::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::memory_read::TaintSetDto where T: core::clone::Clone
+pub unsafe fn bmcp_server::memory_read::TaintSetDto::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::memory_read::TaintSetDto
+pub fn bmcp_server::memory_read::TaintSetDto::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::memory_read::TaintSetDto
+pub type bmcp_server::memory_read::TaintSetDto::Output = T
+pub const bmcp_server::DEFAULT_MAX_CONCURRENCY: usize
+pub const bmcp_server::DEFAULT_REQUEST_DEADLINE_MS: u64
+pub trait bmcp_server::MemoryReadPort: core::marker::Send + core::marker::Sync
+pub fn bmcp_server::MemoryReadPort::read_verified(&self, bmcp_server::memory_read::ReadVerifiedRequest) -> core::result::Result<bmcp_server::memory_read::ReadVerifiedResponse, bmcp_server::memory_read::MemoryReadPortError>
+pub fn bmcp_server::MemoryReadPort::search_candidates(&self, bmcp_server::memory_read::SearchCandidatesRequest) -> core::result::Result<bmcp_server::memory_read::SearchCandidatesResponse, bmcp_server::memory_read::MemoryReadPortError>
+pub trait bmcp_server::TransportAuthenticator: core::marker::Send + core::marker::Sync
+pub fn bmcp_server::TransportAuthenticator::authenticate(&self, &[u8]) -> core::result::Result<bmcp_server::AuthenticatedTransportIdentity, bmcp_server::TransportAuthenticationError>
+pub fn bmcp_server::handle_request_body(&[u8]) -> bmcp_server::RequestOutcome
+pub fn bmcp_server::handle_request_body_with_transport_authenticator(&[u8], &[u8], &dyn bmcp_server::TransportAuthenticator) -> bmcp_server::RequestOutcome
+pub fn bmcp_server::handle_request_body_with_transport_authenticator_and_memory_port(&[u8], &[u8], &dyn bmcp_server::TransportAuthenticator, core::option::Option<&dyn bmcp_server::memory_read::MemoryReadPort>) -> bmcp_server::RequestOutcome

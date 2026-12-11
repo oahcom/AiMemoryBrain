@@ -1,0 +1,185 @@
+name: Architecture Gates
+
+on:
+  pull_request:
+    branches: [main, "release/*"]
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches: [main, "release/*", "release-staging/*"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.merge_group.head_sha || (github.event_name == 'workflow_dispatch' && github.run_id) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  rt-gates:
+    name: rt-gates
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # The RT-19 ratchet reads the base branch tree. A depth-1 pull-request
+          # checkout only has the merge ref, so `origin/main` is absent and the
+          # gate fails closed on every PR while passing on main pushes.
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The gate now runs the tests it grades, so the Rust toolchain has to be
+      # present in this job. Without `--run` below no gate could ever be
+      # PASSED, and the job would be permanently red with no way to fix it.
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run checker self-tests
+        run: python scripts/ci/check_rt_gates.py --self-test
+
+      # The four-state classifier is the gate's whole promise, so its tests run
+      # in the same required job rather than in a workflow nobody requires.
+      # One of those tests shells out to `python -m pytest` to prove a real
+      # passing test is classified PASSED, so the runner must be installed here
+      # at the version pinned in gates.yml.
+      - name: Install pytest for rt-gates self-tests
+        run: python -m pip install --quiet --disable-pip-version-check pytest==8.3.5
+
+      - name: Run four-state gate tests
+        run: >-
+          python -m unittest discover
+          -s scripts/ci
+          -p "test_check_rt_gates.py" -v
+
+      - name: Run RT contract harness tests
+        run: >-
+          python -m unittest discover
+          -s scripts/ci
+          -p "test_check_rt_contract.py" -v
+
+      - name: Run RT-01..RT-20 gate registry
+        env:
+          # Same pin as crate-layering below: both jobs grade the same file.
+          RT19_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || (startsWith(github.ref, 'refs/heads/release-staging/') && 'origin/main') || (startsWith(github.ref, 'refs/heads/release/') && 'origin/main') || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'origin/main' }}
+        run: >-
+          python scripts/ci/check_rt_gates.py
+          --run
+          --report rt-gates-report.json
+
+      # Reconcile rt_contract.json against live commands after cargo cache is
+      # warmed by check_rt_gates.py --run: every coverage_complete=true gate must
+      # PASS; every coverage_complete=false gate must execute to exit 0 with its
+      # expected marker and return UNVERIFIED solely with its registered
+      # unverified_reason (missing paths, missing markers, timeouts, or FAIL block CI).
+      - name: Reconcile RT contract from the single execution report
+        run: >-
+          python scripts/ci/check_rt_contract.py
+          --gate-report rt-gates-report.json
+
+      # The report is evidence of this run only, so it must survive a failing
+      # step; a missing report would hide why the gate is red.
+      - name: Upload RT gate report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rt-gates-report
+          path: rt-gates-report.json
+          if-no-files-found: warn
+
+  crate-layering:
+    name: crate-layering
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run checker self-tests
+        run: python3 scripts/ci/check_crate_layering.py --self-test
+
+      # Keeps "base file absent" and "base ref unreadable" from collapsing
+      # into one red; the primitive must not regress into a boolean.
+      - name: Run tri-state ref-read tests
+        run: >-
+          python3 -m unittest discover
+          -s scripts/ci -p "test_git_ref_read.py" -v
+
+      - name: Run RT-19 and RT-20 graph tests
+        env:
+          RT19_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || (startsWith(github.ref, 'refs/heads/release-staging/') && 'origin/main') || (startsWith(github.ref, 'refs/heads/release/') && 'origin/main') || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'origin/main' }}
+        run: |
+          python3 -m unittest discover -s scripts/ci -p "test_rt_19_*.py" -v
+          python3 -m unittest discover -s scripts/ci -p "test_rt_20_*.py" -v
+
+      - name: Check crate layering ratchet
+        env:
+          # The gate diffs HEAD against the PR base commit. Pass it explicitly
+          # so the check does not depend on `origin/main` being fetched: a
+          # shallow clone has no merge-base, and the gate must never guess.
+          LCS_LAYERING_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || (startsWith(github.ref, 'refs/heads/release-staging/') && 'origin/main') || (startsWith(github.ref, 'refs/heads/release/') && 'origin/main') || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'origin/main' }}
+        run: |
+          python3 scripts/ci/check_crate_layering.py \
+            --mode ratchet \
+            --report target/dependency-check.json
+
+      - name: Upload architecture report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crate-layering-report
+          path: target/dependency-check.json
+          if-no-files-found: ignore
+
+  public-api-snapshot:
+    name: public-api-snapshot
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Install cargo-public-api using stable. The snapshot command below
+      # explicitly selects the pinned nightly toolchain.
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install pinned nightly toolchain
+        run: |
+          rustup toolchain install nightly-2026-11-30 \
+            --profile minimal \
+            --component rust-src
+
+      - name: Install cargo-public-api
+        run: cargo +stable install cargo-public-api --version 0.53.0 --locked
+
+      - name: Verify generator and snapshot toolchain
+        run: |
+          cargo +stable public-api --version
+          rustup run nightly-2026-11-30 rustc --version
+
+      - name: Run snapshot checker self-tests
+        run: python3 scripts/ci/public_api_snapshot.py --self-test
+
+      - name: Check public API snapshots
+        run: python3 scripts/ci/public_api_snapshot.py --mode check
+
+      - name: Upload public API diff
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-api-snapshot-report
+          path: target/public-api-snapshot/
+          if-no-files-found: ignore

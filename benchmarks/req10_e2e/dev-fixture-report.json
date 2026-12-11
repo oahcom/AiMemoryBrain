@@ -1,0 +1,28 @@
+{
+  "classification": "DEV_BASELINE_HARNESS_FIXTURE_OR_UNVERIFIED_ADAPTER",
+  "integrated_runtime": "NOT_MEASURED",
+  "workload": "representative_memory_ingest_compile_retrieve_context",
+  "dataset": {"records": 1000, "memories": 100, "claims_per_memory": 3, "approx_claims": 300},
+  "environment": {"python": "3.13.5", "platform": "linux", "system": "Linux", "command": ["python3", "-u", "/tmp/req10-e2e/fixture_runtime.py"]},
+  "concurrency": 1,
+  "warmup": 10,
+  "samples": 100,
+  "latency_ms": {"p50": 0.08748599999819362, "p95": 0.15763684999967606, "p99": 0.36358183999624316},
+  "throughput_ops_per_sec": 9588.820815774056,
+  "process_wide": {"cpu_seconds": 0.9662009999999999, "peak_rss_bytes": 98312192, "storage_bytes_before": "NOT_MEASURED", "storage_bytes_after": "NOT_MEASURED"},
+  "per_operation": {"cpu_seconds": "NOT_MEASURED", "peak_memory_bytes": "NOT_MEASURED", "storage_bytes": "NOT_MEASURED"},
+  "stage_latency_ms": {
+    "ingest": {"p50": 0.017203800005916037, "p95": 0.03250447499766551, "p99": 0.048813698997691064},
+    "compile": {"p50": 0.01433650000493003, "p95": 0.02708706249805459, "p99": 0.04067808249807588},
+    "retrieve": {"p50": 0.01433650000493003, "p95": 0.02708706249805459, "p99": 0.04067808249807588},
+    "context_package": {"p50": 0.011469200003944025, "p95": 0.021669649998443674, "p99": 0.03254246599846071}
+  },
+  "model_metrics": "NOT_MEASURED",
+  "notes": [
+    "Harness execution is not evidence of an integrated product-runtime path.",
+    "Process CPU and peak RSS are child-process-wide; no per-operation attribution is inferred.",
+    "Stage timings are adapter-reported.",
+    "Storage footprint is file/directory bytes before and after; absent path is NOT_MEASURED.",
+    "Throughput uses summed measured request wall time; serial concurrency is 1."
+  ]
+}

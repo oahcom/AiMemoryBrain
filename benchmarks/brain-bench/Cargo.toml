@@ -1,0 +1,27 @@
+[package]
+name = "brain-bench"
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+[dev-dependencies]
+bmcp-server = { path = "../../crates/bmcp-server" }
+memory-compiler = { path = "../../crates/memory-compiler" }
+memory-domain = { path = "../../crates/memory-domain" }
+memory-storage = { path = "../../crates/memory-storage" }
+memory-storage-sqlite = { path = "../../crates/memory-storage-sqlite" }
+memory-store = { path = "../../crates/memory-store" }
+criterion = "0.5"
+
+[[bench]]
+name = "core"
+harness = false
+
+[[bench]]
+name = "concurrency"
+harness = false
+
+[[bench]]
+name = "nt10"
+harness = false

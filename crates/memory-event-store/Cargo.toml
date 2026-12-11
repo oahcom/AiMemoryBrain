@@ -1,0 +1,14 @@
+[package]
+name = "memory-event-store"
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+[features]
+testing = []
+
+[dependencies]
+memory-domain = { path = "../memory-domain" }
+
+serde = { version = "1", features = ["derive"] }

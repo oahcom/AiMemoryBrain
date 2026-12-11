@@ -1,0 +1,67 @@
+name: Brain Bench CI
+
+on:
+  pull_request:
+    branches: [main, "release/*"]
+    paths:
+      - "benchmarks/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/bench.yml"
+  push:
+    branches: [main]
+    paths:
+      - "benchmarks/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/bench.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  brain-bench:
+    name: brain-bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CARGO_BUILD_JOBS: "2"
+      CARGO_PROFILE_BENCH_DEBUG: "0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies and build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: brain-bench
+          key: ${{ hashFiles('Cargo.lock') }}
+
+      # Compile every brain-bench benchmark target before running the smoke.
+      # This catches compilation failures even when a target is not selected
+      # by the smoke invocation below.
+      - name: Compile all brain-bench targets
+        run: cargo bench -p brain-bench --no-run
+
+      # Criterion test mode executes the selected benchmark functions without
+      # collecting performance measurements or applying performance thresholds.
+      - name: Run brain-bench smoke
+        run: cargo bench -p brain-bench --bench core -- --test
+
+      # Preserve Criterion output even when compilation or the smoke fails.
+      - name: Upload Criterion results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: brain-bench-criterion-results
+          path: target/criterion/
+          if-no-files-found: warn
