@@ -1103,13 +1103,19 @@ mod tests {
 
     #[test]
     fn verify_payload_binding_rejects_full_and_partial_wildcards_under_optional_presence() {
-        for bad in ["*", "  *  ", "tenant-*", "*verified", "foo?bar", "bad\ncmd"] {
+        for bad in ["*", "tenant-*", "*verified", "foo?bar"] {
             let mut claims = matching_claims();
             claims.tenant_id = Some(id(bad));
             assert_eq!(
                 verify_payload_binding(&context(true), &claims),
                 Err(PayloadBindingMismatch::identity("tenant_id")),
-                "wildcard/control value {bad:?} must fail closed"
+                "wildcard value {bad:?} must fail closed"
+            );
+        }
+        for bad in ["  *  ", "bad\ncmd"] {
+            assert!(
+                OpaqueId::new(bad).is_err(),
+                "whitespace/control value {bad:?} must fail closed at OpaqueId::new"
             );
         }
     }
