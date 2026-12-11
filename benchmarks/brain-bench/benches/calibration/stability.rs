@@ -15,6 +15,71 @@ pub const RELATIVE_MAD_THRESHOLD: f64 = 0.05;
 /// Normal-approximation critical value for a two-sided 95% confidence interval.
 const Z_CRITICAL_95: f64 = 1.959_963_984_540_054;
 
+/// Exact two-sided 95% Student's t critical values (`t_{0.975, df}`) for `df = 1..=30`.
+const T_CRITICAL_95_TABLE: [f64; 30] = [
+    12.706_204_736_174_694, // df = 1
+    4.302_652_729_749_463,  // df = 2
+    3.182_446_305_283_71,   // df = 3
+    2.776_445_105_197_794,  // df = 4
+    2.570_581_835_636_315,  // df = 5
+    2.446_911_851_144_971,  // df = 6
+    2.364_624_251_592_787,  // df = 7
+    2.306_004_135_204_166,  // df = 8
+    2.262_157_162_798_204,  // df = 9
+    2.228_138_851_986_275,  // df = 10
+    2.200_985_160_091_64,   // df = 11
+    2.178_812_829_667_226,  // df = 12
+    2.160_368_656_462_794,  // df = 13
+    2.144_786_687_917_803,  // df = 14
+    2.131_449_545_559_774,  // df = 15
+    2.119_905_299_221_256,  // df = 16
+    2.109_815_577_833_317,  // df = 17
+    2.100_922_040_241_038,  // df = 18
+    2.093_024_054_408_309,  // df = 19
+    2.085_963_447_265_866,  // df = 20
+    2.079_613_844_727_679,  // df = 21
+    2.073_873_067_904_027,  // df = 22
+    2.068_657_610_419_048,  // df = 23
+    2.063_898_561_628_026,  // df = 24
+    2.059_538_552_753_295,  // df = 25
+    2.055_529_438_642_875,  // df = 26
+    2.051_830_516_480_284,  // df = 27
+    2.048_407_141_795_248,  // df = 28
+    2.045_229_642_132_702,  // df = 29
+    2.042_272_456_301_234,  // df = 30
+];
+
+/// Returns the two-sided 95% Student's t critical value (`t_{0.975, df}`).
+///
+/// Uses an exact lookup table for `df = 1..=30` with linear interpolation for
+/// fractional Welch-Satterthwaite degrees of freedom, and a second-order
+/// Cornish-Fisher expansion for `df > 30`.
+pub fn t_critical_95(df: f64) -> f64 {
+    if df.is_infinite() && df.is_sign_positive() {
+        return Z_CRITICAL_95;
+    }
+    if !df.is_finite() || df <= 1.0 {
+        return T_CRITICAL_95_TABLE[0];
+    }
+    if df > 30.0 {
+        let z = Z_CRITICAL_95;
+        let z2 = z * z;
+        let z3 = z2 * z;
+        let z5 = z3 * z2;
+        return z + (z3 + z) / (4.0 * df) + (5.0 * z5 + 16.0 * z3 + 3.0 * z) / (96.0 * df * df);
+    }
+
+    let lower_df = df.floor() as usize;
+    let lower = T_CRITICAL_95_TABLE[lower_df - 1];
+    let frac = df - (lower_df as f64);
+    if frac == 0.0 || lower_df >= T_CRITICAL_95_TABLE.len() {
+        lower
+    } else {
+        let upper = T_CRITICAL_95_TABLE[lower_df];
+        lower + frac * (upper - lower)
+    }
+}
+
 /// Result of assessing the consistency of a set of collected benchmark samples.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StabilityVerdict {
@@ -140,9 +205,11 @@ pub fn enforce_not_unstable(scenario: &str, verdict: &StabilityVerdict) -> Resul
 }
 
 /// Computes the mean, median, sample standard deviation, and two-sided 95%
-/// confidence interval of `samples` in nanoseconds.
+/// Student's t confidence interval of `samples` in nanoseconds.
+///
+/// Returns `None` when fewer than 2 samples are provided.
 pub fn summarize_confidence_interval(samples: &[Duration]) -> Option<ConfidenceInterval> {
-    if samples.is_empty() {
+    if samples.len() < 2 {
         return None;
     }
 
@@ -156,21 +223,17 @@ pub fn summarize_confidence_interval(samples: &[Duration]) -> Option<ConfidenceI
     let mean_ns = values_ns.iter().sum::<f64>() / (n as f64);
     let median_ns = median(&values_ns)?;
 
-    let std_dev_ns = if n > 1 {
-        let sum_sq = values_ns
-            .iter()
-            .map(|value| {
-                let diff = value - mean_ns;
-                diff * diff
-            })
-            .sum::<f64>();
-        (sum_sq / ((n - 1) as f64)).sqrt()
-    } else {
-        0.0
-    };
+    let sum_sq = values_ns
+        .iter()
+        .map(|value| {
+            let diff = value - mean_ns;
+            diff * diff
+        })
+        .sum::<f64>();
+    let std_dev_ns = (sum_sq / ((n - 1) as f64)).sqrt();
 
     let standard_error = std_dev_ns / (n as f64).sqrt();
-    let margin = Z_CRITICAL_95 * standard_error;
+    let margin = t_critical_95((n - 1) as f64) * standard_error;
 
     Some(ConfidenceInterval {
         sample_count: n,
@@ -185,6 +248,13 @@ pub fn summarize_confidence_interval(samples: &[Duration]) -> Option<ConfidenceI
 /// Classifies the magnitude of Cohen's d using standard practical thresholds.
 pub fn classify_effect_magnitude(cohens_d: f64) -> EffectMagnitude {
     let abs_d = cohens_d.abs();
+    if !abs_d.is_finite() {
+        return if abs_d.is_infinite() {
+            EffectMagnitude::Large
+        } else {
+            EffectMagnitude::Negligible
+        };
+    }
     if abs_d < 0.2 {
         EffectMagnitude::Negligible
     } else if abs_d < 0.5 {
@@ -242,9 +312,18 @@ pub fn analyze_significance(
     };
     let median_delta_ns = candidate.median_ns - baseline.median_ns;
 
-    let welch_se = (var_a / n_a + var_b / n_b).sqrt();
+    let v_a = var_a / n_a;
+    let v_b = var_b / n_b;
+    let welch_se = (v_a + v_b).sqrt();
     let statistically_distinct_95 = if welch_se > 0.0 {
-        (mean_delta.abs() / welch_se) > Z_CRITICAL_95
+        let df_num = (v_a + v_b) * (v_a + v_b);
+        let df_den = (v_a * v_a) / (n_a - 1.0) + (v_b * v_b) / (n_b - 1.0);
+        let df = if df_den > 0.0 && (df_num / df_den).is_finite() {
+            df_num / df_den
+        } else {
+            (n_a - 1.0).min(n_b - 1.0)
+        };
+        (mean_delta.abs() / welch_se) > t_critical_95(df)
     } else {
         mean_delta.abs() > f64::EPSILON
     };

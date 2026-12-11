@@ -86,13 +86,18 @@ cryptographic host attestation.
 
 `analyze_significance(baseline, candidate, SIGNIFICANCE_SAMPLE_COUNT)` computes:
 
-- Two-sided 95% confidence interval (`mean_ns`, `median_ns`, `std_dev_ns`,
-  `ci_95_lower_ns`, `ci_95_upper_ns`) for each arm.
+- Two-sided 95% Student's t confidence interval (`mean_ns`, `median_ns`,
+  `std_dev_ns`, `ci_95_lower_ns`, `ci_95_upper_ns`) for each arm via
+  `t_critical_95((n - 1) as f64)` (exact table for `df = 1..=30` with linear
+  interpolation for fractional `df`, Cornish-Fisher expansion for `df > 30`).
+  `summarize_confidence_interval` returns `None` when `samples.len() < 2`.
 - Pooled **Cohen's d** effect size (`cohens_d`), `relative_delta_pct`,
   `median_delta_ns`, and `EffectMagnitude` (`Negligible` `< 0.2`, `Small`
   `< 0.5`, `Medium` `< 0.8`, `Large` `>= 0.8`).
-- Welch 95% distinctness (`statistically_distinct_95`) and explicit sample-count
-  compliance (`meets_significance_sample_count`: both arms `>= 1000`).
+- Welch-Satterthwaite Student's t 95% distinctness (`statistically_distinct_95`,
+  comparing `|mean_delta| / welch_se > t_critical_95(df)`) and explicit
+  sample-count compliance (`meets_significance_sample_count`: both arms
+  `>= 1000`).
 
 ## 4. NT-10 Scenario Coverage
 
@@ -126,23 +131,23 @@ All nine NT-10 scenarios are wired against production APIs:
 
 ### NT-10 & OD-03 Measured Baseline (`cargo bench -p brain-bench --bench nt10 -- --noplot --test`)
 
-| Scenario | Samples | p50 | p95 | p99 | Mean | 95% CI | In-Scenario Rel-MAD |
+| Scenario | Samples | p50 | p95 | p99 | Mean | 95% CI (Student's t) | In-Scenario Rel-MAD |
 |---|---:|---:|---:|---:|---:|---|---:|
-| `nt10/concurrent_forget_read` | 100 | 126.32 ms | 254.39 ms | 329.70 ms | 138.48 ms | `[128.94, 148.01] ms` | `0.1996` (`Unstable`) |
-| `nt10/concurrent_forget_index` | 100 | 104.21 ms | 162.08 ms | 226.34 ms | 109.80 ms | `[104.50, 115.10] ms` | `0.1589` (`Unstable`) |
-| `nt10/multi_tenant_scan` | 100 | 140.27 ms | 251.78 ms | 409.51 ms | 157.11 ms | `[146.61, 167.61] ms` | `0.1693` (`Unstable`) |
-| `nt10/oversized_scope` | 100 | 57.24 ms | 74.58 ms | 95.25 ms | 58.60 ms | `[56.88, 60.33] ms` | `0.0846` (`Unstable`) |
-| `nt10/long_read_transaction_wal` | 10 | 16.98 ms | 20.46 ms | 20.46 ms | 17.27 ms | `[15.98, 18.55] ms` | `0.1100` (`Unstable`) |
-| `nt10/t1_online_forget_latency` | 100 | 1.45 ms | 3.99 ms | 7.42 ms | 1.88 ms | `[1.67, 2.10] ms` | `0.2386` (`Unstable`) |
-| `nt10/t2_physical_cleanup_latency` | 10 | 27.39 ms | 40.74 ms | 40.74 ms | 26.55 ms | `[22.74, 30.36] ms` | `0.1189` (`Unstable`) |
-| `nt10/crash_recovery` | 5 | 5.16 ms | 9.44 ms | 9.44 ms | 5.84 ms | `[3.90, 7.79] ms` | `0.2294` (`Unstable`) |
-| `nt10/idempotent_retry` | 100 | 82.33 ms | 128.84 ms | 191.86 ms | 87.88 ms | `[83.54, 92.22] ms` | `0.1275` (`Unstable`) |
+| `nt10/concurrent_forget_read` | 100 | 139.28 ms | 271.61 ms | 329.97 ms | 154.20 ms | `[142.92, 165.48] ms` | `0.2444` (`Unstable`) |
+| `nt10/concurrent_forget_index` | 100 | 134.11 ms | 202.03 ms | 225.03 ms | 138.67 ms | `[131.72, 145.63] ms` | `0.1661` (`Unstable`) |
+| `nt10/multi_tenant_scan` | 100 | 183.87 ms | 322.68 ms | 477.51 ms | 200.77 ms | `[187.10, 214.44] ms` | `0.2414` (`Unstable`) |
+| `nt10/oversized_scope` | 100 | 79.86 ms | 243.00 ms | 354.42 ms | 96.90 ms | `[85.69, 108.11] ms` | `0.2500` (`Unstable`) |
+| `nt10/long_read_transaction_wal` | 10 | 33.94 ms | 61.02 ms | 61.02 ms | 34.39 ms | `[25.68, 43.09] ms` | `0.1949` (`Unstable`) |
+| `nt10/t1_online_forget_latency` | 100 | 1.78 ms | 8.33 ms | 10.07 ms | 2.51 ms | `[2.10, 2.92] ms` | `0.3798` (`Unstable`) |
+| `nt10/t2_physical_cleanup_latency` | 10 | 22.96 ms | 63.99 ms | 63.99 ms | 26.09 ms | `[15.51, 36.67] ms` | `0.2604` (`Unstable`) |
+| `nt10/crash_recovery` | 5 | 6.42 ms | 7.99 ms | 7.99 ms | 6.07 ms | `[3.97, 8.17] ms` | `0.2248` (`Unstable`) |
+| `nt10/idempotent_retry` | 100 | 83.10 ms | 141.26 ms | 198.04 ms | 86.47 ms | `[80.69, 92.24] ms` | `0.2070` (`Unstable`) |
 
 ### OD-03 `CachePolicy::Balanced` Significance Comparison (`SIGNIFICANCE_SAMPLE_COUNT = 1000`)
 
-- **Baseline (`CachePolicy::Balanced`)**: mean = `1,407.2 ns`, 95% CI = `[1,291.0, 1,523.4] ns` (`N = 1000`)
-- **Comparison (`CachePolicy::HighCache`)**: mean = `1,461.8 ns`, 95% CI = `[1,412.2, 1,511.5] ns` (`N = 1000`)
-- **Effect Size**: Cohen's d = `0.0379` (`EffectMagnitude::Negligible`), relative delta = `+3.88%`, `statistically_distinct_95 = false`
+- **Baseline (`CachePolicy::Balanced`)**: mean = `1,263.6 ns`, 95% CI = `[1,004.4, 1,522.7] ns` (`N = 1000`)
+- **Comparison (`CachePolicy::HighCache`)**: mean = `39,488.7 ns`, 95% CI = `[0.0, 110,881.8] ns` (`N = 1000`, elevated variance from a shared-VM scheduling outlier)
+- **Effect Size**: Cohen's d = `0.0470` (`EffectMagnitude::Negligible`), relative delta = `+3025.16%` (outlier-dominated), `statistically_distinct_95 = false`
 - **Interpretation**: Locally, `CachePolicy::Balanced` adds no statistically significant overhead over `CachePolicy::HighCache` for turn-window policy evaluation (`N = 1000`). Provider-side KV cache hit-rate trade-offs require live provider replay with `AIMB_MODEL_ID` and `AIMB_MODEL_REVISION` populated.
 
 ### Core & Concurrency Criterion Baseline (`--noplot --sample-size 10 --warm-up-time 1 --measurement-time 1`)
@@ -163,11 +168,11 @@ All nine NT-10 scenarios are wired against production APIs:
 ### Calibration Assessment on `vm-43-ubuntu`
 
 1. **Functional & latency findings**:
-   - `T1` online Forget p95 (`3.99 ms`) is well below the provisional `100 ms` target.
-   - `T2` L3 physical cleanup p95 (`40.74 ms`) with zero `.sqlite`/`-wal`/`-shm` canary residue is well below the provisional `60,000 ms` target.
-   - Controlled `SIGKILL` crash recovery + `reconcile_recovery` p95 (`9.44 ms`) satisfies `RecoveryProfile::strict_local()` with zero lost committed sequences and zero uncommitted FTS5 leakage.
+   - `T1` online Forget p95 (`8.33 ms`) is well below the provisional `100 ms` target.
+   - `T2` L3 physical cleanup p95 (`63.99 ms`) with zero `.sqlite`/`-wal`/`-shm` canary residue is well below the provisional `60,000 ms` target.
+   - Controlled `SIGKILL` crash recovery + `reconcile_recovery` p95 (`7.99 ms`) satisfies `RecoveryProfile::strict_local()` with zero lost committed sequences and zero uncommitted FTS5 leakage.
    - `with_read_snapshot` preserves snapshot isolation while accumulating measurable `-wal` growth under concurrent writes.
-2. **Stability verdict**: Because `vm-43-ubuntu` is a shared 4-vCPU VM with concurrent background load and active swap, single-run relative MAD on SQLite `fsync` scenarios ranged from `0.0846` to `0.2386` (above the provisional `0.0500` threshold). In strict calibration mode, the harness **fails closed** on `Unstable` rather than silently accepting noisy runs. Accordingly, all 18 O-13 parameters remain `[待实测校准]` harness settings pending five independent quiet-host repetitions on an isolated calibration machine.
+2. **Stability verdict**: Because `vm-43-ubuntu` is a shared 4-vCPU VM with concurrent background load and active swap, single-run relative MAD on SQLite `fsync` scenarios ranged from `0.1661` to `0.3798` (above the provisional `0.0500` threshold). In strict calibration mode, the harness **fails closed** on `Unstable` rather than silently accepting noisy runs. Accordingly, all 18 O-13 parameters remain `[待实测校准]` harness settings pending five independent quiet-host repetitions on an isolated calibration machine.
 
 ## 6. Reproducible Verification Commands
 

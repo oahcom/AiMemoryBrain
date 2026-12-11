@@ -3,7 +3,8 @@ mod calibration;
 
 use calibration::{
     analyze_significance, assess_stability, benchmark_scope, capture, capture_with_model,
-    collect_significance_samples, enforce_not_unstable, enforce_stability, next_id, wal_file_len,
+    classify_effect_magnitude, collect_significance_samples, enforce_not_unstable,
+    enforce_stability, next_id, summarize_confidence_interval, t_critical_95, wal_file_len,
     write_fixture, write_fixture_with_canary, EffectMagnitude, StabilityVerdict, TemporaryDatabase,
     FIXED_DIGEST, MINIMUM_REPETITIONS, SIGNIFICANCE_SAMPLE_COUNT,
 };
@@ -277,4 +278,119 @@ fn nt10_7_forget_t2_purges_l3_sqlite_wal_shm_canary_residue() {
         .canary_hits(canary.as_bytes())
         .expect("canary_hits after T2");
     assert_eq!(after, 0, "L3 SQLite/WAL/SHM canary residue must be zero");
+}
+
+#[test]
+fn small_sample_confidence_interval_uses_students_t_and_rejects_under_two_samples() {
+    assert_eq!(summarize_confidence_interval(&[]), None);
+    assert_eq!(
+        summarize_confidence_interval(&[Duration::from_micros(100)]),
+        None
+    );
+
+    // Verify exact lookup, fractional interpolation, and Cornish-Fisher tail.
+    assert!((t_critical_95(1.0) - 12.706_204_736_174_694).abs() < 1e-9);
+    assert!((t_critical_95(4.0) - 2.776_445_105_197_794).abs() < 1e-9);
+    let mid_4_5 = t_critical_95(4.5);
+    assert!(mid_4_5 < t_critical_95(4.0) && mid_4_5 > t_critical_95(5.0));
+    assert!((t_critical_95(99.0) - 1.984_217).abs() < 1e-4);
+    assert!((t_critical_95(999.0) - 1.962_341).abs() < 1e-5);
+
+    // N = 5 => df = 4 => t_{0.975, 4} ≈ 2.776445105197794.
+    let samples = [
+        Duration::from_nanos(100),
+        Duration::from_nanos(110),
+        Duration::from_nanos(120),
+        Duration::from_nanos(130),
+        Duration::from_nanos(140),
+    ];
+    let ci = summarize_confidence_interval(&samples).expect("N=5 CI");
+    assert_eq!(ci.sample_count, 5);
+    assert!((ci.mean_ns - 120.0).abs() < 1e-9);
+    // Sample std dev of [100, 110, 120, 130, 140] is sqrt(1000 / 4) = sqrt(250).
+    let expected_sd = 250.0_f64.sqrt();
+    let expected_se = expected_sd / 5.0_f64.sqrt();
+    let expected_margin = 2.776_445_105_197_794 * expected_se;
+    assert!((ci.std_dev_ns - expected_sd).abs() < 1e-9);
+    assert!((ci.ci_95_lower_ns - (120.0 - expected_margin)).abs() < 1e-9);
+    assert!((ci.ci_95_upper_ns - (120.0 + expected_margin)).abs() < 1e-9);
+}
+
+#[test]
+fn welch_satterthwaite_small_n_significance_zero_variance_and_nan_guards() {
+    // N < 2 arms must return Err.
+    assert!(analyze_significance(
+        &[Duration::from_nanos(100)],
+        &[Duration::from_nanos(100), Duration::from_nanos(110)],
+        2
+    )
+    .is_err());
+    assert!(analyze_significance(
+        &[Duration::from_nanos(100), Duration::from_nanos(110)],
+        &[Duration::from_nanos(100)],
+        2
+    )
+    .is_err());
+
+    // Small-N Welch-Satterthwaite test:
+    // baseline = [100, 110, 120, 130, 140] -> mean=120, var=250, v_a=50
+    // candidate = [122, 132, 142, 152, 162] -> mean=142, var=250, v_b=50
+    // welch_se = sqrt(100) = 10, t_stat = 22 / 10 = 2.2.
+    // df = (100)^2 / (2500/4 + 2500/4) = 8.0 => t_{0.975, 8} ≈ 2.3060.
+    // Normal z = 1.96 would falsely flag distinct, but Student's t must not.
+    let baseline = [
+        Duration::from_nanos(100),
+        Duration::from_nanos(110),
+        Duration::from_nanos(120),
+        Duration::from_nanos(130),
+        Duration::from_nanos(140),
+    ];
+    let borderline_candidate = [
+        Duration::from_nanos(122),
+        Duration::from_nanos(132),
+        Duration::from_nanos(142),
+        Duration::from_nanos(152),
+        Duration::from_nanos(162),
+    ];
+    let borderline = analyze_significance(&baseline, &borderline_candidate, 5)
+        .expect("borderline small-N significance");
+    assert!(!borderline.statistically_distinct_95);
+
+    // Shift by 25ns -> t_stat = 2.5 > t_{0.975, 8} ≈ 2.3060 => distinct.
+    let distinct_candidate = [
+        Duration::from_nanos(125),
+        Duration::from_nanos(135),
+        Duration::from_nanos(145),
+        Duration::from_nanos(155),
+        Duration::from_nanos(165),
+    ];
+    let distinct = analyze_significance(&baseline, &distinct_candidate, 5)
+        .expect("distinct small-N significance");
+    assert!(distinct.statistically_distinct_95);
+
+    // Zero-variance identical arms -> not distinct, Cohen's d = 0.0 (Negligible).
+    let flat_a = [Duration::from_nanos(500); 5];
+    let flat_same = [Duration::from_nanos(500); 5];
+    let flat_same_report =
+        analyze_significance(&flat_a, &flat_same, 5).expect("zero-variance identical arms");
+    assert!(!flat_same_report.statistically_distinct_95);
+    assert_eq!(flat_same_report.effect_size.cohens_d, 0.0);
+    assert_eq!(
+        flat_same_report.effect_size.magnitude,
+        EffectMagnitude::Negligible
+    );
+
+    // Zero-variance distinct arms -> distinct, infinite Cohen's d (Large).
+    let flat_shifted = [Duration::from_nanos(600); 5];
+    let flat_shifted_report =
+        analyze_significance(&flat_a, &flat_shifted, 5).expect("zero-variance shifted arms");
+    assert!(flat_shifted_report.statistically_distinct_95);
+    assert!(flat_shifted_report.effect_size.cohens_d.is_infinite());
+    assert_eq!(
+        flat_shifted_report.effect_size.magnitude,
+        EffectMagnitude::Large
+    );
+
+    // NaN must never fall through to EffectMagnitude::Large.
+    assert_eq!(classify_effect_magnitude(f64::NAN), EffectMagnitude::Negligible);
 }

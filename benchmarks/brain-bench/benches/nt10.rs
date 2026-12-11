@@ -42,8 +42,8 @@ use calibration::{
 
 use std::cell::RefCell;
 use std::io::{BufRead, BufReader, Write};
-use std::process::{Command, Stdio};
-use std::sync::{Arc, Barrier, Once};
+use std::process::{Child, Command, Stdio};
+use std::sync::{mpsc, Arc, Barrier, Once};
 use std::time::{Duration, Instant};
 
 const CRASH_HELPER_ENV: &str = "AIMB_NT10_8_CRASH_DB";
@@ -325,11 +325,8 @@ fn long_read_transaction_wal_once() -> Result<Duration, String> {
     let reader_storage = database.open_read_only_storage()?;
     let mut writer_store = database.open_store()?;
 
-    let snapshot_acquired = Arc::new(Barrier::new(2));
-    let writes_completed = Arc::new(Barrier::new(2));
-
-    let reader_acquired = snapshot_acquired.clone();
-    let reader_done = writes_completed.clone();
+    let (acquired_tx, acquired_rx) = mpsc::sync_channel::<()>(0);
+    let (writes_done_tx, writes_done_rx) = mpsc::sync_channel::<()>(0);
     let reader_seed_id = seed_id.clone();
     let reader_scope = scope.clone();
 
@@ -349,9 +346,13 @@ fn long_read_transaction_wal_once() -> Result<Duration, String> {
                 }
 
                 // Signal writer that the WAL read mark is pinned.
-                reader_acquired.wait();
+                acquired_tx
+                    .send(())
+                    .map_err(|_| "writer exited before snapshot acquisition".to_owned())?;
                 // Keep snapshot open while writer commits WAL frames.
-                reader_done.wait();
+                writes_done_rx
+                    .recv()
+                    .map_err(|_| "writer exited before completing WAL burst".to_owned())?;
 
                 // Snapshot isolation check: writes committed after snapshot
                 // acquisition must remain invisible inside the held snapshot.
@@ -369,26 +370,45 @@ fn long_read_transaction_wal_once() -> Result<Duration, String> {
     });
 
     // Wait until the reader has acquired its production WAL read snapshot.
-    snapshot_acquired.wait();
+    if acquired_rx.recv().is_err() {
+        let reader_result = reader
+            .join()
+            .map_err(|_| "long-read snapshot thread panicked".to_owned())?;
+        return Err(reader_result.err().unwrap_or_else(|| {
+            "long-read snapshot thread exited before acquiring snapshot".to_owned()
+        }));
+    }
 
     let wal_before = wal_file_len(database.path());
     let started = Instant::now();
 
-    write_fixture(&mut writer_store, &post_snapshot_name, &scope)?;
-    for idx in 1..NT10_5_WAL_WRITE_BURST {
-        let name = next_id(&format!("wal-burst-{idx}"));
-        write_fixture(&mut writer_store, &name, &scope)?;
-    }
+    let write_result: Result<(u64, Duration), String> = (|| {
+        write_fixture(&mut writer_store, &post_snapshot_name, &scope)?;
+        for idx in 1..NT10_5_WAL_WRITE_BURST {
+            let name = next_id(&format!("wal-burst-{idx}"));
+            write_fixture(&mut writer_store, &name, &scope)?;
+        }
+        let wal_during = wal_file_len(database.path());
+        let elapsed = started.elapsed();
+        Ok((wal_during, elapsed))
+    })();
 
-    let wal_during = wal_file_len(database.path());
-    let elapsed = started.elapsed();
-
-    // Release the held read snapshot.
-    writes_completed.wait();
-
-    reader
-        .join()
-        .map_err(|_| "long-read snapshot thread panicked".to_owned())??;
+    let (wal_during, elapsed) = match write_result {
+        Ok(metrics) => {
+            // Release the held read snapshot.
+            let _ = writes_done_tx.send(());
+            reader
+                .join()
+                .map_err(|_| "long-read snapshot thread panicked".to_owned())??;
+            metrics
+        }
+        Err(write_err) => {
+            // Drop sender so the reader unblocks instead of deadlocking.
+            drop(writes_done_tx);
+            let _ = reader.join();
+            return Err(write_err);
+        }
+    };
 
     if wal_during <= wal_before {
         return Err(format!(
@@ -603,21 +623,50 @@ fn run_crash_child(db_path: &str) -> ! {
     std::process::exit(16);
 }
 
+// Guard that guarantees a spawned crash child process is killed and reaped even
+// when an early pipe read or readiness error returns before explicit teardown.
+struct ChildGuard(Option<Child>);
+
+impl ChildGuard {
+    fn new(child: Child) -> Self {
+        Self(Some(child))
+    }
+
+    fn as_mut(&mut self) -> Option<&mut Child> {
+        self.0.as_mut()
+    }
+
+    fn take(&mut self) -> Option<Child> {
+        self.0.take()
+    }
+}
+
+impl Drop for ChildGuard {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.0.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
 fn crash_recovery_once() -> Result<Duration, String> {
     let database = TemporaryDatabase::new("crash-recovery");
     let exe = std::env::current_exe()
         .map_err(|error| format!("failed to locate current benchmark executable: {error}"))?;
 
-    let mut child = Command::new(exe)
-        .env(CRASH_HELPER_ENV, database.path())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| format!("failed to spawn crash child: {error}"))?;
+    let mut child_guard = ChildGuard::new(
+        Command::new(exe)
+            .env(CRASH_HELPER_ENV, database.path())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|error| format!("failed to spawn crash child: {error}"))?,
+    );
 
-    let child_stdout = child
-        .stdout
-        .take()
+    let child_stdout = child_guard
+        .as_mut()
+        .and_then(|child| child.stdout.take())
         .ok_or_else(|| "crash child stdout pipe unavailable".to_owned())?;
     let mut reader = BufReader::new(child_stdout);
     let mut ready_line = String::new();
@@ -626,6 +675,9 @@ fn crash_recovery_once() -> Result<Duration, String> {
         .map_err(|error| format!("failed reading crash child readiness signal: {error}"))?;
 
     if ready_line.trim() != CRASH_READY_SIGNAL {
+        let mut child = child_guard
+            .take()
+            .ok_or_else(|| "crash child handle missing".to_owned())?;
         let _ = child.kill();
         let output = child.wait_with_output().ok();
         let stderr = output
@@ -640,6 +692,9 @@ fn crash_recovery_once() -> Result<Duration, String> {
 
     // Abrupt OS-level process kill (SIGKILL on Unix / TerminateProcess on Windows)
     // while an uncommitted ActiveWriteTx is open on the SQLite WAL.
+    let mut child = child_guard
+        .take()
+        .ok_or_else(|| "crash child handle missing".to_owned())?;
     child
         .kill()
         .map_err(|error| format!("failed to kill crash child: {error}"))?;

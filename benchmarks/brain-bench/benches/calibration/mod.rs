@@ -31,8 +31,9 @@ pub(super) use environment::{
 };
 pub(super) use stability::{
     analyze_significance, assess_stability, classify_effect_magnitude, enforce_not_unstable,
-    enforce_stability, summarize_confidence_interval, ConfidenceInterval, EffectMagnitude,
-    EffectSize, SignificanceReport, StabilityVerdict, MINIMUM_REPETITIONS, RELATIVE_MAD_THRESHOLD,
+    enforce_stability, summarize_confidence_interval, t_critical_95, ConfidenceInterval,
+    EffectMagnitude, EffectSize, SignificanceReport, StabilityVerdict, MINIMUM_REPETITIONS,
+    RELATIVE_MAD_THRESHOLD,
 };
 
 // -----------------------------------------------------------------------------
