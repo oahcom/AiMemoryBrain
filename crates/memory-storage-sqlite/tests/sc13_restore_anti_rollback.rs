@@ -1,8 +1,15 @@
-use memory_domain::{Memory, MemoryLifecycle, MemoryVersion, OpaqueId, ScopeKind, ScopeRef};
+use memory_domain::{
+    CanonicalCommitCursor, LifecycleEventCursor, Memory, MemoryLifecycle, MemoryVersion, OpaqueId,
+    ScopeKind, ScopeRef,
+};
 use memory_storage::{CommitRequest, MemoryStorage, StorageError};
 use memory_storage_sqlite::{
+    authority::SqliteDAuthority,
     forget::RetrievalMode,
-    fts5::{Fts5ConsistencyMode, Fts5SearchRequest},
+    fts5::{
+        advance_fts5_watermark_in_tx, erase_and_reindex_in_tx, rebuild_fts5_index_in_tx,
+        Fts5ConsistencyMode, Fts5SearchRequest, IndexPartitionKind, IndexWatermark,
+    },
     AnchorAuthKey, AntiRollbackAnchor, AppliedPosition, AuthenticatedFileAnchorSource,
     CanonicalFenceTargetKind, MonotonicAnchorSource, ParticipantIdentity, RestoreOutcome,
     SqliteMemoryStorage, TerminalDecision,
@@ -940,6 +947,30 @@ fn sc13_restore_fenced_blocks_fts5_upsert_in_tx() {
         .upsert_fts5_entry("m1", "v1", "must not index while fenced", &[scope()])
         .expect_err("RESTORE_FENCED must reject FTS5 upsert");
     assert_eq!(err, StorageError::PermissionDenied);
+
+    let watermark = IndexWatermark {
+        partition_id: "default".into(),
+        partition_kind: IndexPartitionKind::Fts5,
+        applied_through: CanonicalCommitCursor::new(1),
+        applied_fence_cursor: None,
+        permission_epoch: None,
+        applied_lifecycle_cursor: Some(LifecycleEventCursor::new(1)),
+        index_generation: 1,
+        schema_version: Some("1".into()),
+        has_gap: false,
+    };
+    assert_eq!(
+        advance_fts5_watermark_in_tx(&mut tx, &watermark),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        rebuild_fts5_index_in_tx(&mut tx, &SqliteDAuthority, "default", 1, 1),
+        Err(StorageError::PermissionDenied)
+    );
+    assert_eq!(
+        erase_and_reindex_in_tx(&mut tx, &SqliteDAuthority, &[id("m1")]),
+        Err(StorageError::PermissionDenied)
+    );
     drop(tx);
 
     drop(store);

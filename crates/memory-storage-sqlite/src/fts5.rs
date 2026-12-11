@@ -884,6 +884,7 @@ pub fn advance_fts5_watermark_with_authority_in_tx(
     watermark: &IndexWatermark,
     authority: Option<&IndexAuthoritySnapshot>,
 ) -> Result<(), StorageError> {
+    SqliteMemoryStorage::require_not_restore_fenced_conn(tx.connection())?;
     validate_watermark(watermark)?;
 
     let generation =
@@ -1023,6 +1024,7 @@ pub fn rebuild_fts5_index_with_authority_in_tx(
     lifecycle_cursor: i64,
     authority_snapshot: Option<&IndexAuthoritySnapshot>,
 ) -> Result<(), StorageError> {
+    SqliteMemoryStorage::require_not_restore_fenced_conn(tx.connection())?;
     if canonical_cursor < 0 || lifecycle_cursor < 0 {
         return Err(StorageError::InvalidSchema);
     }
@@ -1189,6 +1191,7 @@ pub fn erase_and_reindex_in_tx(
     authority: &dyn DAuthorityPort,
     memory_ids: &[OpaqueId],
 ) -> Result<usize, StorageError> {
+    SqliteMemoryStorage::require_not_restore_fenced_conn(tx.connection())?;
     let connection = tx.connection();
     let mut erased = 0usize;
 

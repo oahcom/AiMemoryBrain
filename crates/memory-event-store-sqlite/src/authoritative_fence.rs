@@ -35,6 +35,80 @@ fn remove_live_sidecars(live: &Path) -> Result<(), std::io::Error> {
     Ok(())
 }
 
+fn checkpoint_live_before_replace(live: &Path) -> Result<(), AuthoritativeFenceError> {
+    match fs::symlink_metadata(live) {
+        Ok(metadata) => {
+            if !metadata.file_type().is_file() {
+                let kind = if metadata.file_type().is_dir() {
+                    std::io::ErrorKind::IsADirectory
+                } else {
+                    std::io::ErrorKind::InvalidInput
+                };
+                return Err(AuthoritativeFenceError::Io(std::io::Error::new(
+                    kind,
+                    "live restore target is not a regular file",
+                )));
+            }
+
+            let live_conn = Connection::open_with_flags(
+                live,
+                rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE
+                    | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+            )?;
+            live_conn.busy_timeout(std::time::Duration::ZERO)?;
+            let (busy, log_frames, checkpointed_frames): (i64, i64, i64) =
+                live_conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
+                    Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+                })?;
+            if busy != 0 || (log_frames > 0 && checkpointed_frames < log_frames) {
+                let _ = live_conn.close();
+                return Err(AuthoritativeFenceError::Integrity(format!(
+                    "live wal_checkpoint(TRUNCATE) incomplete before replacement: busy={busy} log={log_frames} checkpointed={checkpointed_frames}"
+                )));
+            }
+            live_conn.close().map_err(|(_, error)| error)?;
+            fs::File::open(live)?.sync_all()?;
+            Ok(())
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(err.into()),
+    }
+}
+
+fn activate_staged_restore(
+    stage: &Path,
+    live: &Path,
+    parent: &Path,
+) -> Result<(), AuthoritativeFenceError> {
+    if let Err(error) = checkpoint_live_before_replace(live) {
+        remove_db_and_sidecars(stage);
+        return Err(error);
+    }
+
+    if let Err(error) = remove_live_sidecars(live) {
+        remove_db_and_sidecars(stage);
+        return Err(error.into());
+    }
+
+    if let Err(error) = fs::rename(stage, live) {
+        remove_db_and_sidecars(stage);
+        return Err(error.into());
+    }
+
+    #[cfg(unix)]
+    {
+        fs::File::open(parent)?.sync_all()?;
+    }
+    #[cfg(not(unix))]
+    {
+        if let Ok(dir) = fs::File::open(parent) {
+            let _ = dir.sync_all();
+        }
+    }
+
+    Ok(())
+}
+
 #[derive(Debug)]
 pub enum AuthoritativeFenceError {
     Sqlite(rusqlite::Error),
@@ -1855,26 +1929,7 @@ impl AuthoritativeForgetFence {
             }
         };
 
-        if let Err(error) = remove_live_sidecars(live) {
-            remove_db_and_sidecars(&stage);
-            return Err(error.into());
-        }
-
-        if let Err(error) = fs::rename(&stage, live) {
-            remove_db_and_sidecars(&stage);
-            return Err(error.into());
-        }
-
-        #[cfg(unix)]
-        {
-            fs::File::open(parent)?.sync_all()?;
-        }
-        #[cfg(not(unix))]
-        {
-            if let Ok(dir) = fs::File::open(parent) {
-                let _ = dir.sync_all();
-            }
-        }
+        activate_staged_restore(&stage, live, parent)?;
 
         tx.rollback()?;
         Ok(purged)
@@ -2983,5 +3038,124 @@ mod tests {
         remove_db_and_sidecars(&fence_path);
         remove_db_and_sidecars(&backup);
         remove_db_and_sidecars(&live);
+    }
+
+    #[test]
+    fn failed_activation_preserves_uncheckpointed_live_wal_frames() {
+        let dir = std::env::temp_dir().join(format!(
+            "authoritative-fence-wal-preserve-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let live = dir.join("live.db");
+        let missing_stage = dir.join(".live.db.missing-stage.tmp");
+
+        // Create a live WAL-mode DB with committed-but-uncheckpointed WAL frames.
+        // Keep the connection open (idle, no active transaction) so SQLite does not
+        // auto-checkpoint and delete the WAL on last-connection close, while still
+        // allowing `PRAGMA wal_checkpoint(TRUNCATE)` to checkpoint cleanly.
+        let conn = Connection::open(&live).unwrap();
+        conn.execute_batch(
+            "PRAGMA journal_mode = WAL;
+             PRAGMA wal_autocheckpoint = 0;
+             CREATE TABLE committed_items (id INTEGER PRIMARY KEY, val TEXT NOT NULL);
+             INSERT INTO committed_items(id, val) VALUES (1, 'alpha'), (2, 'beta');",
+        )
+        .unwrap();
+
+        let mut wal_os = live.as_os_str().to_os_string();
+        wal_os.push("-wal");
+        let wal_path = PathBuf::from(wal_os);
+        assert!(
+            fs::metadata(&wal_path)
+                .map(|m| m.len() > 0)
+                .unwrap_or(false),
+            "precondition: live-wal must contain committed uncheckpointed frames"
+        );
+
+        // Case 1: fs::rename fails AFTER checkpoint + live sidecar removal (missing stage).
+        // Because live was checkpointed before sidecar removal, all committed rows survive.
+        let err = activate_staged_restore(&missing_stage, &live, &dir)
+            .expect_err("missing stage must fail fs::rename");
+        assert!(matches!(err, AuthoritativeFenceError::Io(_)));
+        drop(conn);
+
+        let reopened = Connection::open(&live).unwrap();
+        let rows: Vec<(i64, String)> = {
+            let mut stmt = reopened
+                .prepare("SELECT id, val FROM committed_items ORDER BY id")
+                .unwrap();
+            stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                .unwrap()
+                .map(|r| r.unwrap())
+                .collect()
+        };
+        assert_eq!(
+            rows,
+            vec![(1, "alpha".to_owned()), (2, "beta".to_owned())],
+            "all committed WAL rows must be preserved after failed fs::rename"
+        );
+
+        // Case 2 (Unix): read-only parent directory prevents sidecar unlink / rename.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            // Write another uncheckpointed WAL row while keeping `reopened` idle-open.
+            reopened
+                .execute_batch(
+                    "PRAGMA journal_mode = WAL;
+                     PRAGMA wal_autocheckpoint = 0;
+                     INSERT INTO committed_items(id, val) VALUES (3, 'gamma');",
+                )
+                .unwrap();
+            assert!(
+                fs::metadata(&wal_path)
+                    .map(|m| m.len() > 0)
+                    .unwrap_or(false),
+                "precondition: live-wal must contain committed uncheckpointed frame for gamma"
+            );
+
+            let stage = dir.join(".live.db.ro-stage.tmp");
+            fs::write(&stage, b"staged").unwrap();
+            fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).unwrap();
+
+            let ro_result = activate_staged_restore(&stage, &live, &dir);
+            fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+            let _ = fs::remove_file(&stage);
+            drop(reopened);
+
+            assert!(
+                matches!(ro_result, Err(AuthoritativeFenceError::Io(_))),
+                "read-only parent directory must fail activation closed"
+            );
+
+            let reopened2 = Connection::open(&live).unwrap();
+            let rows: Vec<(i64, String)> = {
+                let mut stmt = reopened2
+                    .prepare("SELECT id, val FROM committed_items ORDER BY id")
+                    .unwrap();
+                stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                    .unwrap()
+                    .map(|r| r.unwrap())
+                    .collect()
+            };
+            assert_eq!(
+                rows,
+                vec![
+                    (1, "alpha".to_owned()),
+                    (2, "beta".to_owned()),
+                    (3, "gamma".to_owned()),
+                ],
+                "all committed WAL rows must be preserved when parent dir is read-only"
+            );
+        }
+        #[cfg(not(unix))]
+        drop(reopened);
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }
