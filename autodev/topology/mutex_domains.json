@@ -1,0 +1,314 @@
+{
+  "schema_version": "1.0.0",
+  "model": "three-level-mutex-v1",
+  "levels": [
+    {
+      "level": "L1_CRATE_PUBLIC_TRAIT",
+      "priority": 1,
+      "concurrency_limit": 1,
+      "description": "Crate-level public trait, exported type, and manifest write lock. At most one writer may modify a crate's public API surface at a time, and any public trait mutation blocks all transitive downstream crates."
+    },
+    {
+      "level": "L2_GLOBAL_SHARED_FILE",
+      "priority": 2,
+      "concurrency_limit": 1,
+      "description": "Repository-wide single-writer lock for shared workspace manifests, lockfiles, SPEC_LOCK, topology configs, and CI workflows. Immutable governance records have concurrency_limit 0."
+    },
+    {
+      "level": "L3_CROSS_CUTTING_INVARIANT",
+      "priority": 3,
+      "concurrency_limit": 1,
+      "description": "Single-mainline semantic lock for cross-cutting architectural invariants spanning multiple crates."
+    }
+  ],
+  "l1_crate_public_trait_domains": [
+    {
+      "id": "l1-d-unicode-validator",
+      "crate": "d_unicode_validator",
+      "max_writers": 1,
+      "path_patterns": [
+        "AiMemoryBrain/Cargo.toml",
+        "AiMemoryBrain/src/lib.rs",
+        "AiMemoryBrain/src/d_predicates.rs",
+        "AiMemoryBrain/src/authority.rs",
+        "AiMemoryBrain/src/receipt.rs"
+      ]
+    },
+    {
+      "id": "l1-memory-domain",
+      "crate": "memory-domain",
+      "max_writers": 1,
+      "path_patterns": [
+        "crates/memory-domain/Cargo.toml",
+        "crates/memory-domain/src/lib.rs",
+        "crates/memory-domain/src/traits/**",
+        "crates/memory-domain/src/types/**"
+      ]
+    },
+    {
+      "id": "l1-bmcp-protocol",
+      "crate": "bmcp-protocol",
+      "max_writers": 1,
+      "path_patterns": [
+        "crates/bmcp-protocol/Cargo.toml",
+        "crates/bmcp-protocol/src/lib.rs",
+        "crates/bmcp-protocol/src/schema/**",
+        "crates/bmcp-protocol/src/codec/**"
+      ]
+    },
+    {
+      "id": "l1-memory-authorization",
+      "crate": "memory-authorization",
+      "max_writers": 1,
+      "path_patterns": [
+        "crates/memory-authorization/Cargo.toml",
+        "crates/memory-authorization/src/lib.rs",
+        "crates/memory-authorization/src/traits/**"
+      ]
+    },
+    {
+      "id": "l1-memory-storage",
+      "crate": "memory-storage",
+      "max_writers": 1,
+      "path_patterns": [
+        "crates/memory-storage/Cargo.toml",
+        "crates/memory-storage/src/lib.rs",
+        "crates/memory-storage/src/traits/**"
+      ]
+    },
+    {
+      "id": "l1-memory-event-store",
+      "crate": "memory-event-store",
+      "max_writers": 1,
+      "path_patterns": [
+        "crates/memory-event-store/Cargo.toml",
+        "crates/memory-event-store/src/lib.rs",
+        "crates/memory-event-store/src/traits/**"
+      ]
+    },
+    {
+      "id": "l1-memory-context",
+      "crate": "memory-context",
+      "max_writers": 1,
+      "path_patterns": [
+        "crates/memory-context/Cargo.toml",
+        "crates/memory-context/src/lib.rs",
+        "crates/memory-context/src/traits/**"
+      ]
+    },
+    {
+      "id": "l1-memory-store",
+      "crate": "memory-store",
+      "max_writers": 1,
+      "path_patterns": [
+        "crates/memory-store/Cargo.toml",
+        "crates/memory-store/src/lib.rs",
+        "crates/memory-store/src/traits/**"
+      ]
+    },
+    {
+      "id": "l1-memory-storage-sqlite",
+      "crate": "memory-storage-sqlite",
+      "max_writers": 1,
+      "path_patterns": [
+        "crates/memory-storage-sqlite/Cargo.toml",
+        "crates/memory-storage-sqlite/src/lib.rs",
+        "crates/memory-storage-sqlite/src/schema/**"
+      ]
+    },
+    {
+      "id": "l1-agent-integration",
+      "crate": "agent-integration",
+      "max_writers": 1,
+      "path_patterns": [
+        "crates/agent-integration/Cargo.toml",
+        "crates/agent-integration/src/lib.rs",
+        "crates/agent-integration/src/traits/**"
+      ]
+    },
+    {
+      "id": "l1-memory-event-store-sqlite",
+      "crate": "memory-event-store-sqlite",
+      "max_writers": 1,
+      "path_patterns": [
+        "crates/memory-event-store-sqlite/Cargo.toml",
+        "crates/memory-event-store-sqlite/src/lib.rs"
+      ]
+    },
+    {
+      "id": "l1-memory-runtime",
+      "crate": "memory-runtime",
+      "max_writers": 1,
+      "path_patterns": [
+        "crates/memory-runtime/Cargo.toml",
+        "crates/memory-runtime/src/lib.rs",
+        "crates/memory-runtime/src/traits/**"
+      ]
+    },
+    {
+      "id": "l1-memory-compiler",
+      "crate": "memory-compiler",
+      "max_writers": 1,
+      "path_patterns": [
+        "crates/memory-compiler/Cargo.toml",
+        "crates/memory-compiler/src/lib.rs",
+        "crates/memory-compiler/src/traits/**"
+      ]
+    },
+    {
+      "id": "l1-bmcp-server",
+      "crate": "bmcp-server",
+      "max_writers": 1,
+      "path_patterns": [
+        "crates/bmcp-server/Cargo.toml",
+        "crates/bmcp-server/src/lib.rs",
+        "crates/bmcp-server/src/handler/**"
+      ]
+    },
+    {
+      "id": "l1-brain-cli",
+      "crate": "brain-cli",
+      "max_writers": 1,
+      "path_patterns": [
+        "crates/brain-cli/Cargo.toml",
+        "crates/brain-cli/src/lib.rs",
+        "crates/brain-cli/src/main.rs"
+      ]
+    }
+  ],
+  "l2_global_shared_file_domains": [
+    {
+      "id": "l2-workspace-cargo-lock",
+      "name": "Workspace Manifest & Lockfile Single Writer",
+      "max_writers": 1,
+      "read_only": false,
+      "path_patterns": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "AiMemoryBrain/Cargo.toml",
+        "AiMemoryBrain/Cargo.lock"
+      ],
+      "rationale": "Cargo [workspace.dependencies] entries are lazy and enter Cargo.lock only when a member explicitly references them. Wave 0 must activate core dependencies in empty-shell members; later first activation of any new external dependency requires a serial L2 micro PR holding this mutex. Parallel implementation PRs must never edit Cargo.lock.",
+      "dependency_activation_protocol": {
+        "wave0": "Activate core shared dependencies from empty-shell member crates in the atomic bootstrap PR.",
+        "wave1_plus": "First activation of a new external dependency is a separate serial L2 micro PR.",
+        "parallel_implementation_prs_may_edit_cargo_lock": false
+      }
+    },
+    {
+      "id": "l2-spec-lock-and-topology",
+      "name": "SPEC_LOCK & Autodev Topology Single Writer",
+      "max_writers": 1,
+      "read_only": false,
+      "path_patterns": [
+        "SPEC_LOCK.json",
+        "AiMemoryBrain/SPEC_LOCK.json",
+        "autodev/topology/**"
+      ],
+      "rationale": "Keeps specification locks and DAG/mutex control-plane metadata strictly serialized."
+    },
+    {
+      "id": "l2-ci-and-governance-scripts",
+      "name": "CI Workflows & Governance Gate Scripts Single Writer",
+      "max_writers": 1,
+      "read_only": false,
+      "path_patterns": [
+        ".github/workflows/**",
+        "AiMemoryBrain/scripts/governance_gate.py"
+      ],
+      "rationale": "Avoids concurrent workflow mutations that could weaken --locked builds or SHA-256 evidence gates."
+    },
+    {
+      "id": "l2-immutable-governance-records",
+      "name": "Immutable Historical Governance Decision Records",
+      "max_writers": 0,
+      "read_only": true,
+      "path_patterns": [
+        "AiMemoryBrain/governance/decisions/DEC-RD-2026-11-20-001.md"
+      ],
+      "rationale": "Hard-enforced read-only by governance_gate.py (G-04); any write task targeting this path must fail closed."
+    }
+  ],
+  "l3_cross_cutting_invariant_domains": [
+    {
+      "id": "inv-forget-fence",
+      "name": "Forget Fence",
+      "max_writers": 1,
+      "aliases": [
+        "ForgetFence",
+        "forget-fence",
+        "forget_fence"
+      ],
+      "affected_crates": [
+        "memory-domain",
+        "memory-storage",
+        "memory-event-store",
+        "memory-store",
+        "memory-storage-sqlite",
+        "memory-event-store-sqlite",
+        "memory-runtime",
+        "bmcp-server"
+      ],
+      "rationale": "Tombstone and erasure barrier semantics must evolve on a single mainline to prevent partial forget leaks across storage and replay."
+    },
+    {
+      "id": "inv-permission-epoch",
+      "name": "PermissionEpoch",
+      "max_writers": 1,
+      "aliases": [
+        "PermissionEpoch",
+        "permission-epoch",
+        "permission_epoch"
+      ],
+      "affected_crates": [
+        "memory-domain",
+        "memory-authorization",
+        "memory-storage-sqlite",
+        "memory-runtime",
+        "bmcp-server"
+      ],
+      "rationale": "Monotonic authorization epoch checks and revocation barriers must remain consistent across auth, SQLite queries, and runtime."
+    },
+    {
+      "id": "inv-mvcc-read-fence",
+      "name": "MVCC ReadFence",
+      "max_writers": 1,
+      "aliases": [
+        "MVCCReadFence",
+        "ReadFence",
+        "mvcc-read-fence",
+        "mvcc_read_fence"
+      ],
+      "affected_crates": [
+        "memory-domain",
+        "memory-storage",
+        "memory-store",
+        "memory-storage-sqlite",
+        "memory-event-store-sqlite",
+        "memory-runtime"
+      ],
+      "rationale": "Snapshot isolation and causal read fences require atomic coordination across storage traits, SQLite backend, and runtime."
+    },
+    {
+      "id": "inv-applied-attestation",
+      "name": "AppliedAttestation",
+      "max_writers": 1,
+      "aliases": [
+        "AppliedAttestation",
+        "applied-attestation",
+        "applied_attestation"
+      ],
+      "affected_crates": [
+        "d_unicode_validator",
+        "memory-domain",
+        "bmcp-protocol",
+        "memory-event-store",
+        "memory-store",
+        "memory-event-store-sqlite",
+        "memory-compiler",
+        "bmcp-server"
+      ],
+      "rationale": "Deterministic apply receipts and cryptographic attestation proofs must stay wire- and replay-compatible on a single mainline."
+    }
+  ]
+}

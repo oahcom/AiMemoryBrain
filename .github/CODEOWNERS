@@ -1,0 +1,8 @@
+/.github/workflows/ @oahcom
+/.github/CODEOWNERS @oahcom
+/spec-lock/ @oahcom
+/autodev/scripts/ @oahcom
+/autodev/schemas/ @oahcom
+/autodev/topology/ @oahcom
+/autodev/alignment/ @oahcom
+/autodev/tests/ @oahcom

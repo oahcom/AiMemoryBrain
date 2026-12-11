@@ -1,0 +1,423 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oahcom.dev/AiMemoryBrain/autodev/schemas/delivery_evidence.schema.json",
+  "title": "AutoDev Delivery Evidence",
+  "description": "Strict machine-readable delivery evidence produced by a Worker, Reviewer, or Reconciler and validated fail-closed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "evidence_id",
+    "envelope_id",
+    "role",
+    "engine",
+    "wave_id",
+    "task_id",
+    "spec_sha",
+    "commit_sha",
+    "clause_ids",
+    "changed_files",
+    "command_results",
+    "public_api_changes",
+    "clause_verification",
+    "verdict",
+    "generated_at",
+    "git_tree_sha",
+    "collector_mode",
+    "worktree_integrity",
+    "evidence_digest",
+    "git_binding",
+    "envelope_sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "evidence_id": {
+      "type": "string",
+      "pattern": "^evi-[a-z0-9][a-z0-9._-]{3,63}$"
+    },
+    "envelope_id": {
+      "type": "string",
+      "pattern": "^env-[a-z0-9][a-z0-9._-]{3,63}$"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "worker_crate_impl",
+        "worker_conformance_test",
+        "reviewer_cold_start",
+        "spec_bump_reconciler"
+      ]
+    },
+    "engine": {
+      "type": "string",
+      "enum": [
+        "gemini",
+        "chatgpt",
+        "claude",
+        "codex",
+        "other"
+      ]
+    },
+    "wave_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$"
+    },
+    "spec_sha": {
+      "type": "string",
+      "pattern": "^(?!0{40}$)[0-9a-f]{40}$"
+    },
+    "commit_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "clause_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z0-9][A-Z0-9._-]{1,63}$"
+      }
+    },
+    "changed_files": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "command_results": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "command",
+          "exit_code",
+          "duration_ms",
+          "required",
+          "stdout_sha256",
+          "stderr_sha256"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "minLength": 1
+          },
+          "exit_code": {
+            "type": "integer"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "stdout_sha256": {
+            "type": "string",
+            "pattern": "^(?!0{64}$)[0-9a-f]{64}$"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "stderr_sha256": {
+            "type": "string",
+            "pattern": "^(?!0{64}$)[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "public_api_changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "symbol",
+          "kind",
+          "file",
+          "clause_id",
+          "breaking"
+        ],
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "added",
+              "modified",
+              "removed",
+              "deprecated"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "clause_id": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9._-]{1,63}$"
+          },
+          "breaking": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "clause_verification": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "clause_id",
+          "status",
+          "test_refs"
+        ],
+        "properties": {
+          "clause_id": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9._-]{1,63}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SATISFIED",
+              "FAILED",
+              "GAP",
+              "UNVERIFIED"
+            ]
+          },
+          "test_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "SPEC_GAP_REPORT",
+        "BLOCKED"
+      ]
+    },
+    "spec_gap_report": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "gap_id",
+        "conflicting_clauses",
+        "summary",
+        "blocking_reason",
+        "proposed_resolutions"
+      ],
+      "properties": {
+        "gap_id": {
+          "type": "string",
+          "pattern": "^gap-[a-z0-9][a-z0-9._-]{2,63}$"
+        },
+        "conflicting_clauses": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9._-]{1,63}$"
+          }
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "blocking_reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "proposed_resolutions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "review_findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "severity",
+          "clause_id",
+          "file",
+          "summary"
+        ],
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": [
+              "P0",
+              "P1",
+              "P2"
+            ]
+          },
+          "clause_id": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9._-]{1,63}$"
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "git_tree_sha": {
+      "type": "string",
+      "pattern": "^(?!0{40}$)[0-9a-f]{40}$"
+    },
+    "collector_mode": {
+      "type": "string",
+      "const": "trusted_runner"
+    },
+    "evidence_digest": {
+      "type": "string",
+      "pattern": "^(?!0{64}$)[0-9a-f]{64}$"
+    },
+    "evidence_mac": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "evidence_mac_alg": {
+      "type": "string",
+      "const": "hmac-sha256"
+    },
+    "collector_key_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "worktree_integrity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "clean_before",
+        "clean_after",
+        "pre_head_sha",
+        "post_head_sha",
+        "pre_tree_sha",
+        "post_tree_sha"
+      ],
+      "properties": {
+        "clean_before": {
+          "type": "boolean",
+          "const": true
+        },
+        "clean_after": {
+          "type": "boolean",
+          "const": true
+        },
+        "pre_head_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "post_head_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "pre_tree_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "post_tree_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      }
+    },
+    "envelope_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Canonical SHA-256 of the exact dispatch envelope bound by the signer."
+    },
+    "unit_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$",
+      "description": "Optional dispatch unit identity, bound into envelope_sha256 and signed evidence."
+    },
+    "git_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "head_sha",
+        "tree_sha"
+      ],
+      "properties": {
+        "head_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "tree_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      },
+      "description": "Immutable commit/tree binding used by worktree_integrity."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "verdict": {
+            "const": "SPEC_GAP_REPORT"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "spec_gap_report"
+        ],
+        "properties": {
+          "spec_gap_report": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  ]
+}

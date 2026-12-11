@@ -1,0 +1,159 @@
+{
+  "schema_version": "1.0.0",
+  "upstream_commit_sha": "b8a19a0b06ae1704bb2fb061dcde3bf07daa7159",
+  "upstream_tag": "v2026.12.08",
+  "status_policy": {
+    "implementable_statuses": [
+      "FROZEN_PHASE1"
+    ],
+    "non_implementable_statuses": [
+      "OPEN",
+      "CANDIDATE",
+      "PHASE2_FORBIDDEN"
+    ]
+  },
+  "clauses": [
+    {
+      "clause_id": "F1-DHW-001",
+      "title": "F1 Dual-High-Water scenario-to-clause traceability and conformance matrix",
+      "domain": "F1",
+      "authority_status": "FROZEN_PHASE1",
+      "implementation_status": "implemented",
+      "upstream_pinned_refs": [
+        "ARCHITECTURE_ROADMAP.md",
+        ".governance/GOV-DOC-001-inheritance.json"
+      ],
+      "code_paths": [
+        "AiMemoryBrain/src/d_predicates.rs"
+      ],
+      "test_paths": [
+        "AiMemoryBrain/tests/f1_scenario_clause_mapping.rs",
+        "AiMemoryBrain/tests/f1_scenarios.rs"
+      ],
+      "fixture_paths": [
+        "AiMemoryBrain/tests/scenarios/f1-dual-high-water-scenarios.yaml"
+      ],
+      "notes": "Smoothly adopts existing Rust F1 clause mapping and scenario suite into Spec-Lock traceability."
+    },
+    {
+      "clause_id": "D-NORM-001",
+      "title": "D-layer Unicode / UCD canonical normalization and deterministic vector conformance",
+      "domain": "D",
+      "authority_status": "FROZEN_PHASE1",
+      "implementation_status": "implemented",
+      "upstream_pinned_refs": [
+        "ARCHITECTURE_ROADMAP.md",
+        ".governance/GOV-DOC-001-inheritance.json"
+      ],
+      "code_paths": [
+        "AiMemoryBrain/src/normalization.rs",
+        "AiMemoryBrain/src/ucd.rs"
+      ],
+      "test_paths": [
+        "AiMemoryBrain/tests/d_normalization_vectors.rs",
+        "AiMemoryBrain/tests/normalization_conformance.rs"
+      ],
+      "fixture_paths": [
+        "AiMemoryBrain/tests/vectors/d-normalization-vectors.json"
+      ],
+      "notes": "Binds existing D-layer normalization implementation and golden vector tests."
+    },
+    {
+      "clause_id": "D-PRED-001",
+      "title": "Deterministic D-layer predicate evaluation invariants",
+      "domain": "D",
+      "authority_status": "FROZEN_PHASE1",
+      "implementation_status": "implemented",
+      "upstream_pinned_refs": [
+        "ARCHITECTURE_ROADMAP.md",
+        ".governance/supersession-index.json"
+      ],
+      "code_paths": [
+        "AiMemoryBrain/src/d_predicates.rs"
+      ],
+      "test_paths": [
+        "AiMemoryBrain/tests/f1_scenarios.rs",
+        "AiMemoryBrain/tests/f1_scenario_clause_mapping.rs"
+      ],
+      "fixture_paths": [
+        "AiMemoryBrain/tests/scenarios/f1-dual-high-water-scenarios.yaml"
+      ],
+      "notes": "Verifies D-layer predicate evaluation invariants exercised by F1 scenarios."
+    },
+    {
+      "clause_id": "BMCP-JF10-001",
+      "title": "BMCP JF10 unified Chain-of-Custody and Applied-Ack prepared GID wire contract",
+      "domain": "BMCP",
+      "authority_status": "FROZEN_PHASE1",
+      "implementation_status": "planned",
+      "upstream_pinned_refs": [
+        "08-bmcp-protocol/schemas/bmcp.coc-jf10-unified-1.2.17.schema.json",
+        "08-bmcp-protocol/schemas/bmcp.applied-ack-1.1.1-jf10-prepared-gid.schema.json",
+        "08-bmcp-protocol/schemas/bmcp.applied-delivery-evidence-1.0.0.schema.json"
+      ],
+      "code_paths": [],
+      "test_paths": [],
+      "fixture_paths": [],
+      "notes": "Frozen Phase-1 schema contract ready for downstream Rust codec and conformance implementation."
+    },
+    {
+      "clause_id": "BMCP-REC-001",
+      "title": "BMCP recovery cutoff and recovery join protocol envelope",
+      "domain": "BMCP",
+      "authority_status": "FROZEN_PHASE1",
+      "implementation_status": "planned",
+      "upstream_pinned_refs": [
+        "08-bmcp-protocol/schemas/bmcp.recovery-cutoff-1.0.5.schema.json",
+        "08-bmcp-protocol/schemas/bmcp.recovery-join-1.0.2.schema.json"
+      ],
+      "code_paths": [],
+      "test_paths": [],
+      "fixture_paths": [],
+      "notes": "Frozen Phase-1 recovery protocol schemas pinned for upcoming implementation."
+    },
+    {
+      "clause_id": "BMCP-ATT-001",
+      "title": "BMCP I-owner snapshot attestation and storage prepared participant proof integration",
+      "domain": "BMCP",
+      "authority_status": "CANDIDATE",
+      "implementation_status": "planned",
+      "upstream_pinned_refs": [
+        "08-bmcp-protocol/schemas/bmcp.i-owner-snapshot-attestation-1.0.0.schema.json",
+        "08-bmcp-protocol/schemas/bmcp.storage-prepared-participant-proof-1.0.0.schema.json"
+      ],
+      "code_paths": [],
+      "test_paths": [],
+      "fixture_paths": [],
+      "notes": "Candidate integration scope; cannot be marked implemented until promoted to FROZEN_PHASE1 via Spec-Bump."
+    },
+    {
+      "clause_id": "GOV-OPEN-001",
+      "title": "Unresolved cross-domain specification gap requiring upstream clarification",
+      "domain": "GOV",
+      "authority_status": "OPEN",
+      "implementation_status": "blocked",
+      "upstream_pinned_refs": [
+        ".governance/GOV-DOC-001-inheritance.json",
+        ".governance/supersession-index.json"
+      ],
+      "code_paths": [],
+      "test_paths": [],
+      "fixture_paths": [],
+      "notes": "OPEN clauses must trigger SPEC_GAP_REPORT instead of speculative downstream implementation."
+    },
+    {
+      "clause_id": "PH2-DIST-001",
+      "title": "Phase-2 multi-region autonomous distributed consensus and speculative write extensions",
+      "domain": "PHASE2",
+      "authority_status": "PHASE2_FORBIDDEN",
+      "implementation_status": "forbidden",
+      "upstream_pinned_refs": [
+        "ARCHITECTURE_ROADMAP.md"
+      ],
+      "code_paths": [],
+      "test_paths": [],
+      "fixture_paths": [],
+      "notes": "Explicitly forbidden in Phase-1; any attempt to implement or attach code/tests is blocked fail-closed."
+    }
+  ]
+}
