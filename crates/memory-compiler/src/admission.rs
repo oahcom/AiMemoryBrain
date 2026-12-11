@@ -514,6 +514,12 @@ impl<L: AdmissionLedgerPort> AdmissionLedger<L> {
                     if existing_request.producer_identity != request.producer_identity {
                         return Err(AdmissionError::CrossPrincipalReplay);
                     }
+                    if existing_request.scope_refs != request.scope_refs
+                        || existing_request.source_refs != request.source_refs
+                        || existing_request.producer_class != request.producer_class
+                    {
+                        return Err(AdmissionError::IdempotencyConflict);
+                    }
                     return decode(&existing.receipt_json);
                 }
                 let sequence = tx.insert_producer_work(
@@ -631,6 +637,16 @@ impl<L: AdmissionLedgerPort> AdmissionLedger<L> {
                     if existing.request_digest != request.request_digest {
                         return Err(AdmissionError::IdempotencyConflict);
                     }
+                    let existing_request: DependencyRegistrationRequest =
+                        decode(&existing.request_json)?;
+                    if existing_request.producer_work_item_id != request.producer_work_item_id
+                        || existing_request.artifact_ref != request.artifact_ref
+                        || existing_request.artifact_version != request.artifact_version
+                        || existing_request.source_ref != request.source_ref
+                        || existing_request.scope_refs != request.scope_refs
+                    {
+                        return Err(AdmissionError::IdempotencyConflict);
+                    }
                     return decode(&existing.receipt_json);
                 }
                 if !tx.producer_work_exists(request.producer_work_item_id.as_str())? {
@@ -671,6 +687,28 @@ impl<L: AdmissionLedgerPort> AdmissionLedger<L> {
             .inner
             .dependency_edges_for_artifact(artifact_ref.as_str(), artifact_version.as_str())?;
         dependencies_complete_from_rows(&rows)
+    }
+
+    /// Return whether all declared dependency edges belonging to `work_item_id`
+    /// exist. Edges belonging to other work items never satisfy completeness for
+    /// `work_item_id`.
+    pub fn dependencies_complete_for_work_item(
+        &self,
+        artifact_ref: &OpaqueId,
+        artifact_version: &OpaqueId,
+        work_item_id: &OpaqueId,
+    ) -> Result<bool, AdmissionError> {
+        let rows = self
+            .inner
+            .dependency_edges_for_artifact(artifact_ref.as_str(), artifact_version.as_str())?;
+        let mut matching = Vec::new();
+        for row in &rows {
+            let req: DependencyRegistrationRequest = decode(&row.request_json)?;
+            if &req.producer_work_item_id == work_item_id {
+                matching.push(row.clone());
+            }
+        }
+        dependencies_complete_from_rows(&matching)
     }
 
     /// Read the current local fence generation and protocol sequence (§4.3).
@@ -727,7 +765,20 @@ impl<L: AdmissionLedgerPort> AdmissionLedger<L> {
                     if existing.request_digest != request.request_digest {
                         return Err(AdmissionError::IdempotencyConflict);
                     }
-                    return decode(&existing.receipt_json);
+                    let existing_receipt: PublicationReceipt = decode(&existing.receipt_json)?;
+                    let mut provided_deps = request.dependency_receipt_ids.clone();
+                    provided_deps.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+                    let mut existing_deps = existing_receipt.dependency_receipt_ids.clone();
+                    existing_deps.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+                    if existing_receipt.producer_work_item_id != request.producer_work_item_id
+                        || existing_receipt.artifact_ref != request.artifact_ref
+                        || existing_receipt.artifact_version != request.artifact_version
+                        || existing_receipt.permission_epoch != request.permission_epoch
+                        || existing_deps != provided_deps
+                    {
+                        return Err(AdmissionError::IdempotencyConflict);
+                    }
+                    return Ok(existing_receipt);
                 }
                 let meta = tx.meta()?;
                 if meta.fence_generation != request.observed_fence_generation {
@@ -751,6 +802,10 @@ impl<L: AdmissionLedgerPort> AdmissionLedger<L> {
                 )?;
                 let mut stored_ids = Vec::with_capacity(rows.len());
                 for row in &rows {
+                    let dep_request: DependencyRegistrationRequest = decode(&row.request_json)?;
+                    if dep_request.producer_work_item_id != request.producer_work_item_id {
+                        return Err(AdmissionError::ReceiptMismatch);
+                    }
                     let receipt: DependencyRegistrationReceipt = decode(&row.receipt_json)?;
                     stored_ids.push(receipt.receipt_id);
                 }
