@@ -78,17 +78,17 @@ fn write_fixture(
     let memory_id = OpaqueId::new(memory_name).expect("valid memory id");
     let version_id = OpaqueId::new(format!("{memory_name}-v1")).expect("valid version id");
 
-    let memory = Memory {
-        memory_id: memory_id.clone(),
-        memory_kind: "fact".into(),
-        scope_refs: vec![scope.clone()],
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Active,
-        retention_class: "standard".into(),
-        sensitivity: "normal".into(),
-        created_at: FIXED_TIMESTAMP.into(),
-        updated_at: FIXED_TIMESTAMP.into(),
-    };
+    let memory = Memory::from_parts_unchecked(
+        memory_id.clone(),
+        "fact".into(),
+        vec![scope.clone()],
+        None,
+        MemoryLifecycle::Active,
+        "standard".into(),
+        "normal".into(),
+        FIXED_TIMESTAMP.into(),
+        FIXED_TIMESTAMP.into(),
+    );
 
     store
         .create_memory(memory, std::slice::from_ref(scope))

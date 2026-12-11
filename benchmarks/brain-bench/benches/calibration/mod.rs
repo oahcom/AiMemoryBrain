@@ -245,17 +245,17 @@ pub fn write_fixture(
     let version_id = OpaqueId::new(format!("version-{memory_id}"))
         .map_err(|error| format!("invalid version identity: {error:?}"))?;
 
-    let memory = Memory {
-        memory_id: id.clone(),
-        memory_kind: "fact".to_owned(),
-        scope_refs: vec![scope.clone()],
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Active,
-        retention_class: "standard".to_owned(),
-        sensitivity: "normal".to_owned(),
-        created_at: FIXED_TIMESTAMP.to_owned(),
-        updated_at: FIXED_TIMESTAMP.to_owned(),
-    };
+    let memory = Memory::from_parts_unchecked(
+        id.clone(),
+        "fact".to_owned(),
+        vec![scope.clone()],
+        None,
+        MemoryLifecycle::Active,
+        "standard".to_owned(),
+        "normal".to_owned(),
+        FIXED_TIMESTAMP.to_owned(),
+        FIXED_TIMESTAMP.to_owned(),
+    );
 
     let revision = MemoryVersion {
         memory_version_id: version_id,
