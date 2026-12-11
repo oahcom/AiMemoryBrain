@@ -100,10 +100,13 @@ dependencies = [
  "bmcp-server",
  "criterion",
  "memory-compiler",
+ "memory-context",
  "memory-domain",
  "memory-storage",
  "memory-storage-sqlite",
  "memory-store",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -658,6 +661,7 @@ dependencies = [
  "memory-domain",
  "serde",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]
