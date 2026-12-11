@@ -350,9 +350,69 @@ impl super::SqliteMemoryStorage {
                     i_permission_epoch INTEGER NOT NULL,
                     d_commit_cursor INTEGER NOT NULL,
                     bound_at TEXT NOT NULL
-                );",
+                );
+                CREATE TABLE IF NOT EXISTS restore_fence_state (
+                    singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+                    state TEXT NOT NULL CHECK(state IN ('SERVING', 'RESTORE_FENCED')),
+                    reason TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                INSERT OR IGNORE INTO restore_fence_state(singleton, state, reason, updated_at)
+                VALUES (1, 'SERVING', 'initialized', strftime('%Y-%m-%dT%H:%M:%fZ','now'));",
             )
             .map_err(|_| StorageError::TransactionUnavailable)
+    }
+
+    /// Enforces `tombstone_retention_ttl_secs > max_backup_retention_ttl_secs`
+    /// (both strictly positive) so expired backups can never resurrect
+    /// forgotten memories after tombstones expire.
+    pub fn validate_tombstone_retention_invariant(
+        tombstone_retention_ttl_secs: u64,
+        max_backup_retention_ttl_secs: u64,
+    ) -> Result<(), StorageError> {
+        if tombstone_retention_ttl_secs == 0
+            || max_backup_retention_ttl_secs == 0
+            || tombstone_retention_ttl_secs <= max_backup_retention_ttl_secs
+        {
+            return Err(StorageError::InvalidSchema);
+        }
+        Ok(())
+    }
+
+    /// Persists the `RESTORE_FENCED` quarantine state on this database so
+    /// serving remains blocked across restarts until verified activation.
+    pub fn set_restore_fenced(&mut self, reason: &str) -> Result<(), StorageError> {
+        if reason.trim().is_empty() {
+            return Err(StorageError::InvalidSchema);
+        }
+        let tx = self.begin_write()?;
+        tx.connection()
+            .execute(
+                "INSERT INTO restore_fence_state(singleton, state, reason, updated_at)
+                 VALUES (1, 'RESTORE_FENCED', ?1, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+                 ON CONFLICT(singleton) DO UPDATE SET
+                     state = 'RESTORE_FENCED',
+                     reason = excluded.reason,
+                     updated_at = excluded.updated_at",
+                [reason],
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        tx.commit()
+    }
+
+    /// Returns `true` when the database is currently quarantined in
+    /// `RESTORE_FENCED` state.
+    pub fn is_restore_fenced(&self) -> Result<bool, StorageError> {
+        let state: Option<String> = self
+            .connection
+            .query_row(
+                "SELECT state FROM restore_fence_state WHERE singleton = 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        Ok(matches!(state.as_deref(), Some("RESTORE_FENCED")))
     }
 
     pub fn bind_restore_anchor(
@@ -498,6 +558,13 @@ impl super::SqliteMemoryStorage {
         let connection =
             Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
                 .map_err(|_| StorageError::InvalidSchema)?;
+
+        let integrity: String = connection
+            .query_row("PRAGMA integrity_check(1)", [], |row| row.get(0))
+            .map_err(|_| StorageError::InvalidSchema)?;
+        if !integrity.eq_ignore_ascii_case("ok") {
+            return Err(StorageError::InvalidSchema);
+        }
 
         let table_exists: bool = connection
             .query_row(

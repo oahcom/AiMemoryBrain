@@ -119,12 +119,19 @@ impl DAuthorityPort for SqliteDAuthority {
     fn read_canonical_commit_cursor(&self, connection: &Connection) -> Result<u64, StorageError> {
         let cursor: i64 = connection
             .query_row(
-                "SELECT COALESCE(MAX(d_commit_cursor), 0)
-                 FROM authoritative_canonical_fences",
+                "SELECT max_d_commit_cursor
+                 FROM canonical_commit_authority
+                 WHERE singleton = 1",
                 [],
                 |row| row.get(0),
             )
-            .map_err(|_| StorageError::TransactionUnavailable)?;
+            .optional()
+            .map_err(|_| StorageError::TransactionUnavailable)?
+            .ok_or(StorageError::InvalidSchema)?;
+
+        if cursor < 0 {
+            return Err(StorageError::InvalidSchema);
+        }
 
         u64::try_from(cursor).map_err(|_| StorageError::TransactionUnavailable)
     }
@@ -211,6 +218,15 @@ impl DAuthorityPort for SqliteDAuthority {
                     updated.max_d_fence_generation as i64,
                     updated.max_i_permission_epoch as i64
                 ],
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+
+        connection
+            .execute(
+                "UPDATE canonical_commit_authority
+                 SET max_d_commit_cursor = MAX(max_d_commit_cursor, ?1)
+                 WHERE singleton = 1",
+                params![fence.d_commit_cursor as i64],
             )
             .map_err(|_| StorageError::TransactionUnavailable)?;
 

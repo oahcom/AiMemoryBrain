@@ -15,6 +15,7 @@ pub enum ReplicaServingDecision {
     DenyStaleCommitSequence { applied: u64, authoritative: u64 },
     DenyStaleFence { applied: u64, authoritative: u64 },
     DenyStalePermissionEpoch { applied: u64, authoritative: u64 },
+    DenyForkDetected,
 }
 
 impl super::SqliteMemoryStorage {
@@ -138,5 +139,28 @@ impl super::SqliteMemoryStorage {
             d_fence_generation: watermarks.max_d_fence_generation,
             i_permission_epoch: watermarks.max_i_permission_epoch,
         })
+    }
+
+    /// Evaluates replica serving readiness against both the authoritative
+    /// position and an expected state digest to block same-sequence split-brain
+    /// forks and backup resurrection.
+    pub fn replica_serving_decision_verified(
+        &self,
+        replica_id: &str,
+        authoritative: AppliedPosition,
+        replica_state_digest: &str,
+        authoritative_state_digest: &str,
+    ) -> Result<ReplicaServingDecision, StorageError> {
+        if replica_state_digest.trim().is_empty() || authoritative_state_digest.trim().is_empty() {
+            return Err(StorageError::InvalidSchema);
+        }
+        let base = self.replica_serving_decision(replica_id, authoritative)?;
+        if base != ReplicaServingDecision::Serve {
+            return Ok(base);
+        }
+        if replica_state_digest != authoritative_state_digest {
+            return Ok(ReplicaServingDecision::DenyForkDetected);
+        }
+        Ok(ReplicaServingDecision::Serve)
     }
 }

@@ -120,7 +120,28 @@ impl SqliteMemoryStorage {
                      CHECK (has_gap IN (0, 1))
              );",
         )
-        .map_err(|_| StorageError::TransactionUnavailable)
+        .map_err(|_| StorageError::TransactionUnavailable)?;
+
+        // Enable FTS5 table-level secure-delete using the two-column FTS5
+        // command syntax (`(memories_fts, rank) VALUES('secure-delete', 1)`)
+        // and verify readback from `memories_fts_config` so deleted tokens
+        // never linger in upper b-tree segments across VACUUM.
+        conn.execute(
+            "INSERT INTO memories_fts(memories_fts, rank) VALUES('secure-delete', 1)",
+            [],
+        )
+        .map_err(|_| StorageError::TransactionUnavailable)?;
+        let secure_delete: i64 = conn
+            .query_row(
+                "SELECT v FROM memories_fts_config WHERE k = 'secure-delete'",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        if secure_delete != 1 {
+            return Err(StorageError::InvalidSchema);
+        }
+        Ok(())
     }
 
     pub fn upsert_fts5_entry(

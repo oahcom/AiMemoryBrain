@@ -1,6 +1,12 @@
-use memory_domain::ScopeRef;
+use memory_domain::{scope_set_contains_all, ScopeRef};
 use memory_storage::StorageError;
 use rusqlite::{params, Connection, OptionalExtension};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProjectionExternalDecision {
+    Serve,
+    DenyOpaque,
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ProjectionState {
@@ -187,15 +193,12 @@ impl super::SqliteMemoryStorage {
             });
         }
 
-        match Self::scope_allowed(&stored_scope, scope) {
-            Ok(()) => {}
-            Err(StorageError::ScopeMismatch) => {
-                return Ok(ProjectionGateDecision {
-                    may_serve: false,
-                    reason: ProjectionGateReason::Underscoped,
-                });
-            }
-            Err(error) => return Err(error),
+        let stored_scopes: Vec<ScopeRef> = Self::decode(&stored_scope)?;
+        if stored_scopes.is_empty() || !scope_set_contains_all(scope, &stored_scopes) {
+            return Ok(ProjectionGateDecision {
+                may_serve: false,
+                reason: ProjectionGateReason::Underscoped,
+            });
         }
 
         if generation <= 0 {
@@ -205,10 +208,21 @@ impl super::SqliteMemoryStorage {
             });
         }
 
+        let watermarks = self.canonical_authority_watermarks()?;
+        let effective_fence = required_d_fence_generation.max(watermarks.max_d_fence_generation);
+        let authoritative_cursor = self.canonical_commit_cursor()?;
+        if required_d_commit_cursor == 0 && authoritative_cursor > 0 {
+            return Ok(ProjectionGateDecision {
+                may_serve: false,
+                reason: ProjectionGateReason::MissingDAuthority,
+            });
+        }
+        let effective_cursor = required_d_commit_cursor.max(authoritative_cursor);
+
         if cursor < 0
             || fence < 0
-            || (cursor as u64) < required_d_commit_cursor
-            || (fence as u64) < required_d_fence_generation
+            || (cursor as u64) < effective_cursor
+            || (fence as u64) < effective_fence
         {
             return Ok(ProjectionGateDecision {
                 may_serve: false,
@@ -222,6 +236,28 @@ impl super::SqliteMemoryStorage {
         })
     }
 
+    /// Opaque external projection gate that collapses Missing, Corrupt,
+    /// Underscoped, Stale, and MissingDAuthority into `DenyOpaque` to prevent
+    /// cross-tenant existence oracles.
+    pub fn projection_gate_opaque(
+        &self,
+        projection_key: &str,
+        required_d_commit_cursor: u64,
+        required_d_fence_generation: u64,
+        scope: &[ScopeRef],
+    ) -> Result<ProjectionExternalDecision, StorageError> {
+        let decision = self.projection_gate(
+            projection_key,
+            required_d_commit_cursor,
+            required_d_fence_generation,
+            scope,
+        )?;
+        if decision.may_serve {
+            Ok(ProjectionExternalDecision::Serve)
+        } else {
+            Ok(ProjectionExternalDecision::DenyOpaque)
+        }
+    }
     pub fn rebuild_projection_from_authority(
         &mut self,
         projection_key: &str,

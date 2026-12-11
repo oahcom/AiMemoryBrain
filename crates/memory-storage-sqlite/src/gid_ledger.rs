@@ -61,7 +61,17 @@ impl super::SqliteMemoryStorage {
                     decision TEXT NOT NULL CHECK(decision IN ('Commit','Abort')),
                     decision_authority TEXT NOT NULL,
                     d_commit_cursor INTEGER NOT NULL CHECK(d_commit_cursor > 0)
-                );",
+                );
+                CREATE TRIGGER IF NOT EXISTS gid_terminal_decisions_no_update
+                BEFORE UPDATE ON gid_terminal_decisions
+                BEGIN
+                    SELECT RAISE(ABORT, 'gid_terminal_decisions is immutable');
+                END;
+                CREATE TRIGGER IF NOT EXISTS gid_terminal_decisions_no_delete
+                BEFORE DELETE ON gid_terminal_decisions
+                BEGIN
+                    SELECT RAISE(ABORT, 'gid_terminal_decisions is immutable');
+                END;",
             )
             .map_err(|_| StorageError::TransactionUnavailable)
     }
@@ -70,7 +80,9 @@ impl super::SqliteMemoryStorage {
         &mut self,
         identity: &ParticipantIdentity,
     ) -> Result<(), StorageError> {
-        Self::record_participant_prepare_in(&self.connection, identity)
+        let tx = self.begin_write()?;
+        Self::record_participant_prepare_in(tx.connection(), identity)?;
+        tx.commit()
     }
 
     /// The participant upsert itself, on a connection the caller already owns.
@@ -84,6 +96,14 @@ impl super::SqliteMemoryStorage {
         {
             return Err(StorageError::InvalidSchema);
         }
+
+        let terminal_exists: bool = connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM gid_terminal_decisions WHERE gid=?1)",
+                [&identity.gid],
+                |row| row.get(0),
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
 
         let existing: Option<String> = connection
             .query_row(
@@ -101,6 +121,10 @@ impl super::SqliteMemoryStorage {
             } else {
                 Err(StorageError::IdempotencyConflict)
             };
+        }
+
+        if terminal_exists {
+            return Err(StorageError::PublicationStateConflict);
         }
 
         connection
@@ -125,13 +149,16 @@ impl super::SqliteMemoryStorage {
         decision_authority: &str,
         d_commit_cursor: u64,
     ) -> Result<TerminalRecord, StorageError> {
-        Self::record_terminal_decision_in(
-            &self.connection,
+        let tx = self.begin_write()?;
+        let record = Self::record_terminal_decision_in(
+            tx.connection(),
             gid,
             decision,
             decision_authority,
             d_commit_cursor,
-        )
+        )?;
+        tx.commit()?;
+        Ok(record)
     }
 
     /// The terminal-decision write itself, on a connection the caller owns.
@@ -173,6 +200,17 @@ impl super::SqliteMemoryStorage {
                 });
             }
             return Err(StorageError::PublicationStateConflict);
+        }
+
+        let participant_count: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM gid_participants WHERE gid=?1",
+                [gid],
+                |row| row.get(0),
+            )
+            .map_err(|_| StorageError::TransactionUnavailable)?;
+        if participant_count <= 0 {
+            return Err(StorageError::InvalidSchema);
         }
 
         connection
@@ -238,11 +276,15 @@ impl super::SqliteMemoryStorage {
             .optional()
             .map_err(|_| StorageError::TransactionUnavailable)?
             .map(|(decision, authority, cursor)| {
+                if cursor <= 0 {
+                    return Err(StorageError::InvalidSchema);
+                }
                 Ok(TerminalRecord {
                     gid: gid.to_owned(),
                     decision: TerminalDecision::parse(&decision)?,
                     decision_authority: authority,
-                    d_commit_cursor: cursor as u64,
+                    d_commit_cursor: u64::try_from(cursor)
+                        .map_err(|_| StorageError::InvalidSchema)?,
                 })
             })
             .transpose()?;

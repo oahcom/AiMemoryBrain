@@ -46,6 +46,7 @@ pub enum CompositionError {
     MemoryIdentityMismatch,
     IdempotencyKeyMismatch,
     MissingCommitSequence,
+    OrphanedEventLink,
 }
 
 impl From<StorageError> for CompositionError {
@@ -74,6 +75,9 @@ impl fmt::Display for CompositionError {
             }
             Self::MissingCommitSequence => {
                 formatter.write_str("visible revision has no commit sequence")
+            }
+            Self::OrphanedEventLink => {
+                formatter.write_str("indexed event missing from event store")
             }
         }
     }
@@ -185,13 +189,25 @@ impl<S: MemoryStorage, E: EventStore> ComposedMemoryStore<S, E> {
             return Ok(None);
         };
 
-        let changes = self.storage.list_changes(None, scope, usize::MAX)?;
-        let commit_sequence = changes
-            .records
-            .iter()
-            .find(|record| record.version_id == version.memory_version_id)
-            .map(|record| record.commit_sequence)
-            .ok_or(CompositionError::MissingCommitSequence)?;
+        const PAGE_SIZE: usize = 256;
+        let mut cursor = None;
+        let mut found_sequence = None;
+        loop {
+            let page = self.storage.list_changes(cursor, scope, PAGE_SIZE)?;
+            if let Some(record) = page
+                .records
+                .iter()
+                .find(|record| record.version_id == version.memory_version_id)
+            {
+                found_sequence = Some(record.commit_sequence);
+                break;
+            }
+            if page.records.len() < PAGE_SIZE || page.next_cursor == cursor {
+                break;
+            }
+            cursor = page.next_cursor;
+        }
+        let commit_sequence = found_sequence.ok_or(CompositionError::MissingCommitSequence)?;
 
         let mut visible_events = Vec::new();
 
@@ -200,8 +216,9 @@ impl<S: MemoryStorage, E: EventStore> ComposedMemoryStore<S, E> {
                 continue;
             }
 
-            if let Some(receipt) = self.events.status(&event.event_id, scope)? {
-                visible_events.push(receipt);
+            match self.events.status(&event.event_id, scope)? {
+                Some(receipt) => visible_events.push(receipt),
+                None => return Err(CompositionError::OrphanedEventLink),
             }
         }
 

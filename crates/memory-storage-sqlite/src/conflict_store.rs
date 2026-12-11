@@ -1,4 +1,3 @@
-use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 use std::time::Duration;
 
@@ -65,20 +64,28 @@ impl From<StorageError> for ConflictStoreError {
 /// optimistic version check. A failed operation leaves the prior row intact.
 pub struct SqliteConflictStore {
     connection: Connection,
+    supersedes_corrupted: bool,
 }
 
 impl SqliteConflictStore {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, ConflictStoreError> {
         let connection = Connection::open(path)?;
         connection.busy_timeout(Duration::from_secs(5))?;
-        connection.execute_batch("PRAGMA foreign_keys = ON;")?;
+        connection.execute_batch(
+            "PRAGMA foreign_keys = ON;
+             PRAGMA synchronous = FULL;",
+        )?;
 
         // WAL is persistent for file-backed databases. SQLite may report
         // "memory" for in-memory databases, which are initialized separately.
         connection.execute_batch("PRAGMA journal_mode = WAL;")?;
 
-        let store = Self { connection };
+        let mut store = Self {
+            connection,
+            supersedes_corrupted: false,
+        };
         store.initialize()?;
+        store.supersedes_corrupted = Self::detect_supersedes_corruption(&store.connection)?;
         Ok(store)
     }
 
@@ -90,9 +97,31 @@ impl SqliteConflictStore {
              PRAGMA journal_mode = MEMORY;",
         )?;
 
-        let store = Self { connection };
+        let mut store = Self {
+            connection,
+            supersedes_corrupted: false,
+        };
         store.initialize()?;
+        store.supersedes_corrupted = Self::detect_supersedes_corruption(&store.connection)?;
         Ok(store)
+    }
+
+    /// Startup integrity gate: verifies denormalized `typed_supersedes` columns
+    /// match `relation_json` once on `open()` so runtime queries stay strictly
+    /// indexed (zero full-table scans) while still failing closed on offline
+    /// tampering.
+    fn detect_supersedes_corruption(connection: &Connection) -> Result<bool, ConflictStoreError> {
+        let mut statement = connection.prepare(
+            "SELECT supersedes_id, predecessor_id, successor_id, scope_json, relation_json
+             FROM typed_supersedes",
+        )?;
+        let mut rows = statement.query([])?;
+        while let Some(row) = rows.next()? {
+            if Self::decode_relation_row(row).is_err() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     fn initialize(&self) -> Result<(), ConflictStoreError> {
@@ -343,34 +372,6 @@ impl SqliteConflictStore {
         self.mutate_aggregate(id, expected_version, |aggregate| aggregate.close(closed_at))
     }
 
-    fn has_path(adjacency: &HashMap<String, Vec<String>>, start: &str, target: &str) -> bool {
-        if start == target {
-            return true;
-        }
-
-        let mut visited = HashSet::new();
-        let mut queue = VecDeque::from([start.to_owned()]);
-
-        while let Some(node) = queue.pop_front() {
-            if !visited.insert(node.clone()) {
-                continue;
-            }
-
-            if let Some(successors) = adjacency.get(&node) {
-                for successor in successors {
-                    if successor == target {
-                        return true;
-                    }
-                    if !visited.contains(successor) {
-                        queue.push_back(successor.clone());
-                    }
-                }
-            }
-        }
-
-        false
-    }
-
     fn decode_relation_row(row: &rusqlite::Row<'_>) -> Result<TypedSupersedes, ConflictStoreError> {
         let col_supersedes_id: String = row.get(0)?;
         let col_predecessor_id: String = row.get(1)?;
@@ -405,33 +406,42 @@ impl SqliteConflictStore {
         Ok(relation)
     }
 
-    fn read_supersession_graph(
+    fn has_supersedes_path_sql(
         connection: &Connection,
-    ) -> Result<HashMap<String, Vec<String>>, ConflictStoreError> {
-        let mut statement = connection.prepare(
-            "SELECT supersedes_id, predecessor_id, successor_id, scope_json, relation_json
-             FROM typed_supersedes",
-        )?;
-
-        let mut rows = statement.query([])?;
-        let mut adjacency: HashMap<String, Vec<String>> = HashMap::new();
-
-        while let Some(row) = rows.next()? {
-            let relation = Self::decode_relation_row(row)?;
-
-            adjacency
-                .entry(relation.predecessor().as_str().to_owned())
-                .or_default()
-                .push(relation.successor().as_str().to_owned());
+        start: &str,
+        target: &str,
+    ) -> Result<bool, ConflictStoreError> {
+        if start == target {
+            return Ok(true);
         }
-
-        Ok(adjacency)
+        // Bounded indexed subgraph traversal using SQLite WITH RECURSIVE
+        // without full-table scan or JSON deserialization under write lock.
+        let reachable: bool = connection.query_row(
+            "SELECT EXISTS(
+                 WITH RECURSIVE reachable(node) AS (
+                     SELECT ?1
+                     UNION
+                     SELECT ts.successor_id
+                     FROM typed_supersedes ts
+                     JOIN reachable r ON ts.predecessor_id = r.node
+                 )
+                 SELECT 1 FROM reachable WHERE node = ?2
+             )",
+            params![start, target],
+            |row| row.get(0),
+        )?;
+        Ok(reachable)
     }
 
     pub fn record_supersedes(
         &mut self,
         relation: &TypedSupersedes,
     ) -> Result<(), ConflictStoreError> {
+        if self.supersedes_corrupted {
+            return Err(ConflictStoreError::CorruptedAggregate(
+                "typed_supersedes integrity check failed on open".to_owned(),
+            ));
+        }
         relation.validate()?;
 
         let supersedes_id = relation.supersedes_id().as_str();
@@ -467,9 +477,7 @@ impl SqliteConflictStore {
             return Err(ConflictStoreError::AlreadyExists);
         }
 
-        let adjacency = Self::read_supersession_graph(transaction.connection())?;
-
-        if Self::has_path(&adjacency, successor, predecessor) {
+        if Self::has_supersedes_path_sql(transaction.connection(), successor, predecessor)? {
             return Err(ConflictStoreError::SupersedesCycleDetected);
         }
 
@@ -494,45 +502,47 @@ impl SqliteConflictStore {
         &self,
         id: &memory_domain::SupersedesId,
     ) -> Result<TypedSupersedes, ConflictStoreError> {
-        let mut statement = self.connection.prepare(
-            "SELECT supersedes_id, predecessor_id, successor_id, scope_json, relation_json
-             FROM typed_supersedes
-             ORDER BY supersedes_id",
-        )?;
-
-        let mut rows = statement.query([])?;
-        let mut matching_relation = None;
-
-        while let Some(row) = rows.next()? {
-            let relation = Self::decode_relation_row(row)?;
-
-            if relation.supersedes_id() == id {
-                matching_relation = Some(relation);
-            }
+        if self.supersedes_corrupted {
+            return Err(ConflictStoreError::CorruptedAggregate(
+                "typed_supersedes integrity check failed on open".to_owned(),
+            ));
         }
-
-        matching_relation.ok_or(ConflictStoreError::NotFound)
+        let relation = self
+            .connection
+            .query_row(
+                "SELECT supersedes_id, predecessor_id, successor_id, scope_json, relation_json
+                 FROM typed_supersedes
+                 WHERE supersedes_id = ?1",
+                params![id.as_str()],
+                |row| Ok(Self::decode_relation_row(row)),
+            )
+            .optional()?
+            .transpose()?;
+        relation.ok_or(ConflictStoreError::NotFound)
     }
 
     pub fn list_supersedes_from(
         &self,
         predecessor: &memory_domain::FactRevisionRef,
     ) -> Result<Vec<TypedSupersedes>, ConflictStoreError> {
+        if self.supersedes_corrupted {
+            return Err(ConflictStoreError::CorruptedAggregate(
+                "typed_supersedes integrity check failed on open".to_owned(),
+            ));
+        }
         let mut statement = self.connection.prepare(
             "SELECT supersedes_id, predecessor_id, successor_id, scope_json, relation_json
              FROM typed_supersedes
+             WHERE predecessor_id = ?1
              ORDER BY supersedes_id",
         )?;
 
-        let mut rows = statement.query([])?;
+        let mut rows = statement.query(params![predecessor.as_str()])?;
         let mut relations = Vec::new();
 
         while let Some(row) = rows.next()? {
             let relation = Self::decode_relation_row(row)?;
-
-            if relation.predecessor() == predecessor {
-                relations.push(relation);
-            }
+            relations.push(relation);
         }
 
         Ok(relations)

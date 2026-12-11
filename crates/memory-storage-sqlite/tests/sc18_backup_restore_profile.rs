@@ -187,7 +187,11 @@ fn committed_prefix_survives_backup_restore_with_rpo_zero() {
             committed_sequences: vec![1, 2, 3],
             recovered_sequences: vec![1, 2, 3],
             lost_committed_sequences: vec![],
-            reconciliation_steps: 3,
+            reconciliation_steps: 0,
+            integrity_ok: true,
+            has_commit_log_gap: false,
+            unresolved_prepared_count: 0,
+            prepared_outcomes: vec![],
             profile_satisfied: true,
         }
     );
