@@ -48,7 +48,7 @@ fn evidence(epoch: u64) -> AuthorizationEvidence {
         "principal-1",
         "tenant-1",
         vec![scope()],
-        AuthorizationOperation::MemoryWriteVersion,
+        AuthorizationOperation::MemoryReadVersion,
         PermissionEpoch::new(epoch),
     )
     .expect("test evidence must be minted by the test issuer")
@@ -297,9 +297,9 @@ fn rt06_stale_evidence_rejected_and_same_epoch_idempotence_cannot_restore() {
     // cannot be combined with epoch-8 fence and commit evidence.
     let fence = issue_fence_for_test(
         memory_authorization::AuthorizationResourceRef::new("memory-1").expect("valid resource"),
-        FenceOperation::Write,
+        FenceOperation::Read,
         PermissionEpoch::new(8),
-        20,
+        100,
     )
     .expect("valid epoch-8 fence");
 

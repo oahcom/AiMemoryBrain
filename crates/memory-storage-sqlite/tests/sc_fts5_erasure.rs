@@ -1,8 +1,8 @@
 use memory_domain::{
-    CanonicalCommitCursor, Claim, EpistemicStatus, LifecycleEventCursor, Memory, MemoryLifecycle,
-    MemoryVersion, OpaqueId, ScopeKind, ScopeRef,
+    CanonicalCommitCursor, Claim, EpistemicStatus, ForgetFenceCursor, LifecycleEventCursor, Memory,
+    MemoryLifecycle, MemoryVersion, OpaqueId, PermissionEpoch, ScopeKind, ScopeRef,
 };
-use memory_storage::{CommitRequest, MemoryStorage, StorageError};
+use memory_storage::{CommitRequest, IndexAuthoritySnapshot, MemoryStorage, StorageError};
 use memory_storage_sqlite::fts5::{
     Fts5ConsistencyMode, Fts5SearchCompleteness, Fts5SearchRequest, IndexPartitionKind,
     IndexWatermark,
@@ -139,17 +139,25 @@ fn fts5_forget_erasure_purges_index_and_payload() {
         // version is "2" (external-content), so the test supplies that
         // literal explicitly.
         store
-            .advance_fts5_watermark(&IndexWatermark {
-                partition_id: "p".into(),
-                partition_kind: IndexPartitionKind::Fts5,
-                applied_through: CanonicalCommitCursor::new(1),
-                applied_fence_cursor: None,
-                permission_epoch: None,
-                applied_lifecycle_cursor: Some(LifecycleEventCursor::new(1)),
-                index_generation: 1,
-                schema_version: Some("2".into()),
-                has_gap: false,
-            })
+            .advance_fts5_watermark_with_authority(
+                &IndexWatermark {
+                    partition_id: "p".into(),
+                    partition_kind: IndexPartitionKind::Fts5,
+                    applied_through: CanonicalCommitCursor::new(1),
+                    applied_fence_cursor: None,
+                    permission_epoch: None,
+                    applied_lifecycle_cursor: Some(LifecycleEventCursor::new(1)),
+                    index_generation: 1,
+                    schema_version: Some("2".into()),
+                    has_gap: false,
+                },
+                Some(&IndexAuthoritySnapshot {
+                    applied_fence_cursor: ForgetFenceCursor::new(0),
+                    permission_epoch: PermissionEpoch::new(1),
+                    verified_generation: 1,
+                    has_gap: false,
+                }),
+            )
             .expect("advance index watermark");
 
         let before = search(&store, &token).expect("strict search before Forget");
@@ -170,6 +178,28 @@ fn fts5_forget_erasure_purges_index_and_payload() {
             1
         );
 
+        store
+            .advance_fts5_watermark_with_authority(
+                &IndexWatermark {
+                    partition_id: "p".into(),
+                    partition_kind: IndexPartitionKind::Fts5,
+                    applied_through: CanonicalCommitCursor::new(1),
+                    applied_fence_cursor: None,
+                    permission_epoch: None,
+                    applied_lifecycle_cursor: Some(LifecycleEventCursor::new(1)),
+                    index_generation: 2,
+                    schema_version: Some("2".into()),
+                    has_gap: false,
+                },
+                Some(&IndexAuthoritySnapshot {
+                    applied_fence_cursor: ForgetFenceCursor::new(1),
+                    permission_epoch: PermissionEpoch::new(1),
+                    verified_generation: 2,
+                    has_gap: false,
+                }),
+            )
+            .expect("publish post-forget partition authority");
+
         let after_forget = search(&store, &token).expect("strict search after Forget");
         assert_eq!(after_forget.hits.len(), 0);
 
@@ -181,7 +211,17 @@ fn fts5_forget_erasure_purges_index_and_payload() {
         );
 
         store
-            .rebuild_fts5_index("p", 1, 1)
+            .rebuild_fts5_index_with_authority(
+                "p",
+                1,
+                1,
+                Some(&IndexAuthoritySnapshot {
+                    applied_fence_cursor: ForgetFenceCursor::new(1),
+                    permission_epoch: PermissionEpoch::new(1),
+                    verified_generation: 3,
+                    has_gap: false,
+                }),
+            )
             .expect("rebuild index after Forget");
 
         let after_rebuild = search(&store, &token).expect("strict search after rebuild");

@@ -89,17 +89,19 @@ fn rejects_control_chars_bidi_unicode_tags_and_oversized_identifiers() {
             Err(EventStoreError::InvalidEnvelope)
         );
 
-        let mut env2 = make_envelope("ok-key-2", b"hello");
-        env2.source_id = OpaqueId::new(if bad.trim().is_empty() {
+        let bad_id = if bad.trim().is_empty() {
             "bad\x00"
         } else {
             bad
-        })
-        .unwrap();
-        assert_eq!(
-            store.accept_with_payload(env2, b"hello", std::slice::from_ref(&s)),
-            Err(EventStoreError::InvalidEnvelope)
-        );
+        };
+        if let Ok(source_id) = OpaqueId::new(bad_id) {
+            let mut env2 = make_envelope("ok-key-2", b"hello");
+            env2.source_id = source_id;
+            assert_eq!(
+                store.accept_with_payload(env2, b"hello", std::slice::from_ref(&s)),
+                Err(EventStoreError::InvalidEnvelope)
+            );
+        }
     }
 }
 

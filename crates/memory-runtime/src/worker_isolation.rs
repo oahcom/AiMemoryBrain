@@ -280,6 +280,7 @@ pub struct JobObjectSpec {
     pub active_process_limit: u32,
     pub kill_on_job_close: bool,
     pub breakaway_allowed: bool,
+    pub process_memory_limit_bytes: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -300,6 +301,9 @@ pub struct HandleInheritanceSpec {
 pub const CREATE_SUSPENDED: u32 = 0x00000004;
 
 pub const JOB_OBJECT_LIMIT_ACTIVE_PROCESS: u32 = 0x00000008;
+pub const JOB_OBJECT_LIMIT_PROCESS_MEMORY: u32 = 0x00000100;
+pub const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x00002000;
+pub const DEFAULT_WORKER_PROCESS_MEMORY_LIMIT_BYTES: usize = 512 * 1024 * 1024;
 
 pub const PROCESS_DUP_HANDLE: u32 = 0x00000040;
 
@@ -317,6 +321,8 @@ pub const REQUIRED_BLOCKED_SYSCALLS: &[&str] = &[
     "sendmsg",
     "recvmsg",
     "fork",
+    "vfork",
+    "clone",
     "dup",
     "dup2",
     "dup3",
@@ -331,6 +337,23 @@ pub const REQUIRED_BLOCKED_SYSCALLS: &[&str] = &[
     "execve",
     "execveat",
 ];
+
+/// Fail-closed host platform isolation support gate.
+///
+/// Platforms other than Linux and Windows cannot enforce the required kernel
+/// isolation primitives and must reject worker launch.
+pub fn ensure_host_isolation_supported() -> Result<(), IsolationError> {
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    {
+        Ok(())
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        Err(IsolationError::UnsupportedIsolation(
+            "host OS does not support required worker isolation primitives",
+        ))
+    }
+}
 
 fn validate_worker_id(worker_id: &str) -> Result<(), IsolationError> {
     if worker_id.trim().is_empty()
@@ -836,11 +859,17 @@ fn validate_job_object(spec: &JobObjectSpec) -> Result<(), IsolationError> {
         return Err(IsolationError::InvalidJobObject);
     }
 
+    if spec.process_memory_limit_bytes == 0 {
+        return Err(IsolationError::InvalidJobObject);
+    }
+
     Ok(())
 }
 
 pub fn job_object_limit_flags() -> u32 {
     JOB_OBJECT_LIMIT_ACTIVE_PROCESS
+        | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        | JOB_OBJECT_LIMIT_PROCESS_MEMORY
 }
 
 fn validate_handle_inheritance(spec: &HandleInheritanceSpec) -> Result<(), IsolationError> {
@@ -951,7 +980,7 @@ pub fn construct_handle_inheritance(
 #[cfg(target_os = "linux")]
 mod linux {
     use super::*;
-    use std::ffi::c_int;
+    use std::ffi::{c_int, c_long};
     use std::os::fd::{FromRawFd, OwnedFd};
 
     const PR_SET_DUMPABLE: c_int = 4;
@@ -960,10 +989,10 @@ mod linux {
     const MS_REC: usize = 16384;
     const MS_PRIVATE: usize = 1 << 18;
 
-    const SYS_PIDFD_OPEN: c_int = 434;
+    const SYS_PIDFD_OPEN: c_long = 434;
 
     extern "C" {
-        fn syscall(number: c_int, ...) -> isize;
+        fn syscall(number: c_long, ...) -> c_long;
         fn prctl(option: c_int, ...) -> c_int;
         fn unshare(flags: c_int) -> c_int;
         fn mount(
@@ -984,13 +1013,15 @@ mod linux {
             return Err(IsolationError::InvalidPid);
         }
 
-        let result = unsafe { syscall(SYS_PIDFD_OPEN, pid as c_int, 0u32) };
+        let result = unsafe { syscall(SYS_PIDFD_OPEN, pid as c_long, 0 as c_long) };
 
         if result < 0 {
             return Err(IsolationError::PidfdOpenFailed(last_errno()));
         }
 
-        let fd = result as c_int;
+        let fd = c_int::try_from(result).map_err(|_| {
+            IsolationError::InvalidConfiguration("pidfd_open returned an out-of-range descriptor")
+        })?;
 
         if fd < 0 {
             return Err(IsolationError::InvalidConfiguration(
@@ -1150,6 +1181,29 @@ mod windows {
         fn AssignProcessToJobObject(job: Handle, process: Handle) -> Bool;
 
         fn ResumeThread(thread: Handle) -> Dword;
+
+        fn CloseHandle(handle: Handle) -> Bool;
+    }
+
+    /// RAII wrapper for a Windows Job Object handle. Always calls `CloseHandle`
+    /// on drop so failure paths cannot leak handles.
+    pub struct OwnedJobHandle(Handle);
+
+    impl OwnedJobHandle {
+        pub fn as_raw(&self) -> Handle {
+            self.0
+        }
+    }
+
+    impl Drop for OwnedJobHandle {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                unsafe {
+                    let _ = CloseHandle(self.0);
+                }
+                self.0 = std::ptr::null_mut();
+            }
+        }
     }
 
     #[repr(C)]
@@ -1187,6 +1241,7 @@ mod windows {
 
     pub struct NativeAttributeList {
         storage: Vec<u128>,
+        handles: Vec<Handle>,
         initialized: bool,
     }
 
@@ -1209,6 +1264,7 @@ mod windows {
 
             let mut result = Self {
                 storage: vec![0u128; words],
+                handles: Vec::new(),
                 initialized: false,
             };
 
@@ -1233,7 +1289,7 @@ mod windows {
         ) -> Result<(), IsolationError> {
             validate_handle_inheritance(spec)?;
 
-            let handles: Vec<Handle> = spec
+            self.handles = spec
                 .handles
                 .iter()
                 .map(|handle| handle.value as usize as Handle)
@@ -1246,8 +1302,8 @@ mod windows {
                     pointer,
                     0,
                     PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-                    handles.as_ptr().cast_mut().cast::<c_void>(),
-                    std::mem::size_of_val(handles.as_slice()),
+                    self.handles.as_mut_ptr().cast::<c_void>(),
+                    std::mem::size_of_val(self.handles.as_slice()),
                     std::ptr::null_mut(),
                     std::ptr::null_mut(),
                 )
@@ -1278,21 +1334,28 @@ mod windows {
         }
     }
 
-    pub fn create_single_process_job_object() -> Result<Handle, IsolationError> {
-        let job = unsafe { CreateJobObjectW(std::ptr::null_mut(), std::ptr::null()) };
+    pub fn create_single_process_job_object(
+        process_memory_limit_bytes: usize,
+    ) -> Result<OwnedJobHandle, IsolationError> {
+        if process_memory_limit_bytes == 0 {
+            return Err(IsolationError::InvalidJobObject);
+        }
 
-        if job.is_null() {
+        let raw_job = unsafe { CreateJobObjectW(std::ptr::null_mut(), std::ptr::null()) };
+
+        if raw_job.is_null() {
             return Err(IsolationError::SystemCallFailed {
                 operation: "CreateJobObjectW",
                 errno: std::io::Error::last_os_error().raw_os_error().unwrap_or(-1),
             });
         }
+        let job = OwnedJobHandle(raw_job);
 
         let mut information = ExtendedLimitInformation {
             basic_limit_information: BasicLimitInformation {
                 per_process_user_time_limit: 0,
                 per_job_user_time_limit: 0,
-                limit_flags: JOB_OBJECT_LIMIT_ACTIVE_PROCESS,
+                limit_flags: job_object_limit_flags(),
                 minimum_working_set_size: 0,
                 maximum_working_set_size: 0,
                 active_process_limit: 1,
@@ -1308,7 +1371,7 @@ mod windows {
                 write_transfer_count: 0,
                 other_transfer_count: 0,
             },
-            process_memory_limit: 0,
+            process_memory_limit: process_memory_limit_bytes,
             job_memory_limit: 0,
             peak_process_memory_used: 0,
             peak_job_memory_used: 0,
@@ -1316,7 +1379,7 @@ mod windows {
 
         if unsafe {
             SetInformationJobObject(
-                job,
+                job.as_raw(),
                 9,
                 (&mut information as *mut ExtendedLimitInformation).cast::<c_void>(),
                 std::mem::size_of::<ExtendedLimitInformation>() as Dword,
@@ -1350,7 +1413,7 @@ mod windows {
     pub fn resume_suspended_worker(
         thread: Handle,
         plan: &VerifiedWindowsPlan,
-        job: Handle,
+        job: &OwnedJobHandle,
         process: Handle,
     ) -> Result<(), IsolationError> {
         if thread.is_null() {
@@ -1367,7 +1430,7 @@ mod windows {
             handle_inheritance: plan.handle_inheritance.clone(),
         })?;
 
-        assign_process_to_job(job, process)?;
+        assign_process_to_job(job.as_raw(), process)?;
 
         let result = unsafe { ResumeThread(thread) };
 
@@ -1428,8 +1491,15 @@ mod windows {
 #[cfg(target_os = "windows")]
 pub use windows::{
     assign_process_to_job, create_single_process_job_object, resume_suspended_worker,
-    NativeAttributeList,
+    NativeAttributeList, OwnedJobHandle,
 };
+
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+pub fn enforce_unsupported_platform_isolation() -> Result<(), IsolationError> {
+    Err(IsolationError::UnsupportedIsolation(
+        "worker isolation is not supported on this platform",
+    ))
+}
 
 #[cfg(test)]
 mod tests {
@@ -1571,6 +1641,7 @@ mod tests {
             active_process_limit: 1,
             kill_on_job_close: true,
             breakaway_allowed: false,
+            process_memory_limit_bytes: DEFAULT_WORKER_PROCESS_MEMORY_LIMIT_BYTES,
         };
 
         assert!(validate_job_object(&valid).is_ok());
@@ -1584,5 +1655,20 @@ mod tests {
             validate_job_object(&invalid),
             Err(IsolationError::InvalidJobObject)
         ));
+
+        let zero_mem = JobObjectSpec {
+            process_memory_limit_bytes: 0,
+            ..valid
+        };
+        assert!(matches!(
+            validate_job_object(&zero_mem),
+            Err(IsolationError::InvalidJobObject)
+        ));
+        assert_eq!(
+            job_object_limit_flags(),
+            JOB_OBJECT_LIMIT_ACTIVE_PROCESS
+                | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+                | JOB_OBJECT_LIMIT_PROCESS_MEMORY
+        );
     }
 }

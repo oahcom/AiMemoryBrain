@@ -53,6 +53,16 @@ impl ResolvedPrincipal {
     }
 }
 
+/// Authoritative restore-fence status for a verified read snapshot.
+///
+/// Any state other than `Clear` fails closed.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RestoreFenceState {
+    Clear,
+    RestoreFenced,
+    Unknown,
+}
+
 /// The knowledge state of an index partition's gap status.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GapState {
@@ -63,17 +73,16 @@ pub enum GapState {
     /// applied commit and fence cursors are balanced.
     KnownGap,
     /// The producer's gap declaration cannot be trusted because its
-    /// applied commit and fence cursors are not balanced.
+    /// applied fence cursor is unknown.
     Unknown,
 }
 
 impl GapState {
     pub(crate) fn from_watermark(watermark: &IndexWatermark) -> Self {
-        let balanced = watermark
-            .applied_fence_cursor
-            .is_some_and(|fence| watermark.applied_through.value() >= fence.value());
-
-        if !balanced {
+        // Never compare `applied_through` (CanonicalCommitCursor) against
+        // `applied_fence_cursor` (ForgetFenceCursor): they are independent
+        // cursor namespaces.
+        if watermark.applied_fence_cursor.is_none() {
             Self::Unknown
         } else if watermark.has_gap {
             Self::KnownGap
@@ -91,6 +100,7 @@ pub enum WatermarkConvertError {
     MissingFenceCursor,
     MissingCommitCursor,
     MissingIndexGeneration,
+    IndexGenerationMismatch,
     InvalidPartitionId,
     UnregisteredPartition,
     PartitionKindMismatch,
@@ -204,6 +214,13 @@ pub(crate) fn convert_index_watermark_single_audited(
         .index_generation
         .ok_or(WatermarkConvertError::MissingIndexGeneration)?;
 
+    if verified_generation.0 == 0
+        || raw.index_generation == 0
+        || raw.index_generation != verified_generation.0
+    {
+        return Err(WatermarkConvertError::IndexGenerationMismatch);
+    }
+
     if raw.partition_id.trim().is_empty() {
         return Err(WatermarkConvertError::InvalidPartitionId);
     }
@@ -228,8 +245,7 @@ pub(crate) fn convert_index_watermark_single_audited(
     let gap_state = GapState::from_watermark(&raw);
     let permission_epoch =
         (raw.permission_epoch == Some(permission_epoch)).then_some(permission_epoch);
-    let verified_generation = (gap_state == GapState::KnownNoGap && verified_generation.0 != 0)
-        .then_some(verified_generation);
+    let verified_generation = (gap_state == GapState::KnownNoGap).then_some(verified_generation);
 
     Ok(DerivedIndexWatermark {
         partition_id: raw.partition_id,
@@ -275,9 +291,10 @@ pub struct IsolationKey {
     pub fence_cursor: ForgetFenceCursor,
     pub commit_cursor: CanonicalCommitCursor,
     pub index_generation: VerifiedIndexGeneration,
+    pub restore_fence_state: RestoreFenceState,
 }
 
-/// The six dimensions requested by a verified read.
+/// The seven dimensions requested by a verified read.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VerifiedReadRequest {
     pub principal: ResolvedPrincipal,
@@ -286,6 +303,7 @@ pub struct VerifiedReadRequest {
     pub fence_cursor: ForgetFenceCursor,
     pub commit_cursor: CanonicalCommitCursor,
     pub index_generation: VerifiedIndexGeneration,
+    pub restore_fence_state: RestoreFenceState,
 }
 
 impl VerifiedReadRequest {
@@ -304,7 +322,13 @@ impl VerifiedReadRequest {
             fence_cursor,
             commit_cursor,
             index_generation,
+            restore_fence_state: RestoreFenceState::Clear,
         }
+    }
+
+    pub fn with_restore_fence_state(mut self, restore_fence_state: RestoreFenceState) -> Self {
+        self.restore_fence_state = restore_fence_state;
+        self
     }
 }
 
@@ -358,6 +382,7 @@ pub struct VerifiedAuthorityStamp {
     fence_cursor: Option<ForgetFenceCursor>,
     commit_cursor: Option<CanonicalCommitCursor>,
     index_generation: Option<VerifiedIndexGeneration>,
+    restore_fence_state: Option<RestoreFenceState>,
 }
 
 mod private {
@@ -412,7 +437,7 @@ pub trait AuthorityProvider: private::Sealed {
 ///     index_generation: None,
 /// };
 /// ```
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Debug, Eq, PartialEq)]
 pub struct VerifiedReadAuthority {
     knowledge: AuthorityKnowledge,
     principal: Option<ResolvedPrincipal>,
@@ -421,6 +446,7 @@ pub struct VerifiedReadAuthority {
     fence_cursor: Option<ForgetFenceCursor>,
     commit_cursor: Option<CanonicalCommitCursor>,
     index_generation: Option<VerifiedIndexGeneration>,
+    restore_fence_state: Option<RestoreFenceState>,
 }
 
 impl VerifiedReadAuthority {
@@ -443,6 +469,7 @@ impl VerifiedReadAuthority {
             fence_cursor: Some(fence_cursor),
             commit_cursor: Some(commit_cursor),
             index_generation: None,
+            restore_fence_state: None,
         }
     }
 
@@ -473,6 +500,19 @@ impl VerifiedReadAuthority {
         let index_generation = stamp
             .index_generation
             .ok_or(VerifiedReadError::MissingIndexGeneration)?;
+        let restore_fence_state = stamp
+            .restore_fence_state
+            .ok_or(VerifiedReadError::MissingRestoreFenceState)?;
+
+        match restore_fence_state {
+            RestoreFenceState::Clear => {}
+            RestoreFenceState::RestoreFenced => {
+                return Err(VerifiedReadError::RestoreFenceActive);
+            }
+            RestoreFenceState::Unknown => {
+                return Err(VerifiedReadError::RestoreFenceUnknown);
+            }
+        }
 
         validate_principal(&principal)?;
         validate_scopes(&scopes)?;
@@ -485,6 +525,7 @@ impl VerifiedReadAuthority {
             fence_cursor: Some(fence_cursor),
             commit_cursor: Some(commit_cursor),
             index_generation: Some(index_generation),
+            restore_fence_state: Some(restore_fence_state),
         })
     }
 }
@@ -505,6 +546,10 @@ pub enum VerifiedReadError {
     MissingFenceCursor,
     MissingCommitCursor,
     MissingIndexGeneration,
+    MissingRestoreFenceState,
+    RestoreFenceActive,
+    RestoreFenceUnknown,
+    RestoreFenceMismatch,
     InvalidPrincipal,
     InvalidTenant,
     InvalidScope,
@@ -568,7 +613,7 @@ pub enum VerifiedReadError {
 ///     let _vector = context.vector_watermark();
 /// }
 /// ```
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Debug, Eq, PartialEq)]
 pub struct VerifiedReadContext {
     isolation_key: IsolationKey,
     fts5_watermark: DerivedIndexWatermark,
@@ -662,6 +707,31 @@ impl VerifiedReadContext {
         let authoritative_generation = authority
             .index_generation
             .ok_or(VerifiedReadError::MissingIndexGeneration)?;
+        let authoritative_restore_fence = authority
+            .restore_fence_state
+            .ok_or(VerifiedReadError::MissingRestoreFenceState)?;
+
+        match authoritative_restore_fence {
+            RestoreFenceState::Clear => {}
+            RestoreFenceState::RestoreFenced => {
+                return Err(VerifiedReadError::RestoreFenceActive);
+            }
+            RestoreFenceState::Unknown => {
+                return Err(VerifiedReadError::RestoreFenceUnknown);
+            }
+        }
+        match request.restore_fence_state {
+            RestoreFenceState::Clear => {}
+            RestoreFenceState::RestoreFenced => {
+                return Err(VerifiedReadError::RestoreFenceActive);
+            }
+            RestoreFenceState::Unknown => {
+                return Err(VerifiedReadError::RestoreFenceUnknown);
+            }
+        }
+        if request.restore_fence_state != authoritative_restore_fence {
+            return Err(VerifiedReadError::RestoreFenceMismatch);
+        }
 
         validate_principal(&request.principal)?;
         validate_scopes(&request.scopes)?;
@@ -744,6 +814,7 @@ impl VerifiedReadContext {
                 fence_cursor: request.fence_cursor,
                 commit_cursor: request.commit_cursor,
                 index_generation: request.index_generation,
+                restore_fence_state: request.restore_fence_state,
             },
             fts5_watermark: fts5.clone(),
             vector_watermark: vector.clone(),
@@ -785,45 +856,51 @@ impl VerifiedReadContext {
     /// Admits only candidates inside this exact request snapshot.
     ///
     /// A candidate without a forget-fence cursor is rejected. Any invalid
-    /// candidate rejects the entire batch.
+    /// candidate rejects the entire batch after scanning all candidates so
+    /// early-exit timing cannot leak candidate existence or failure position.
     pub fn admit_candidates(
         &self,
         candidates: &[CandidateRecord],
     ) -> Result<Vec<CandidateRecord>, VerifiedReadError> {
         let key = &self.isolation_key;
         let mut admitted = Vec::with_capacity(candidates.len());
+        let mut first_error: Option<VerifiedReadError> = None;
 
         for candidate in candidates {
-            // Tenant binding is checked first and fails closed: a candidate
-            // whose authoritative tenant is missing or differs from the
-            // verified principal's tenant is never admitted.
-            if candidate.tenant_id.trim().is_empty() {
-                return Err(VerifiedReadError::CandidateMissingTenant);
-            }
-            if candidate.tenant_id != key.principal.tenant_id {
-                return Err(VerifiedReadError::CandidateTenantMismatch);
-            }
-            if candidate.canonical_cursor.value() > key.commit_cursor.value() {
-                return Err(VerifiedReadError::CandidateBeyondCommitCursor);
-            }
-            if !key.scopes.contains(&candidate.scope_id) {
-                return Err(VerifiedReadError::CandidateScopeNotAuthorized);
-            }
-            if candidate.permission_epoch != key.permission_epoch {
-                return Err(VerifiedReadError::CandidatePermissionEpochMismatch);
-            }
+            let candidate_err = if candidate.tenant_id.trim().is_empty() {
+                Some(VerifiedReadError::CandidateMissingTenant)
+            } else if candidate.tenant_id != key.principal.tenant_id {
+                Some(VerifiedReadError::CandidateTenantMismatch)
+            } else if candidate.canonical_cursor.value() > key.commit_cursor.value() {
+                Some(VerifiedReadError::CandidateBeyondCommitCursor)
+            } else if !key.scopes.contains(&candidate.scope_id) {
+                Some(VerifiedReadError::CandidateScopeNotAuthorized)
+            } else if candidate.permission_epoch != key.permission_epoch {
+                Some(VerifiedReadError::CandidatePermissionEpochMismatch)
+            } else {
+                match candidate.forget_fence_cursor {
+                    None => Some(VerifiedReadError::CandidateMissingFenceCursor),
+                    Some(candidate_fence) if candidate_fence.value() < key.fence_cursor.value() => {
+                        Some(VerifiedReadError::CandidateFenceBehind)
+                    }
+                    Some(candidate_fence) if candidate_fence.value() > key.fence_cursor.value() => {
+                        Some(VerifiedReadError::CandidateBeyondFenceCursor)
+                    }
+                    Some(_) => None,
+                }
+            };
 
-            let candidate_fence = candidate
-                .forget_fence_cursor
-                .ok_or(VerifiedReadError::CandidateMissingFenceCursor)?;
-            if candidate_fence.value() < key.fence_cursor.value() {
-                return Err(VerifiedReadError::CandidateFenceBehind);
+            if let Some(err) = candidate_err {
+                if first_error.is_none() {
+                    first_error = Some(err);
+                }
+            } else if first_error.is_none() {
+                admitted.push(candidate.clone());
             }
-            if candidate_fence.value() > key.fence_cursor.value() {
-                return Err(VerifiedReadError::CandidateBeyondFenceCursor);
-            }
+        }
 
-            admitted.push(candidate.clone());
+        if let Some(err) = first_error {
+            return Err(err);
         }
 
         Ok(admitted)
@@ -914,6 +991,7 @@ pub(crate) fn test_authority_for(request: &VerifiedReadRequest) -> VerifiedReadA
         fence_cursor: Some(request.fence_cursor),
         commit_cursor: Some(request.commit_cursor),
         index_generation: Some(request.index_generation),
+        restore_fence_state: Some(request.restore_fence_state),
     });
 
     VerifiedReadAuthority::from_provider(&provider, request)
@@ -1001,6 +1079,7 @@ mod tests {
             fence_cursor: Some(request.fence_cursor),
             commit_cursor: Some(request.commit_cursor),
             index_generation: Some(request.index_generation),
+            restore_fence_state: Some(request.restore_fence_state),
         }
     }
 
@@ -1049,7 +1128,7 @@ mod tests {
                 applied_fence_cursor: Some(ForgetFenceCursor::new(fence_cursor)),
                 permission_epoch: Some(PermissionEpoch::new(permission_epoch)),
                 applied_lifecycle_cursor: None,
-                index_generation: 0,
+                index_generation: generation,
                 schema_version: None,
                 has_gap,
             },
@@ -1124,7 +1203,7 @@ mod tests {
             applied_fence_cursor: Some(ForgetFenceCursor::new(18)),
             permission_epoch: Some(PermissionEpoch::new(7)),
             applied_lifecycle_cursor: None,
-            index_generation: 0,
+            index_generation: 3,
             schema_version: None,
             has_gap: false,
         };
@@ -1223,7 +1302,7 @@ mod tests {
             applied_fence_cursor: Some(ForgetFenceCursor::new(20)),
             permission_epoch: Some(PermissionEpoch::new(6)),
             applied_lifecycle_cursor: None,
-            index_generation: 9,
+            index_generation: 3,
             schema_version: None,
             has_gap: false,
         };
@@ -1494,8 +1573,24 @@ mod tests {
             Err(VerifiedReadError::IndexGap)
         );
 
+        let unknown_fts5 = convert_index_watermark_single_audited(
+            IndexWatermark {
+                partition_id: FTS5_ID.to_owned(),
+                partition_kind: IndexPartitionKind::Fts5,
+                applied_through: CanonicalCommitCursor::new(20),
+                applied_fence_cursor: None,
+                permission_epoch: Some(PermissionEpoch::new(1)),
+                applied_lifecycle_cursor: None,
+                index_generation: 3,
+                schema_version: None,
+                has_gap: false,
+            },
+            &admitted,
+            &MockPartitionRegistry::standard(),
+        )
+        .expect("unknown fence watermark converts with Unknown gap state");
         let unknown_gap = vec![
-            watermark(IndexPartitionKind::Fts5, 1, 40, 10, 3, false),
+            unknown_fts5,
             watermark(IndexPartitionKind::Vector, 1, 10, 20, 3, false),
         ];
 
@@ -1855,6 +1950,67 @@ mod tests {
         // pipeline produced no candidate vector.
         assert_eq!(checkpoint, original);
     }
+
+    #[test]
+    fn audited_conversion_rejects_mismatched_or_zero_index_generation() {
+        let current = request(principal("alice", "tenant-a"), 7, 20, 100, 3);
+        let admitted = authority(&current);
+        for bad_gen in [0, 2, 4] {
+            let raw = IndexWatermark {
+                partition_id: FTS5_ID.to_owned(),
+                partition_kind: IndexPartitionKind::Fts5,
+                applied_through: CanonicalCommitCursor::new(100),
+                applied_fence_cursor: Some(ForgetFenceCursor::new(20)),
+                permission_epoch: Some(PermissionEpoch::new(7)),
+                applied_lifecycle_cursor: None,
+                index_generation: bad_gen,
+                schema_version: None,
+                has_gap: false,
+            };
+            assert_eq!(
+                convert_index_watermark_single_audited(
+                    raw,
+                    &admitted,
+                    &MockPartitionRegistry::standard(),
+                ),
+                Err(WatermarkConvertError::IndexGenerationMismatch)
+            );
+        }
+    }
+
+    #[test]
+    fn restore_fence_active_or_unknown_fails_closed() {
+        let base = request(principal("alice", "tenant-a"), 1, 10, 20, 3);
+
+        let mut fenced_stamp = stamp_for(&base);
+        fenced_stamp.restore_fence_state = Some(RestoreFenceState::RestoreFenced);
+        assert_eq!(
+            authority_from_stamp(&base, fenced_stamp),
+            Err(VerifiedReadError::RestoreFenceActive)
+        );
+
+        let mut unknown_stamp = stamp_for(&base);
+        unknown_stamp.restore_fence_state = Some(RestoreFenceState::Unknown);
+        assert_eq!(
+            authority_from_stamp(&base, unknown_stamp),
+            Err(VerifiedReadError::RestoreFenceUnknown)
+        );
+
+        let mut missing_stamp = stamp_for(&base);
+        missing_stamp.restore_fence_state = None;
+        assert_eq!(
+            authority_from_stamp(&base, missing_stamp),
+            Err(VerifiedReadError::MissingRestoreFenceState)
+        );
+
+        let fenced_req = base
+            .clone()
+            .with_restore_fence_state(RestoreFenceState::RestoreFenced);
+        assert_eq!(
+            verify(&fenced_req, &authority(&base), &watermarks(&base)),
+            Err(VerifiedReadError::RestoreFenceActive)
+        );
+    }
 }
 
 #[path = "verified_read/authority_factory.rs"]
@@ -1862,6 +2018,6 @@ mod authority_factory;
 
 pub use authority_factory::{
     AuthorityPortError, AuthorityPortResult, AuthorizationAuthority, AuthorizationSnapshot,
-    CanonicalCommitAuthority, ForgetFenceAuthority, IdentityResolver, VerifiedIndexAuthority,
-    VerifiedReadAuthorityFactory,
+    CanonicalCommitAuthority, ForgetFenceAuthority, IdentityResolver, RestoreFenceAuthority,
+    VerifiedIndexAuthority, VerifiedReadAuthorityFactory,
 };

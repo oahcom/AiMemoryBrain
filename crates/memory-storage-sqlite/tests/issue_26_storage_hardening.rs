@@ -46,17 +46,17 @@ fn scope(name: &str) -> ScopeRef {
 }
 
 fn memory(memory_id: &str, scopes: Vec<ScopeRef>) -> Memory {
-    Memory {
-        memory_id: id(memory_id),
-        memory_kind: "knowledge".into(),
-        scope_refs: scopes,
-        current_version_id: None,
-        lifecycle_state: MemoryLifecycle::Active,
-        retention_class: "default".into(),
-        sensitivity: "normal".into(),
-        created_at: "2026-12-10T00:00:00Z".into(),
-        updated_at: "2026-12-10T00:00:00Z".into(),
-    }
+    Memory::from_parts_unchecked(
+        id(memory_id),
+        "knowledge".into(),
+        scopes,
+        None,
+        MemoryLifecycle::Active,
+        "default".into(),
+        "normal".into(),
+        "2026-12-10T00:00:00Z".into(),
+        "2026-12-10T00:00:00Z".into(),
+    )
 }
 
 fn version(

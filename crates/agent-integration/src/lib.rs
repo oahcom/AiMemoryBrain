@@ -483,8 +483,8 @@ fn calculate_region_digest(snapshot: &ContextSnapshot, context_id: &str) -> Stri
         append_len_prefixed(&mut hasher, entry.rendered_content.as_bytes());
         append_len_prefixed(&mut hasher, &(entry.rendered_bytes as u64).to_be_bytes());
         let taint_flags = [
-            u8::from(entry.taint.untrusted_source),
-            u8::from(entry.taint.derived_from_untrusted),
+            u8::from(entry.taint.is_untrusted_source()),
+            u8::from(entry.taint.is_derived_from_untrusted()),
         ];
         append_len_prefixed(&mut hasher, &taint_flags);
     }

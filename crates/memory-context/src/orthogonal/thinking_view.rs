@@ -86,7 +86,7 @@ impl ViewId {
 }
 
 /// Lifecycle of a thinking view.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum ViewLifecycle {
     /// The view is currently usable subject to its authority state.
     Active,
@@ -106,7 +106,7 @@ pub struct ViewRef {
 }
 
 /// Orthogonal body authority and recovery state.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum BodyState {
     /// The reference can be located but does not authorize body access.
     ReferenceResolvable,
@@ -137,10 +137,19 @@ pub struct HostStateReadback {
     /// Visibility policy.
     pub visibility: ReadbackVisibility,
     /// Stored read-back body.
-    pub body: String,
+    body: String,
 }
 
 impl HostStateReadback {
+    /// Constructs a turn-bound host state read-back with private body storage.
+    pub fn new(turn_index: usize, visibility: ReadbackVisibility, body: impl Into<String>) -> Self {
+        Self {
+            turn_index,
+            visibility,
+            body: body.into(),
+        }
+    }
+
     /// Returns the body only when visibility is `Visible`.
     pub fn text(&self) -> &str {
         match self.visibility {
@@ -194,15 +203,10 @@ pub struct ThinkingView {
     summary: String,
     recoverable_ref: RecoverableRef,
     retention: RetentionPolicy,
-    #[serde(skip)]
     lifecycle: ViewLifecycle,
-    #[serde(skip)]
     body_state: BodyState,
-    #[serde(skip)]
     bound_digest: Option<String>,
-    #[serde(skip)]
     bound_epoch: u64,
-    #[serde(skip)]
     bound_watermark: u64,
 }
 
@@ -326,7 +330,7 @@ impl ThinkingView {
             Err(ViewError::UnboundDigest)
         } else if ctx.epoch > self.bound_epoch {
             Err(ViewError::StaleEpoch)
-        } else if ctx.forget_watermark >= self.bound_watermark {
+        } else if ctx.forget_watermark > 0 && ctx.forget_watermark >= self.bound_watermark {
             Err(ViewError::BodyForgotten)
         } else if self.bound_digest.as_deref() != Some(crate::content_hash_for(&ctx.body).as_str())
         {
@@ -338,8 +342,9 @@ impl ThinkingView {
 }
 
 /// Controlled deserialization: every decoded value goes through
-/// [`ThinkingView::new`], so a serialized digest-only reference is rejected
-/// instead of materializing an unrecoverable view.
+/// validation and preserves terminal lifecycle, body state, and binding
+/// metadata so a serde round-trip can never resurrect `BodyForgotten`,
+/// `Expired`, or `Archived` views.
 impl<'de> Deserialize<'de> for ThinkingView {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
@@ -350,11 +355,32 @@ impl<'de> Deserialize<'de> for ThinkingView {
             summary: String,
             recoverable_ref: RecoverableRef,
             retention: RetentionPolicy,
+            lifecycle: ViewLifecycle,
+            body_state: BodyState,
+            bound_digest: Option<String>,
+            bound_epoch: u64,
+            bound_watermark: u64,
         }
 
         let parts = ThinkingViewParts::deserialize(deserializer)?;
 
-        Self::new(parts.summary, parts.recoverable_ref, parts.retention).map_err(de::Error::custom)
+        let mut view = Self::new(parts.summary, parts.recoverable_ref, parts.retention)
+            .map_err(de::Error::custom)?;
+        if let Some(ref digest) = parts.bound_digest {
+            if digest.trim().is_empty() {
+                return Err(de::Error::custom("bound_digest must not be empty"));
+            }
+        } else if parts.bound_epoch != 0 || parts.bound_watermark != 0 {
+            return Err(de::Error::custom(
+                "unbound thinking view must not carry non-zero epoch or watermark",
+            ));
+        }
+        view.lifecycle = parts.lifecycle;
+        view.body_state = parts.body_state;
+        view.bound_digest = parts.bound_digest;
+        view.bound_epoch = parts.bound_epoch;
+        view.bound_watermark = parts.bound_watermark;
+        Ok(view)
     }
 }
 
@@ -501,5 +527,68 @@ mod tests {
             serde_json::from_str(&serialized).expect("recoverable view must decode");
 
         assert_eq!(restored, view("1"));
+    }
+
+    #[test]
+    fn serde_round_trip_cannot_resurrect_forgotten_or_expired_views() {
+        let bound = ThinkingView::bind(
+            "bound".to_owned(),
+            RecoverableRef::BodyAlias {
+                alias: "body-1".to_owned(),
+            },
+            RetentionPolicy::SessionScoped,
+            "BODY_ONE",
+            7,
+            10,
+        )
+        .expect("bind");
+
+        let forgotten = bound.clone().with_body_state(BodyState::BodyForgotten);
+        let forgotten_json = serde_json::to_string(&forgotten).expect("serialize forgotten");
+        let restored_forgotten: ThinkingView =
+            serde_json::from_str(&forgotten_json).expect("deserialize forgotten");
+        let ctx = ResolveContext {
+            body: "BODY_ONE".to_owned(),
+            epoch: 7,
+            forget_watermark: 0,
+        };
+        assert_eq!(
+            restored_forgotten.resolve(&ctx),
+            Err(ViewError::BodyForgotten)
+        );
+
+        let expired = bound.with_lifecycle(ViewLifecycle::Expired);
+        let expired_json = serde_json::to_string(&expired).expect("serialize expired");
+        let restored_expired: ThinkingView =
+            serde_json::from_str(&expired_json).expect("deserialize expired");
+        assert_eq!(restored_expired.resolve(&ctx), Err(ViewError::Expired));
+    }
+
+    #[test]
+    fn zero_bound_watermark_with_zero_forget_watermark_does_not_false_kill() {
+        let bound = ThinkingView::bind(
+            "initial".to_owned(),
+            RecoverableRef::BodyAlias {
+                alias: "body-init".to_owned(),
+            },
+            RetentionPolicy::SessionScoped,
+            "INITIAL_BODY",
+            0,
+            0,
+        )
+        .expect("bind at genesis watermark 0");
+        let ctx_zero = ResolveContext {
+            body: "INITIAL_BODY".to_owned(),
+            epoch: 0,
+            forget_watermark: 0,
+        };
+        assert_eq!(bound.resolve(&ctx_zero), Ok("INITIAL_BODY"));
+
+        let ctx_fenced = ResolveContext {
+            body: "INITIAL_BODY".to_owned(),
+            epoch: 0,
+            forget_watermark: 1,
+        };
+        assert_eq!(bound.resolve(&ctx_fenced), Err(ViewError::BodyForgotten));
     }
 }

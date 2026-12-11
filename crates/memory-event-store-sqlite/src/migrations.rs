@@ -48,7 +48,13 @@ pub(crate) fn migrate_event_store(conn: &mut Connection) -> Result<(), EventStor
         return Err(EventStoreError::TransactionUnavailable);
     }
 
-    if version < CURRENT_EVENT_STORE_VERSION {
+    let combined_db_uninitialized = version == CURRENT_EVENT_STORE_VERSION
+        && !table_exists(&tx, "accepted_events")
+            .map_err(|_| EventStoreError::TransactionUnavailable)?
+        && table_exists(&tx, "memories")
+            .map_err(|_| EventStoreError::TransactionUnavailable)?;
+
+    if version < CURRENT_EVENT_STORE_VERSION || combined_db_uninitialized {
         let has_accepted = table_exists(&tx, "accepted_events")
             .map_err(|_| EventStoreError::TransactionUnavailable)?;
         if !has_accepted {
@@ -306,7 +312,11 @@ pub(crate) fn migrate_authoritative_fence(
         ));
     }
 
-    if version < CURRENT_FENCE_VERSION {
+    let combined_fence_uninitialized = version == CURRENT_FENCE_VERSION
+        && !table_exists(&tx, "authoritative_forget_projections")?
+        && (table_exists(&tx, "memories")? || table_exists(&tx, "accepted_events")?);
+
+    if version < CURRENT_FENCE_VERSION || combined_fence_uninitialized {
         tx.execute_batch(
             "CREATE TABLE IF NOT EXISTS authoritative_forget_projections (
                  namespace_key TEXT PRIMARY KEY,
@@ -425,7 +435,12 @@ pub(crate) fn migrate_authoritative_fence(
 
 pub(crate) fn check_and_stamp_admission_version(conn: &Connection) -> rusqlite::Result<()> {
     let version = read_user_version(conn)?;
-    if !(0..=CURRENT_ADMISSION_VERSION).contains(&version) {
+    let max_allowed = if table_exists(conn, "memories")? || table_exists(conn, "accepted_events")? {
+        CURRENT_EVENT_STORE_VERSION.max(CURRENT_ADMISSION_VERSION)
+    } else {
+        CURRENT_ADMISSION_VERSION
+    };
+    if !(0..=max_allowed).contains(&version) {
         return Err(rusqlite::Error::InvalidQuery);
     }
     if version == 0 {

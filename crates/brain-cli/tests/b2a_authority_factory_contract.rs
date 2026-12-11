@@ -13,9 +13,9 @@ use memory_runtime::{
     AuthorityPortError, AuthorityPortResult, AuthorizationAuthority, AuthorizationSnapshot,
     CanonicalCommitAuthority, CanonicalCommitCursor, DerivedIndexWatermark, ForgetFenceAuthority,
     ForgetFenceCursor, IdentityResolver, IndexPartitionKind, PermissionEpoch, ResolvedPrincipal,
-    TrustedPartitionRegistry, VerifiedIndexAuthority, VerifiedIndexGeneration,
-    VerifiedReadAuthority, VerifiedReadAuthorityFactory, VerifiedReadContext, VerifiedReadError,
-    VerifiedReadRequest,
+    RestoreFenceAuthority, RestoreFenceState, TrustedPartitionRegistry, VerifiedIndexAuthority,
+    VerifiedIndexGeneration, VerifiedReadAuthority, VerifiedReadAuthorityFactory,
+    VerifiedReadContext, VerifiedReadError, VerifiedReadRequest,
 };
 use std::collections::BTreeSet;
 
@@ -26,6 +26,7 @@ enum Port {
     ForgetFence,
     CanonicalCommit,
     VerifiedIndex,
+    RestoreFence,
 }
 
 /// In-memory fixture used only by this integration test.
@@ -56,7 +57,7 @@ impl InMemoryAuthority {
     }
 
     fn factory(&self) -> VerifiedReadAuthorityFactory<'_> {
-        VerifiedReadAuthorityFactory::new(self, self, self, self, self)
+        VerifiedReadAuthorityFactory::new(self, self, self, self, self, self)
     }
 }
 
@@ -113,6 +114,15 @@ impl VerifiedIndexAuthority for InMemoryAuthority {
     }
 }
 
+impl RestoreFenceAuthority for InMemoryAuthority {
+    fn restore_fence_state(
+        &self,
+        _principal: &ResolvedPrincipal,
+    ) -> AuthorityPortResult<RestoreFenceState> {
+        self.result(Port::RestoreFence, RestoreFenceState::Clear)
+    }
+}
+
 fn request() -> VerifiedReadRequest {
     VerifiedReadRequest::new(
         ResolvedPrincipal::new("test-principal", "test-tenant")
@@ -146,7 +156,7 @@ fn matching_watermarks(authority: &VerifiedReadAuthority) -> Vec<DerivedIndexWat
             applied_fence_cursor: Some(ForgetFenceCursor::new(20)),
             permission_epoch: Some(PermissionEpoch::new(7)),
             applied_lifecycle_cursor: None,
-            index_generation: 0,
+            index_generation: 3,
             schema_version: None,
             has_gap: false,
         },
@@ -157,7 +167,7 @@ fn matching_watermarks(authority: &VerifiedReadAuthority) -> Vec<DerivedIndexWat
             applied_fence_cursor: Some(ForgetFenceCursor::new(20)),
             permission_epoch: Some(PermissionEpoch::new(7)),
             applied_lifecycle_cursor: None,
-            index_generation: 0,
+            index_generation: 3,
             schema_version: None,
             has_gap: false,
         },
@@ -278,6 +288,7 @@ fn every_authority_port_fails_closed_for_unknown_unavailable_and_invalid() {
         Port::ForgetFence,
         Port::CanonicalCommit,
         Port::VerifiedIndex,
+        Port::RestoreFence,
     ];
 
     let failures = [

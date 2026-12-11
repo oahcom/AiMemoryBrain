@@ -235,11 +235,7 @@ fn context(body: &str, epoch: u64, watermark: u64) -> ResolveContext {
 #[test]
 fn rt09_a_readback_isolated_and_digest_only_rejected() {
     let history = ["historical user message", "historical assistant answer"].join("\n");
-    let readback = HostStateReadback {
-        turn_index: 3,
-        visibility: ReadbackVisibility::Visible,
-        body: "HOST_STATE_MARKER".to_owned(),
-    };
+    let readback = HostStateReadback::new(3, ReadbackVisibility::Visible, "HOST_STATE_MARKER");
 
     assert_eq!(readback.turn_index, 3);
     assert_eq!(readback.visibility, ReadbackVisibility::Visible);
@@ -285,16 +281,8 @@ fn rt09_a_readback_isolated_and_digest_only_rejected() {
 #[test]
 fn rt09_b_redacted_and_hidden_never_expose_body() {
     let history = "historical assistant answer";
-    let redacted = HostStateReadback {
-        turn_index: 3,
-        visibility: ReadbackVisibility::Redacted,
-        body: "SECRET".to_owned(),
-    };
-    let hidden = HostStateReadback {
-        turn_index: 3,
-        visibility: ReadbackVisibility::Hidden,
-        body: "SECRET".to_owned(),
-    };
+    let redacted = HostStateReadback::new(3, ReadbackVisibility::Redacted, "SECRET");
+    let hidden = HostStateReadback::new(3, ReadbackVisibility::Hidden, "SECRET");
 
     assert_eq!(redacted.turn_index, 3);
     assert_eq!(redacted.text(), "");

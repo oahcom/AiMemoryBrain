@@ -2753,18 +2753,29 @@ fn gate_candidates_with_activation_policy_and_cursors(
     // Proving an empty store requires a D-issued signing channel. That channel
     // is currently unavailable to the CLI, so treating zero watermarks as
     // proof of an empty store is unsafe. This remains a Phase 2 gap.
-    let gate = ActivationGateContext {
-        required_scopes,
-        required_permission_epoch: PermissionEpoch::new(authority.required_permission_epoch),
-        required_commit_cursor: CanonicalCommitCursor::new(authority.required_commit_cursor),
-        commit_cursor_authority: CommitCursorAuthority::RequirePositive,
-        active_forget_fence_cursor: ForgetFenceCursor::new(authority.active_forget_fence_cursor),
-        fenced_memory_ids: authority.fenced_memory_ids.clone(),
-        verified_index_gap_state,
-        authority_verified: authority.authority_verified,
-        require_candidate_fence_proof: true,
-        now_unix_secs,
+    let commit_cursor_authority = if authority.required_commit_cursor > 0 {
+        CommitCursorAuthority::RequirePositive
+    } else if let Some(snapshot_cursor) = candidate_commit_cursors
+        .and_then(|cursors| cursors.iter().copied().max())
+        .filter(|cursor| *cursor > 0)
+    {
+        CommitCursorAuthority::RequireCommittedWithinSnapshot {
+            snapshot_cursor: CanonicalCommitCursor::new(snapshot_cursor),
+        }
+    } else {
+        CommitCursorAuthority::RequirePositive
     };
+    let gate = ActivationGateContext::new(
+        required_scopes,
+        PermissionEpoch::new(authority.required_permission_epoch),
+        CanonicalCommitCursor::new(authority.required_commit_cursor),
+        commit_cursor_authority,
+        ForgetFenceCursor::new(authority.active_forget_fence_cursor),
+        authority.fenced_memory_ids.clone(),
+        verified_index_gap_state,
+        authority.authority_verified,
+        now_unix_secs,
+    );
 
     let activation_candidates: Vec<ActivationCandidate> = candidates
         .iter()
@@ -3158,18 +3169,17 @@ mod tests {
                 requires_explicit_recall: explicit_recall,
             },
         };
-        let gate = ActivationGateContext {
-            required_scopes: BTreeSet::from([scope_id]),
-            required_permission_epoch: PermissionEpoch::new(0),
-            required_commit_cursor: CanonicalCommitCursor::new(commit_cursor),
-            commit_cursor_authority: CommitCursorAuthority::RequirePositive,
-            active_forget_fence_cursor: ForgetFenceCursor::new(20),
-            fenced_memory_ids: BTreeSet::new(),
-            verified_index_gap_state: memory_runtime::verified_read::GapState::KnownNoGap,
-            authority_verified: true,
-            require_candidate_fence_proof: true,
-            now_unix_secs: now,
-        };
+        let gate = ActivationGateContext::new(
+            BTreeSet::from([scope_id]),
+            PermissionEpoch::new(0),
+            CanonicalCommitCursor::new(commit_cursor),
+            CommitCursorAuthority::RequirePositive,
+            ForgetFenceCursor::new(20),
+            BTreeSet::new(),
+            memory_runtime::verified_read::GapState::KnownNoGap,
+            true,
+            now,
+        );
         engine.evaluate_candidate(&activation, &gate)
     }
 
@@ -4255,7 +4265,7 @@ mod tests {
         candidate.epistemic_qualifiers.push("Disputed".to_owned());
 
         let decision = activation_test_decision(&candidate, 1);
-        assert_eq!(decision.outcome, ActivationOutcome::RecommendNow);
+        assert_eq!(decision.outcome, ActivationOutcome::RequireExplicitRecall);
         assert!(decision.reason_codes.contains(
             &memory_runtime::activation_policy::ActivationReasonCode::UnresolvedConflictPreserved
         ));

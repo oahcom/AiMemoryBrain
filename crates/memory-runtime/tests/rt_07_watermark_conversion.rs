@@ -4,9 +4,10 @@ use memory_runtime::{
     convert_persisted_watermarks, AuthorityPortResult, AuthorizationAuthority,
     AuthorizationSnapshot, CanonicalCommitAuthority, CanonicalCommitCursor, ForgetFenceAuthority,
     ForgetFenceCursor, GapState, IdentityResolver, IndexPartitionKind, IndexWatermark,
-    PermissionEpoch, ResolvedPrincipal, TrustedPartitionRegistry, VerifiedIndexAuthority,
-    VerifiedIndexGeneration, VerifiedReadAuthority, VerifiedReadAuthorityFactory,
-    VerifiedReadContext, VerifiedReadError, VerifiedReadRequest, WatermarkConvertError,
+    PermissionEpoch, ResolvedPrincipal, RestoreFenceAuthority, RestoreFenceState,
+    TrustedPartitionRegistry, VerifiedIndexAuthority, VerifiedIndexGeneration,
+    VerifiedReadAuthority, VerifiedReadAuthorityFactory, VerifiedReadContext, VerifiedReadError,
+    VerifiedReadRequest, WatermarkConvertError,
 };
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -63,6 +64,15 @@ impl VerifiedIndexAuthority for AuthorityPorts {
     }
 }
 
+impl RestoreFenceAuthority for AuthorityPorts {
+    fn restore_fence_state(
+        &self,
+        _principal: &ResolvedPrincipal,
+    ) -> AuthorityPortResult<RestoreFenceState> {
+        Ok(RestoreFenceState::Clear)
+    }
+}
+
 struct Registry;
 
 impl TrustedPartitionRegistry for Registry {
@@ -88,6 +98,7 @@ fn request() -> VerifiedReadRequest {
 
 fn authority() -> VerifiedReadAuthority {
     VerifiedReadAuthorityFactory::new(
+        &AuthorityPorts,
         &AuthorityPorts,
         &AuthorityPorts,
         &AuthorityPorts,
@@ -149,7 +160,7 @@ fn convert_pair(
 
 #[test]
 fn conversion_is_deterministic_and_uses_authoritative_metadata() {
-    let source = [raw(120, Some(40), false, 0)];
+    let source = [raw(120, Some(40), false, 9)];
     let first = convert(&source).unwrap();
     let second = convert(&source).unwrap();
 
@@ -186,15 +197,21 @@ fn an_unreported_fence_leaves_gap_and_generation_unknown() {
 }
 
 #[test]
-fn an_imbalanced_partition_is_not_silently_max_merged() {
+fn independent_commit_and_fence_cursors_preserve_persisted_commit_cursor() {
     let converted = convert(&[raw(10, Some(40), false, 9)]).unwrap();
 
     assert_eq!(
         converted[0].applied_through(),
         CanonicalCommitCursor::new(10)
     );
-    assert_eq!(converted[0].gap_state(), memory_runtime::GapState::Unknown);
-    assert_eq!(converted[0].verified_generation(), None);
+    assert_eq!(
+        converted[0].gap_state(),
+        memory_runtime::GapState::KnownNoGap
+    );
+    assert_eq!(
+        converted[0].verified_generation(),
+        Some(VerifiedIndexGeneration(9))
+    );
 }
 
 #[test]

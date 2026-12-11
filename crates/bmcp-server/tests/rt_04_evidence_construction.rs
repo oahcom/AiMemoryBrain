@@ -21,8 +21,8 @@ use memory_runtime::{
 };
 
 const EPOCH: u64 = 7;
-const FENCE: u64 = 20;
-const COMMIT: u64 = 100;
+const FENCE: u64 = 100;
+const COMMIT: u64 = 20;
 
 const EXTERNS: &[&str] = &[
     "memory_runtime",
@@ -290,7 +290,7 @@ fn authorization(epoch: u64) -> AuthorizationEvidence {
         "alice",
         "tenant-a",
         vec![scope("scope-a")],
-        AuthorizationOperation::MemoryWriteVersion,
+        AuthorizationOperation::MemoryReadVersion,
         PermissionEpoch::new(epoch),
     )
     .expect("valid authorization evidence")
@@ -348,7 +348,7 @@ fn an_untampered_triple_is_accepted() {
     // verification rejects everything.
     let authority = VerifiedReadAuthority::verify(
         &authorization(EPOCH),
-        &fence(EPOCH, FenceOperation::Write, FENCE),
+        &fence(EPOCH, FenceOperation::Read, FENCE),
         &baseline_commit(),
     );
     assert!(
@@ -362,7 +362,7 @@ fn a_tampered_epoch_is_rejected_as_expired() {
     assert_eq!(
         VerifiedReadAuthority::verify(
             &authorization(EPOCH),
-            &fence(EPOCH + 1, FenceOperation::Write, FENCE),
+            &fence(EPOCH + 1, FenceOperation::Read, FENCE),
             &commit(
                 "alice",
                 "tenant-a",
@@ -382,7 +382,7 @@ fn a_tampered_epoch_is_rejected_as_expired() {
     assert_eq!(
         VerifiedReadAuthority::verify(
             &authorization(EPOCH),
-            &fence(EPOCH + 1, FenceOperation::Write, FENCE),
+            &fence(EPOCH + 1, FenceOperation::Read, FENCE),
             &baseline_commit(),
         ),
         Err(EvidenceVerificationError::PermissionEpochMismatch)
@@ -394,7 +394,7 @@ fn tampered_identity_dimensions_are_rejected_individually() {
     assert_eq!(
         VerifiedReadAuthority::verify(
             &authorization(EPOCH),
-            &fence(EPOCH, FenceOperation::Write, FENCE),
+            &fence(EPOCH, FenceOperation::Read, FENCE),
             &commit(
                 "bob",
                 "tenant-a",
@@ -410,7 +410,7 @@ fn tampered_identity_dimensions_are_rejected_individually() {
     assert_eq!(
         VerifiedReadAuthority::verify(
             &authorization(EPOCH),
-            &fence(EPOCH, FenceOperation::Write, FENCE),
+            &fence(EPOCH, FenceOperation::Read, FENCE),
             &commit(
                 "alice",
                 "tenant-b",
@@ -426,7 +426,7 @@ fn tampered_identity_dimensions_are_rejected_individually() {
     assert_eq!(
         VerifiedReadAuthority::verify(
             &authorization(EPOCH),
-            &fence(EPOCH, FenceOperation::Write, FENCE),
+            &fence(EPOCH, FenceOperation::Read, FENCE),
             &commit(
                 "alice",
                 "tenant-a",
@@ -461,12 +461,12 @@ fn tampered_identity_dimensions_are_rejected_individually() {
 
 #[test]
 fn tampered_cursor_and_canonical_commit_are_rejected() {
-    // Fence cursor ahead of the canonical commit: the commit cannot be older
-    // than the fence it claims to observe.
+    // Canonical commit ahead of the Forget fence observation: the fence does
+    // not yet cover the commit being read.
     assert_eq!(
         VerifiedReadAuthority::verify(
             &authorization(EPOCH),
-            &fence(EPOCH, FenceOperation::Write, FENCE),
+            &fence(EPOCH, FenceOperation::Read, FENCE),
             &commit(
                 "alice",
                 "tenant-a",
@@ -474,7 +474,7 @@ fn tampered_cursor_and_canonical_commit_are_rejected() {
                 AuthorizationOperation::MemoryWriteVersion,
                 EPOCH,
                 FENCE,
-                1,
+                FENCE + 1,
             ),
         ),
         Err(EvidenceVerificationError::CommitBehindFence)
@@ -538,7 +538,7 @@ fn tampered_fence_state_is_rejected() {
         issue_fence_for_test_state(
             memory_authorization::AuthorizationResourceRef::new("memory-a")
                 .expect("valid resource"),
-            FenceOperation::Write,
+            FenceOperation::Read,
             PermissionEpoch::new(EPOCH),
             FENCE,
             state,

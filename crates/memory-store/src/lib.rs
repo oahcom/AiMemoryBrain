@@ -79,7 +79,7 @@ impl<S: MemoryStorage> MemoryStore<S> {
         scope: &[ScopeRef],
     ) -> Result<(), MemoryStoreError> {
         memory.validate().map_err(MemoryStoreError::InvalidDomain)?;
-        if memory.lifecycle_state == memory_domain::MemoryLifecycle::Forgotten {
+        if memory.lifecycle_state() == memory_domain::MemoryLifecycle::Forgotten {
             return Err(MemoryStoreError::InvalidInitialLifecycle);
         }
         validate_scope(scope)?;

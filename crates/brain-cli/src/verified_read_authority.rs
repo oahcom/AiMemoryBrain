@@ -11,7 +11,8 @@ use memory_runtime::{
     AuthorityPortError, AuthorityPortResult, AuthorizationAuthority,
     AuthorizationSnapshot as RuntimeAuthorizationSnapshot, CanonicalCommitAuthority,
     CanonicalCommitCursor, ForgetFenceAuthority, ForgetFenceCursor, IdentityResolver,
-    PermissionEpoch, ResolvedPrincipal, VerifiedIndexAuthority, VerifiedReadAuthorityFactory,
+    PermissionEpoch, ResolvedPrincipal, RestoreFenceAuthority, VerifiedIndexAuthority,
+    VerifiedReadAuthorityFactory,
 };
 use memory_storage::StorageError;
 use memory_storage_sqlite::identity_authority::{AuthorityLookupError, IdentityStatus};
@@ -194,8 +195,16 @@ impl CanonicalCommitAuthority for SqliteAuthorityAdapters {
 pub fn verified_read_authority_factory<'a>(
     sqlite: &'a SqliteAuthorityAdapters,
     verified_index: &'a dyn VerifiedIndexAuthority,
+    restore_fence: &'a dyn RestoreFenceAuthority,
 ) -> VerifiedReadAuthorityFactory<'a> {
-    VerifiedReadAuthorityFactory::new(sqlite, sqlite, sqlite, sqlite, verified_index)
+    VerifiedReadAuthorityFactory::new(
+        sqlite,
+        sqlite,
+        sqlite,
+        sqlite,
+        verified_index,
+        restore_fence,
+    )
 }
 
 #[cfg(test)]
@@ -461,13 +470,25 @@ mod tests {
             }
         }
 
+        struct MissingRestoreFenceAuthority;
+
+        impl RestoreFenceAuthority for MissingRestoreFenceAuthority {
+            fn restore_fence_state(
+                &self,
+                _principal: &ResolvedPrincipal,
+            ) -> AuthorityPortResult<memory_runtime::RestoreFenceState> {
+                Err(AuthorityPortError::Unknown)
+            }
+        }
+
         let database = TestDatabase::new();
         let adapters = SqliteAuthorityAdapters::new(database.storage());
         let index = MissingIndexAuthority;
+        let restore = MissingRestoreFenceAuthority;
 
         // This verifies only the composition signature. The test index is
         // intentionally non-authoritative and cannot enable production reads.
-        accepts_factory(verified_read_authority_factory(&adapters, &index));
+        accepts_factory(verified_read_authority_factory(&adapters, &index, &restore));
     }
 
     #[test]
