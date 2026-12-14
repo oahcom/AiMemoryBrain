@@ -720,6 +720,49 @@ pub enum EvidenceRole {
 }
 
 impl Evidence {
+    /// Constructs an [`Evidence`] record without touching the deprecated
+    /// `role` field directly. Bind per-target roles via [`EvidenceLink`].
+    #[allow(deprecated)]
+    pub fn new(
+        evidence_id: OpaqueId,
+        source_ref: OpaqueId,
+        recorded_at: impl Into<String>,
+        scope_refs: Vec<ScopeRef>,
+    ) -> Self {
+        Self {
+            evidence_id,
+            source_ref,
+            recorded_at: recorded_at.into(),
+            scope_refs,
+            role: EvidenceRole::Supports,
+        }
+    }
+
+    /// Constructs an [`Evidence`] record with an explicit legacy
+    /// [`EvidenceRole`] for backwards-compatible callers and identity tests.
+    #[allow(deprecated)]
+    pub fn with_legacy_role(
+        evidence_id: OpaqueId,
+        source_ref: OpaqueId,
+        recorded_at: impl Into<String>,
+        scope_refs: Vec<ScopeRef>,
+        role: EvidenceRole,
+    ) -> Self {
+        Self {
+            evidence_id,
+            source_ref,
+            recorded_at: recorded_at.into(),
+            scope_refs,
+            role,
+        }
+    }
+
+    /// Returns the legacy [`EvidenceRole`] carried on this record.
+    #[allow(deprecated)]
+    pub fn legacy_role(&self) -> EvidenceRole {
+        self.role.clone()
+    }
+
     /// §3.5 / §8: every Evidence has one stable identity, one typed source
     /// reference, at least one ScopeRef and a recorded-at value.
     pub fn validate(&self) -> Result<(), DomainError> {

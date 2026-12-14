@@ -30,8 +30,8 @@ use memory_compiler::{
 use memory_context::{ContextBudget, ContextCandidate, ContextTier};
 use memory_domain::{
     ActorRef, CanonicalCommitRef, EventRef, Evidence, EvidenceAvailability, EvidenceExtension,
-    EvidenceKind, EvidenceRef, EvidenceRole, EvidenceSourceRef, MemoryLifecycle, OpaqueId,
-    ScopeKind, ScopeRef, TaintSet,
+    EvidenceKind, EvidenceRef, EvidenceSourceRef, MemoryLifecycle, OpaqueId, ScopeKind, ScopeRef,
+    TaintSet,
 };
 use memory_event_store::admission::{
     AdmissionLedgerPort, AdmissionPortError, AdmissionTx, AttestationRow, AuthorizationDecisionRow,
@@ -997,13 +997,12 @@ fn publication_authority_wires_participant_and_visibility_ports_fail_closed() {
 #[test]
 fn evidence_mark_forgotten_is_irreversible_and_authority_checks_epoch_and_fence() {
     let sc = scope("s-ev", "user:ev");
-    let ev = Evidence {
-        evidence_id: oid("ev-forget-1"),
-        source_ref: oid("src-1"),
-        role: EvidenceRole::Supports,
-        scope_refs: vec![sc.clone()],
-        recorded_at: "2026-01-01T00:00:00Z".into(),
-    };
+    let ev = Evidence::new(
+        oid("ev-forget-1"),
+        oid("src-1"),
+        "2026-01-01T00:00:00Z",
+        vec![sc.clone()],
+    );
     let ext_available = EvidenceExtension {
         evidence_ref: EvidenceRef::new("ev-forget-1").unwrap(),
         kind: EvidenceKind::Document,
