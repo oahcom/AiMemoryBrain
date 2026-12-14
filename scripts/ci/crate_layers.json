@@ -312,6 +312,10 @@
       },
       {
         "from": "brain-bench",
+        "to": "memory-context"
+      },
+      {
+        "from": "brain-bench",
         "to": "memory-domain"
       },
       {

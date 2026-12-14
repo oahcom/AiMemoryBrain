@@ -248,6 +248,7 @@ pub memory_storage::StorageError::ContentDigestMismatch
 pub memory_storage::StorageError::Forgotten
 pub memory_storage::StorageError::HistoryUnavailable
 pub memory_storage::StorageError::IdempotencyConflict
+pub memory_storage::StorageError::InvalidQuery
 pub memory_storage::StorageError::InvalidReference
 pub memory_storage::StorageError::InvalidSchema
 pub memory_storage::StorageError::NotFoundOrNotVisible

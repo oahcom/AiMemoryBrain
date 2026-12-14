@@ -12,6 +12,7 @@ pub memory_store::composition::CompositionError::IdempotencyKeyMismatch
 pub memory_store::composition::CompositionError::InvalidDomain(memory_domain::DomainError)
 pub memory_store::composition::CompositionError::MemoryIdentityMismatch
 pub memory_store::composition::CompositionError::MissingCommitSequence
+pub memory_store::composition::CompositionError::OrphanedEventLink
 pub memory_store::composition::CompositionError::Storage(memory_storage::StorageError)
 impl core::clone::Clone for memory_store::composition::CompositionError
 pub fn memory_store::composition::CompositionError::clone(&self) -> Self
@@ -233,6 +234,7 @@ pub memory_store::CompositionError::IdempotencyKeyMismatch
 pub memory_store::CompositionError::InvalidDomain(memory_domain::DomainError)
 pub memory_store::CompositionError::MemoryIdentityMismatch
 pub memory_store::CompositionError::MissingCommitSequence
+pub memory_store::CompositionError::OrphanedEventLink
 pub memory_store::CompositionError::Storage(memory_storage::StorageError)
 impl core::clone::Clone for memory_store::composition::CompositionError
 pub fn memory_store::composition::CompositionError::clone(&self) -> Self
@@ -283,6 +285,7 @@ impl<T> core::convert::From<T> for memory_store::composition::CompositionError
 pub fn memory_store::composition::CompositionError::from(T) -> T
 pub enum memory_store::MemoryStoreError
 pub memory_store::MemoryStoreError::InvalidDomain(memory_domain::DomainError)
+pub memory_store::MemoryStoreError::InvalidInitialLifecycle
 pub memory_store::MemoryStoreError::MemoryIdentityMismatch
 pub memory_store::MemoryStoreError::Storage(memory_storage::StorageError)
 impl core::clone::Clone for memory_store::MemoryStoreError
@@ -292,7 +295,10 @@ impl core::cmp::PartialEq for memory_store::MemoryStoreError
 pub fn memory_store::MemoryStoreError::eq(&self, &Self) -> bool
 impl core::convert::From<memory_storage::StorageError> for memory_store::MemoryStoreError
 pub fn memory_store::MemoryStoreError::from(memory_storage::StorageError) -> Self
+impl core::error::Error for memory_store::MemoryStoreError
 impl core::fmt::Debug for memory_store::MemoryStoreError
+pub fn memory_store::MemoryStoreError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for memory_store::MemoryStoreError
 pub fn memory_store::MemoryStoreError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for memory_store::MemoryStoreError
 impl core::marker::Forget for memory_store::MemoryStoreError
@@ -316,6 +322,8 @@ impl<T> alloc::borrow::ToOwned for memory_store::MemoryStoreError where T: core:
 pub type memory_store::MemoryStoreError::Owned = T
 pub fn memory_store::MemoryStoreError::clone_into(&self, &mut T)
 pub fn memory_store::MemoryStoreError::to_owned(&self) -> T
+impl<T> alloc::string::ToString for memory_store::MemoryStoreError where T: core::fmt::Display + ?core::marker::Sized
+pub fn memory_store::MemoryStoreError::to_string(&self) -> alloc::string::String
 impl<T> core::any::Any for memory_store::MemoryStoreError where T: 'static + ?core::marker::Sized
 pub fn memory_store::MemoryStoreError::type_id(&self) -> core::any::TypeId
 impl<T> core::borrow::Borrow<T> for memory_store::MemoryStoreError where T: ?core::marker::Sized
@@ -511,7 +519,6 @@ pub fn memory_store::MemoryStore<S>::read_current(&self, &memory_domain::OpaqueI
 pub fn memory_store::MemoryStore<S>::read_memory(&self, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_domain::Memory>, memory_store::MemoryStoreError>
 pub fn memory_store::MemoryStore<S>::read_revision(&self, &memory_domain::OpaqueId, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_store::MemoryRevision>, memory_store::MemoryStoreError>
 pub fn memory_store::MemoryStore<S>::resolve_idempotency(&self, &str, &str, &[memory_domain::ScopeRef]) -> core::result::Result<core::option::Option<memory_storage::CommitReceipt>, memory_store::MemoryStoreError>
-pub fn memory_store::MemoryStore<S>::storage_mut(&mut self) -> &mut S
 pub fn memory_store::MemoryStore<S>::write_revision(&mut self, memory_store::RevisionWrite, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage::CommitReceipt, memory_store::MemoryStoreError>
 impl<S> core::marker::Forget for memory_store::MemoryStore<S>
 impl<S> core::marker::Freeze for memory_store::MemoryStore<S> where S: core::marker::Freeze

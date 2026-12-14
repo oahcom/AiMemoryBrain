@@ -55,6 +55,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::activation_policy::Activa
 pub unsafe fn memory_runtime::activation_policy::ActivationOutcome::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::activation_policy::ActivationOutcome
 pub fn memory_runtime::activation_policy::ActivationOutcome::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::activation_policy::ActivationOutcome
+pub type memory_runtime::activation_policy::ActivationOutcome::Output = T
 pub enum memory_runtime::activation_policy::ActivationPolicyConfigError
 pub memory_runtime::activation_policy::ActivationPolicyConfigError::DeferThresholdAboveRecommendNow
 pub memory_runtime::activation_policy::ActivationPolicyConfigError::EmptyPolicyId
@@ -99,6 +101,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::activation_policy::Activa
 pub unsafe fn memory_runtime::activation_policy::ActivationPolicyConfigError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::activation_policy::ActivationPolicyConfigError
 pub fn memory_runtime::activation_policy::ActivationPolicyConfigError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::activation_policy::ActivationPolicyConfigError
+pub type memory_runtime::activation_policy::ActivationPolicyConfigError::Output = T
 pub enum memory_runtime::activation_policy::ActivationReasonCode
 pub memory_runtime::activation_policy::ActivationReasonCode::AuthorityUnknown
 pub memory_runtime::activation_policy::ActivationReasonCode::AuthorizedAndRelevant
@@ -107,12 +111,15 @@ pub memory_runtime::activation_policy::ActivationReasonCode::DuplicateAlreadyInC
 pub memory_runtime::activation_policy::ActivationReasonCode::ExpiredFreshness
 pub memory_runtime::activation_policy::ActivationReasonCode::ExplicitRecallRequired
 pub memory_runtime::activation_policy::ActivationReasonCode::ForgetFenced
+pub memory_runtime::activation_policy::ActivationReasonCode::FutureEvaluationTimestamp
 pub memory_runtime::activation_policy::ActivationReasonCode::HighRiskRequiresRecall
 pub memory_runtime::activation_policy::ActivationReasonCode::IndexGapOrUnverified
 pub memory_runtime::activation_policy::ActivationReasonCode::IndexGapStateUnknown
 pub memory_runtime::activation_policy::ActivationReasonCode::InvalidCandidateIdentity
+pub memory_runtime::activation_policy::ActivationReasonCode::InvalidTokenEstimate
 pub memory_runtime::activation_policy::ActivationReasonCode::LifecycleIneligible
 pub memory_runtime::activation_policy::ActivationReasonCode::LowRelevanceExcluded
+pub memory_runtime::activation_policy::ActivationReasonCode::LowTrustRequiresRecall
 pub memory_runtime::activation_policy::ActivationReasonCode::MissingFenceProof
 pub memory_runtime::activation_policy::ActivationReasonCode::OverBudgetDeferred
 pub memory_runtime::activation_policy::ActivationReasonCode::PermissionEpochMismatch
@@ -158,6 +165,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::activation_policy::Activa
 pub unsafe fn memory_runtime::activation_policy::ActivationReasonCode::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::activation_policy::ActivationReasonCode
 pub fn memory_runtime::activation_policy::ActivationReasonCode::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::activation_policy::ActivationReasonCode
+pub type memory_runtime::activation_policy::ActivationReasonCode::Output = T
 pub enum memory_runtime::activation_policy::CommitCursorAuthority
 pub memory_runtime::activation_policy::CommitCursorAuthority::KnownEmptyInitialStore
 pub memory_runtime::activation_policy::CommitCursorAuthority::RequireCommittedWithinSnapshot
@@ -203,6 +212,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::activation_policy::Commit
 pub unsafe fn memory_runtime::activation_policy::CommitCursorAuthority::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::activation_policy::CommitCursorAuthority
 pub fn memory_runtime::activation_policy::CommitCursorAuthority::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::activation_policy::CommitCursorAuthority
+pub type memory_runtime::activation_policy::CommitCursorAuthority::Output = T
 pub struct memory_runtime::activation_policy::ActivationAuditRecord
 pub memory_runtime::activation_policy::ActivationAuditRecord::conflict_warning: core::option::Option<alloc::string::String>
 pub memory_runtime::activation_policy::ActivationAuditRecord::estimated_tokens: usize
@@ -255,6 +266,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::activation_policy::Activa
 pub unsafe fn memory_runtime::activation_policy::ActivationAuditRecord::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::activation_policy::ActivationAuditRecord
 pub fn memory_runtime::activation_policy::ActivationAuditRecord::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::activation_policy::ActivationAuditRecord
+pub type memory_runtime::activation_policy::ActivationAuditRecord::Output = T
 pub struct memory_runtime::activation_policy::ActivationCandidate
 pub memory_runtime::activation_policy::ActivationCandidate::canonical_cursor: memory_domain::domain_value_objects::CanonicalCommitCursor
 pub memory_runtime::activation_policy::ActivationCandidate::conflict_set_id: core::option::Option<alloc::string::String>
@@ -305,6 +318,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::activation_policy::Activa
 pub unsafe fn memory_runtime::activation_policy::ActivationCandidate::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::activation_policy::ActivationCandidate
 pub fn memory_runtime::activation_policy::ActivationCandidate::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::activation_policy::ActivationCandidate
+pub type memory_runtime::activation_policy::ActivationCandidate::Output = T
 pub struct memory_runtime::activation_policy::ActivationDecision
 pub memory_runtime::activation_policy::ActivationDecision::conflict_warning: core::option::Option<alloc::string::String>
 pub memory_runtime::activation_policy::ActivationDecision::estimated_tokens: usize
@@ -359,6 +374,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::activation_policy::Activa
 pub unsafe fn memory_runtime::activation_policy::ActivationDecision::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::activation_policy::ActivationDecision
 pub fn memory_runtime::activation_policy::ActivationDecision::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::activation_policy::ActivationDecision
+pub type memory_runtime::activation_policy::ActivationDecision::Output = T
 pub struct memory_runtime::activation_policy::ActivationFeatures
 pub memory_runtime::activation_policy::ActivationFeatures::already_in_context: bool
 pub memory_runtime::activation_policy::ActivationFeatures::confidence_milli: u16
@@ -414,17 +431,24 @@ impl<T> core::clone::CloneToUninit for memory_runtime::activation_policy::Activa
 pub unsafe fn memory_runtime::activation_policy::ActivationFeatures::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::activation_policy::ActivationFeatures
 pub fn memory_runtime::activation_policy::ActivationFeatures::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::activation_policy::ActivationFeatures
+pub type memory_runtime::activation_policy::ActivationFeatures::Output = T
 pub struct memory_runtime::activation_policy::ActivationGateContext
-pub memory_runtime::activation_policy::ActivationGateContext::active_forget_fence_cursor: memory_domain::domain_value_objects::ForgetFenceCursor
-pub memory_runtime::activation_policy::ActivationGateContext::authority_verified: bool
-pub memory_runtime::activation_policy::ActivationGateContext::commit_cursor_authority: memory_runtime::activation_policy::CommitCursorAuthority
-pub memory_runtime::activation_policy::ActivationGateContext::fenced_memory_ids: alloc::collections::btree::set::BTreeSet<alloc::string::String>
-pub memory_runtime::activation_policy::ActivationGateContext::now_unix_secs: u64
-pub memory_runtime::activation_policy::ActivationGateContext::require_candidate_fence_proof: bool
-pub memory_runtime::activation_policy::ActivationGateContext::required_commit_cursor: memory_domain::domain_value_objects::CanonicalCommitCursor
-pub memory_runtime::activation_policy::ActivationGateContext::required_permission_epoch: memory_domain::domain_value_objects::PermissionEpoch
-pub memory_runtime::activation_policy::ActivationGateContext::required_scopes: alloc::collections::btree::set::BTreeSet<alloc::string::String>
-pub memory_runtime::activation_policy::ActivationGateContext::verified_index_gap_state: memory_runtime::GapState
+impl memory_runtime::activation_policy::ActivationGateContext
+pub fn memory_runtime::activation_policy::ActivationGateContext::active_forget_fence_cursor(&self) -> memory_domain::domain_value_objects::ForgetFenceCursor
+pub fn memory_runtime::activation_policy::ActivationGateContext::authority_verified(&self) -> bool
+pub fn memory_runtime::activation_policy::ActivationGateContext::commit_cursor_authority(&self) -> memory_runtime::activation_policy::CommitCursorAuthority
+pub fn memory_runtime::activation_policy::ActivationGateContext::fenced_memory_ids(&self) -> &alloc::collections::btree::set::BTreeSet<alloc::string::String>
+pub fn memory_runtime::activation_policy::ActivationGateContext::new(alloc::collections::btree::set::BTreeSet<alloc::string::String>, memory_domain::domain_value_objects::PermissionEpoch, memory_domain::domain_value_objects::CanonicalCommitCursor, memory_runtime::activation_policy::CommitCursorAuthority, memory_domain::domain_value_objects::ForgetFenceCursor, alloc::collections::btree::set::BTreeSet<alloc::string::String>, memory_runtime::GapState, bool, u64) -> Self
+pub fn memory_runtime::activation_policy::ActivationGateContext::now_unix_secs(&self) -> u64
+pub fn memory_runtime::activation_policy::ActivationGateContext::required_commit_cursor(&self) -> memory_domain::domain_value_objects::CanonicalCommitCursor
+pub fn memory_runtime::activation_policy::ActivationGateContext::required_permission_epoch(&self) -> memory_domain::domain_value_objects::PermissionEpoch
+pub fn memory_runtime::activation_policy::ActivationGateContext::required_scopes(&self) -> &alloc::collections::btree::set::BTreeSet<alloc::string::String>
+pub fn memory_runtime::activation_policy::ActivationGateContext::verified_index_gap_state(&self) -> memory_runtime::GapState
+pub fn memory_runtime::activation_policy::ActivationGateContext::with_authority_verified(self, bool) -> Self
+pub fn memory_runtime::activation_policy::ActivationGateContext::with_commit_cursor_authority(self, memory_domain::domain_value_objects::CanonicalCommitCursor, memory_runtime::activation_policy::CommitCursorAuthority) -> Self
+pub fn memory_runtime::activation_policy::ActivationGateContext::with_fenced_memory_id(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn memory_runtime::activation_policy::ActivationGateContext::with_verified_index_gap_state(self, memory_runtime::GapState) -> Self
 impl core::clone::Clone for memory_runtime::activation_policy::ActivationGateContext
 pub fn memory_runtime::activation_policy::ActivationGateContext::clone(&self) -> Self
 impl core::cmp::Eq for memory_runtime::activation_policy::ActivationGateContext
@@ -464,6 +488,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::activation_policy::Activa
 pub unsafe fn memory_runtime::activation_policy::ActivationGateContext::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::activation_policy::ActivationGateContext
 pub fn memory_runtime::activation_policy::ActivationGateContext::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::activation_policy::ActivationGateContext
+pub type memory_runtime::activation_policy::ActivationGateContext::Output = T
 pub struct memory_runtime::activation_policy::ActivationPolicyConfig
 pub memory_runtime::activation_policy::ActivationPolicyConfig::defer_threshold_milli: u16
 pub memory_runtime::activation_policy::ActivationPolicyConfig::max_risk_for_auto_inject_milli: u16
@@ -512,6 +538,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::activation_policy::Activa
 pub unsafe fn memory_runtime::activation_policy::ActivationPolicyConfig::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::activation_policy::ActivationPolicyConfig
 pub fn memory_runtime::activation_policy::ActivationPolicyConfig::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::activation_policy::ActivationPolicyConfig
+pub type memory_runtime::activation_policy::ActivationPolicyConfig::Output = T
 pub struct memory_runtime::activation_policy::ActivationPolicyEngine
 impl memory_runtime::activation_policy::ActivationPolicyEngine
 pub fn memory_runtime::activation_policy::ActivationPolicyEngine::evaluate_batch(&self, &[memory_runtime::activation_policy::ActivationCandidate], &memory_runtime::activation_policy::ActivationGateContext) -> alloc::vec::Vec<memory_runtime::activation_policy::ActivationDecision>
@@ -556,6 +584,9 @@ impl<T> core::clone::CloneToUninit for memory_runtime::activation_policy::Activa
 pub unsafe fn memory_runtime::activation_policy::ActivationPolicyEngine::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::activation_policy::ActivationPolicyEngine
 pub fn memory_runtime::activation_policy::ActivationPolicyEngine::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::activation_policy::ActivationPolicyEngine
+pub type memory_runtime::activation_policy::ActivationPolicyEngine::Output = T
+pub const memory_runtime::activation_policy::MIN_SOURCE_TRUST_FOR_AUTO_INJECT_MILLI: u16
 pub mod memory_runtime::evidence
 pub enum memory_runtime::evidence::CommitEvidenceError
 pub memory_runtime::evidence::CommitEvidenceError::CapabilityDenied
@@ -606,6 +637,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::evidence::CommitEvidenceE
 pub unsafe fn memory_runtime::evidence::CommitEvidenceError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::evidence::CommitEvidenceError
 pub fn memory_runtime::evidence::CommitEvidenceError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::evidence::CommitEvidenceError
+pub type memory_runtime::evidence::CommitEvidenceError::Output = T
 pub enum memory_runtime::evidence::ForgetFenceEvidenceError
 pub memory_runtime::evidence::ForgetFenceEvidenceError::FenceBlocked
 pub memory_runtime::evidence::ForgetFenceEvidenceError::FenceUnavailable
@@ -652,6 +685,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::evidence::ForgetFenceEvid
 pub unsafe fn memory_runtime::evidence::ForgetFenceEvidenceError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::evidence::ForgetFenceEvidenceError
 pub fn memory_runtime::evidence::ForgetFenceEvidenceError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::evidence::ForgetFenceEvidenceError
+pub type memory_runtime::evidence::ForgetFenceEvidenceError::Output = T
 pub struct memory_runtime::evidence::CommitEvidence
 impl memory_runtime::evidence::CommitEvidence
 pub fn memory_runtime::evidence::CommitEvidence::canonical_commit(&self) -> u64
@@ -705,6 +740,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::evidence::CommitEvidence 
 pub unsafe fn memory_runtime::evidence::CommitEvidence::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::evidence::CommitEvidence
 pub fn memory_runtime::evidence::CommitEvidence::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::evidence::CommitEvidence
+pub type memory_runtime::evidence::CommitEvidence::Output = T
 pub struct memory_runtime::evidence::CommitEvidenceReceipt
 pub memory_runtime::evidence::CommitEvidenceReceipt::idempotency_key: alloc::string::String
 pub memory_runtime::evidence::CommitEvidenceReceipt::memory_id: memory_domain::OpaqueId
@@ -748,6 +785,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::evidence::CommitEvidenceR
 pub unsafe fn memory_runtime::evidence::CommitEvidenceReceipt::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::evidence::CommitEvidenceReceipt
 pub fn memory_runtime::evidence::CommitEvidenceReceipt::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::evidence::CommitEvidenceReceipt
+pub type memory_runtime::evidence::CommitEvidenceReceipt::Output = T
 pub struct memory_runtime::evidence::ForgetFenceEvidence
 impl memory_runtime::evidence::ForgetFenceEvidence
 pub fn memory_runtime::evidence::ForgetFenceEvidence::issue(&memory_authorization::forget_fence::ForgetFence, &memory_authorization::AuthorizationResourceRef, memory_authorization::forget_fence::FenceOperation, memory_domain::domain_value_objects::PermissionEpoch, u64) -> core::result::Result<Self, memory_runtime::evidence::ForgetFenceEvidenceError>
@@ -795,6 +834,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::evidence::ForgetFenceEvid
 pub unsafe fn memory_runtime::evidence::ForgetFenceEvidence::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::evidence::ForgetFenceEvidence
 pub fn memory_runtime::evidence::ForgetFenceEvidence::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::evidence::ForgetFenceEvidence
+pub type memory_runtime::evidence::ForgetFenceEvidence::Output = T
 pub mod memory_runtime::evidence_verify
 pub enum memory_runtime::evidence_verify::EvidenceVerificationError
 pub memory_runtime::evidence_verify::EvidenceVerificationError::CommitBehindFence
@@ -807,6 +848,7 @@ pub memory_runtime::evidence_verify::EvidenceVerificationError::MissingField
 pub memory_runtime::evidence_verify::EvidenceVerificationError::OperationMismatch
 pub memory_runtime::evidence_verify::EvidenceVerificationError::PermissionEpochMismatch
 pub memory_runtime::evidence_verify::EvidenceVerificationError::PrincipalMismatch
+pub memory_runtime::evidence_verify::EvidenceVerificationError::ResourceMismatch
 pub memory_runtime::evidence_verify::EvidenceVerificationError::ScopeMismatch
 pub memory_runtime::evidence_verify::EvidenceVerificationError::TenantMismatch
 pub memory_runtime::evidence_verify::EvidenceVerificationError::UnknownField
@@ -849,12 +891,15 @@ impl<T> core::clone::CloneToUninit for memory_runtime::EvidenceVerificationError
 pub unsafe fn memory_runtime::EvidenceVerificationError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::EvidenceVerificationError
 pub fn memory_runtime::EvidenceVerificationError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::EvidenceVerificationError
+pub type memory_runtime::EvidenceVerificationError::Output = T
 pub mod memory_runtime::forget_fence_activation
 pub enum memory_runtime::forget_fence_activation::ActivationDecision
 pub memory_runtime::forget_fence_activation::ActivationDecision::Eligible
 pub memory_runtime::forget_fence_activation::ActivationDecision::RejectedCurrentnessUnknown
 pub memory_runtime::forget_fence_activation::ActivationDecision::RejectedFenceCovered
 pub memory_runtime::forget_fence_activation::ActivationDecision::RejectedGenerationMismatch
+pub memory_runtime::forget_fence_activation::ActivationDecision::RejectedInvalidBinding
 pub memory_runtime::forget_fence_activation::ActivationDecision::RejectedSchemaDefinitionMissing
 impl core::clone::Clone for memory_runtime::forget_fence_activation::ActivationDecision
 pub fn memory_runtime::forget_fence_activation::ActivationDecision::clone(&self) -> Self
@@ -896,8 +941,11 @@ impl<T> core::clone::CloneToUninit for memory_runtime::forget_fence_activation::
 pub unsafe fn memory_runtime::forget_fence_activation::ActivationDecision::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::forget_fence_activation::ActivationDecision
 pub fn memory_runtime::forget_fence_activation::ActivationDecision::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::forget_fence_activation::ActivationDecision
+pub type memory_runtime::forget_fence_activation::ActivationDecision::Output = T
 pub enum memory_runtime::forget_fence_activation::FenceAuthorityState
 pub memory_runtime::forget_fence_activation::FenceAuthorityState::Current(core::option::Option<memory_runtime::forget_fence_activation::ForgetFenceBinding>)
+pub memory_runtime::forget_fence_activation::FenceAuthorityState::Invalid
 pub memory_runtime::forget_fence_activation::FenceAuthorityState::Unknown
 impl core::clone::Clone for memory_runtime::forget_fence_activation::FenceAuthorityState
 pub fn memory_runtime::forget_fence_activation::FenceAuthorityState::clone(&self) -> Self
@@ -938,6 +986,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::forget_fence_activation::
 pub unsafe fn memory_runtime::forget_fence_activation::FenceAuthorityState::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::forget_fence_activation::FenceAuthorityState
 pub fn memory_runtime::forget_fence_activation::FenceAuthorityState::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::forget_fence_activation::FenceAuthorityState
+pub type memory_runtime::forget_fence_activation::FenceAuthorityState::Output = T
 pub struct memory_runtime::forget_fence_activation::ActivationCandidate
 pub memory_runtime::forget_fence_activation::ActivationCandidate::binding: core::option::Option<memory_runtime::forget_fence_activation::ForgetFenceBinding>
 impl core::clone::Clone for memory_runtime::forget_fence_activation::ActivationCandidate
@@ -979,6 +1029,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::forget_fence_activation::
 pub unsafe fn memory_runtime::forget_fence_activation::ActivationCandidate::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::forget_fence_activation::ActivationCandidate
 pub fn memory_runtime::forget_fence_activation::ActivationCandidate::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::forget_fence_activation::ActivationCandidate
+pub type memory_runtime::forget_fence_activation::ActivationCandidate::Output = T
 pub struct memory_runtime::forget_fence_activation::ForgetFenceBinding
 pub memory_runtime::forget_fence_activation::ForgetFenceBinding::generation: memory_domain::domain_value_objects::ForgetFenceGeneration
 pub memory_runtime::forget_fence_activation::ForgetFenceBinding::namespace_key: alloc::string::String
@@ -1024,6 +1076,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::forget_fence_activation::
 pub unsafe fn memory_runtime::forget_fence_activation::ForgetFenceBinding::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::forget_fence_activation::ForgetFenceBinding
 pub fn memory_runtime::forget_fence_activation::ForgetFenceBinding::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::forget_fence_activation::ForgetFenceBinding
+pub type memory_runtime::forget_fence_activation::ForgetFenceBinding::Output = T
 pub struct memory_runtime::forget_fence_activation::SchemaArtifactFacts
 pub memory_runtime::forget_fence_activation::SchemaArtifactFacts::has_forget_fence_currentness_proof: bool
 pub memory_runtime::forget_fence_activation::SchemaArtifactFacts::has_forget_fence_generation: bool
@@ -1067,6 +1121,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::forget_fence_activation::
 pub unsafe fn memory_runtime::forget_fence_activation::SchemaArtifactFacts::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::forget_fence_activation::SchemaArtifactFacts
 pub fn memory_runtime::forget_fence_activation::SchemaArtifactFacts::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::forget_fence_activation::SchemaArtifactFacts
+pub type memory_runtime::forget_fence_activation::SchemaArtifactFacts::Output = T
 pub fn memory_runtime::forget_fence_activation::decide_activation(memory_runtime::forget_fence_activation::SchemaArtifactFacts, &memory_runtime::forget_fence_activation::ActivationCandidate, &memory_runtime::forget_fence_activation::FenceAuthorityState, bool) -> memory_runtime::forget_fence_activation::ActivationDecision
 pub mod memory_runtime::index_healing
 pub enum memory_runtime::index_healing::IndexHealingError
@@ -1128,6 +1184,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::IndexHealingError where T
 pub unsafe fn memory_runtime::IndexHealingError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::IndexHealingError
 pub fn memory_runtime::IndexHealingError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::IndexHealingError
+pub type memory_runtime::IndexHealingError::Output = T
 pub enum memory_runtime::index_healing::IndexHealthState
 pub memory_runtime::index_healing::IndexHealthState::CatchingUp
 pub memory_runtime::index_healing::IndexHealthState::Healthy
@@ -1174,6 +1232,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::IndexHealthState where T:
 pub unsafe fn memory_runtime::IndexHealthState::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::IndexHealthState
 pub fn memory_runtime::IndexHealthState::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::IndexHealthState
+pub type memory_runtime::IndexHealthState::Output = T
 pub struct memory_runtime::index_healing::IndexAuthoritySnapshot
 pub memory_runtime::index_healing::IndexAuthoritySnapshot::commit_cursor: memory_domain::domain_value_objects::CanonicalCommitCursor
 pub memory_runtime::index_healing::IndexAuthoritySnapshot::fenced_memory_ids: alloc::collections::btree::set::BTreeSet<alloc::string::String>
@@ -1218,6 +1278,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::IndexAuthoritySnapshot wh
 pub unsafe fn memory_runtime::IndexAuthoritySnapshot::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::IndexAuthoritySnapshot
 pub fn memory_runtime::IndexAuthoritySnapshot::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::IndexAuthoritySnapshot
+pub type memory_runtime::IndexAuthoritySnapshot::Output = T
 pub struct memory_runtime::index_healing::IndexHealingController
 impl memory_runtime::IndexHealingController
 pub fn memory_runtime::IndexHealingController::atomic_switch(&mut self, &memory_runtime::IndexAuthoritySnapshot) -> core::result::Result<memory_runtime::VerifiedIndexGeneration, memory_runtime::IndexHealingError>
@@ -1270,6 +1332,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::IndexHealingController wh
 pub unsafe fn memory_runtime::IndexHealingController::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::IndexHealingController
 pub fn memory_runtime::IndexHealingController::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::IndexHealingController
+pub type memory_runtime::IndexHealingController::Output = T
 pub struct memory_runtime::index_healing::IndexReplicaProgress
 pub memory_runtime::index_healing::IndexReplicaProgress::applied_fence_cursor: memory_domain::domain_value_objects::ForgetFenceCursor
 pub memory_runtime::index_healing::IndexReplicaProgress::applied_through: memory_domain::domain_value_objects::CanonicalCommitCursor
@@ -1315,6 +1379,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::IndexReplicaProgress wher
 pub unsafe fn memory_runtime::IndexReplicaProgress::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::IndexReplicaProgress
 pub fn memory_runtime::IndexReplicaProgress::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::IndexReplicaProgress
+pub type memory_runtime::IndexReplicaProgress::Output = T
 pub struct memory_runtime::index_healing::ShadowIndexSnapshot
 pub memory_runtime::index_healing::ShadowIndexSnapshot::memory_ids: alloc::collections::btree::set::BTreeSet<alloc::string::String>
 pub memory_runtime::index_healing::ShadowIndexSnapshot::replicas: alloc::vec::Vec<memory_runtime::IndexReplicaProgress>
@@ -1357,6 +1423,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::ShadowIndexSnapshot where
 pub unsafe fn memory_runtime::ShadowIndexSnapshot::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::ShadowIndexSnapshot
 pub fn memory_runtime::ShadowIndexSnapshot::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::ShadowIndexSnapshot
+pub type memory_runtime::ShadowIndexSnapshot::Output = T
 pub mod memory_runtime::lock_arbiter
 pub enum memory_runtime::lock_arbiter::AdmissionDecision
 pub memory_runtime::lock_arbiter::AdmissionDecision::Admitted
@@ -1401,6 +1469,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::lock_arbiter::AdmissionDe
 pub unsafe fn memory_runtime::lock_arbiter::AdmissionDecision::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::lock_arbiter::AdmissionDecision
 pub fn memory_runtime::lock_arbiter::AdmissionDecision::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::lock_arbiter::AdmissionDecision
+pub type memory_runtime::lock_arbiter::AdmissionDecision::Output = T
 pub enum memory_runtime::lock_arbiter::ArbitrationError
 pub memory_runtime::lock_arbiter::ArbitrationError::AdmissionClosed
 pub memory_runtime::lock_arbiter::ArbitrationError::InvalidStateTransition
@@ -1459,6 +1529,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::lock_arbiter::Arbitration
 pub unsafe fn memory_runtime::lock_arbiter::ArbitrationError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::lock_arbiter::ArbitrationError
 pub fn memory_runtime::lock_arbiter::ArbitrationError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::lock_arbiter::ArbitrationError
+pub type memory_runtime::lock_arbiter::ArbitrationError::Output = T
 pub enum memory_runtime::lock_arbiter::ExecutorError
 pub memory_runtime::lock_arbiter::ExecutorError::Broken
 pub memory_runtime::lock_arbiter::ExecutorError::Poisoned
@@ -1503,6 +1575,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::lock_arbiter::ExecutorErr
 pub unsafe fn memory_runtime::lock_arbiter::ExecutorError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::lock_arbiter::ExecutorError
 pub fn memory_runtime::lock_arbiter::ExecutorError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::lock_arbiter::ExecutorError
+pub type memory_runtime::lock_arbiter::ExecutorError::Output = T
 #[repr(u8)] pub enum memory_runtime::lock_arbiter::LockLevel
 pub memory_runtime::lock_arbiter::LockLevel::L0 = 0
 pub memory_runtime::lock_arbiter::LockLevel::L1 = 2
@@ -1553,6 +1627,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::lock_arbiter::LockLevel w
 pub unsafe fn memory_runtime::lock_arbiter::LockLevel::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::lock_arbiter::LockLevel
 pub fn memory_runtime::lock_arbiter::LockLevel::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::lock_arbiter::LockLevel
+pub type memory_runtime::lock_arbiter::LockLevel::Output = T
 pub enum memory_runtime::lock_arbiter::ReclaimReason
 pub memory_runtime::lock_arbiter::ReclaimReason::AdmissionRejectedClosed
 pub memory_runtime::lock_arbiter::ReclaimReason::HandleCloseCrashP012
@@ -1599,6 +1675,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::lock_arbiter::ReclaimReas
 pub unsafe fn memory_runtime::lock_arbiter::ReclaimReason::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::lock_arbiter::ReclaimReason
 pub fn memory_runtime::lock_arbiter::ReclaimReason::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::lock_arbiter::ReclaimReason
+pub type memory_runtime::lock_arbiter::ReclaimReason::Output = T
 pub enum memory_runtime::lock_arbiter::RestoreState
 pub memory_runtime::lock_arbiter::RestoreState::Idle
 pub memory_runtime::lock_arbiter::RestoreState::Replacing
@@ -1644,6 +1722,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::lock_arbiter::RestoreStat
 pub unsafe fn memory_runtime::lock_arbiter::RestoreState::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::lock_arbiter::RestoreState
 pub fn memory_runtime::lock_arbiter::RestoreState::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::lock_arbiter::RestoreState
+pub type memory_runtime::lock_arbiter::RestoreState::Output = T
 pub enum memory_runtime::lock_arbiter::WorkerAdmissionState
 pub memory_runtime::lock_arbiter::WorkerAdmissionState::Admitted
 pub memory_runtime::lock_arbiter::WorkerAdmissionState::Admitted::db_handle_open: bool
@@ -1695,6 +1775,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::lock_arbiter::WorkerAdmis
 pub unsafe fn memory_runtime::lock_arbiter::WorkerAdmissionState::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::lock_arbiter::WorkerAdmissionState
 pub fn memory_runtime::lock_arbiter::WorkerAdmissionState::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::lock_arbiter::WorkerAdmissionState
+pub type memory_runtime::lock_arbiter::WorkerAdmissionState::Output = T
 pub struct memory_runtime::lock_arbiter::AdmissionState
 pub memory_runtime::lock_arbiter::AdmissionState::admission_closed: bool
 pub memory_runtime::lock_arbiter::AdmissionState::open_db_handle_count: usize
@@ -1729,6 +1811,8 @@ impl<T> core::borrow::BorrowMut<T> for memory_runtime::lock_arbiter::AdmissionSt
 pub fn memory_runtime::lock_arbiter::AdmissionState::borrow_mut(&mut self) -> &mut T
 impl<T> core::convert::From<T> for memory_runtime::lock_arbiter::AdmissionState
 pub fn memory_runtime::lock_arbiter::AdmissionState::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::lock_arbiter::AdmissionState
+pub type memory_runtime::lock_arbiter::AdmissionState::Output = T
 pub struct memory_runtime::lock_arbiter::BoundedExecutor<T>
 impl<T> memory_runtime::lock_arbiter::BoundedExecutor<T>
 pub fn memory_runtime::lock_arbiter::BoundedExecutor<T>::is_broken(&self) -> core::result::Result<bool, memory_runtime::lock_arbiter::ExecutorError>
@@ -1761,6 +1845,8 @@ impl<T> core::borrow::BorrowMut<T> for memory_runtime::lock_arbiter::BoundedExec
 pub fn memory_runtime::lock_arbiter::BoundedExecutor<T>::borrow_mut(&mut self) -> &mut T
 impl<T> core::convert::From<T> for memory_runtime::lock_arbiter::BoundedExecutor<T>
 pub fn memory_runtime::lock_arbiter::BoundedExecutor<T>::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::lock_arbiter::BoundedExecutor<T>
+pub type memory_runtime::lock_arbiter::BoundedExecutor<T>::Output = T
 pub struct memory_runtime::lock_arbiter::OrderedLockGuard<'a, T>
 impl<'a, T> memory_runtime::lock_arbiter::OrderedLockGuard<'a, T>
 pub fn memory_runtime::lock_arbiter::OrderedLockGuard<'a, T>::lock(memory_runtime::lock_arbiter::LockLevel, &'a std::sync::poison::mutex::Mutex<T>) -> core::result::Result<Self, memory_runtime::lock_arbiter::ArbitrationError>
@@ -1798,6 +1884,8 @@ impl<T> core::borrow::BorrowMut<T> for memory_runtime::lock_arbiter::OrderedLock
 pub fn memory_runtime::lock_arbiter::OrderedLockGuard<'a, T>::borrow_mut(&mut self) -> &mut T
 impl<T> core::convert::From<T> for memory_runtime::lock_arbiter::OrderedLockGuard<'a, T>
 pub fn memory_runtime::lock_arbiter::OrderedLockGuard<'a, T>::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::lock_arbiter::OrderedLockGuard<'a, T>
+pub type memory_runtime::lock_arbiter::OrderedLockGuard<'a, T>::Output = T
 pub struct memory_runtime::lock_arbiter::WorkerAdmissionCoordinator
 impl memory_runtime::lock_arbiter::WorkerAdmissionCoordinator
 pub fn memory_runtime::lock_arbiter::WorkerAdmissionCoordinator::admit_after_closing_l3_shared(&self, &str) -> core::result::Result<memory_runtime::lock_arbiter::AdmissionDecision, memory_runtime::lock_arbiter::ArbitrationError>
@@ -1834,6 +1922,8 @@ impl<T> core::borrow::BorrowMut<T> for memory_runtime::lock_arbiter::WorkerAdmis
 pub fn memory_runtime::lock_arbiter::WorkerAdmissionCoordinator::borrow_mut(&mut self) -> &mut T
 impl<T> core::convert::From<T> for memory_runtime::lock_arbiter::WorkerAdmissionCoordinator
 pub fn memory_runtime::lock_arbiter::WorkerAdmissionCoordinator::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::lock_arbiter::WorkerAdmissionCoordinator
+pub type memory_runtime::lock_arbiter::WorkerAdmissionCoordinator::Output = T
 pub fn memory_runtime::lock_arbiter::assert_l3_closed_before_admission() -> core::result::Result<(), memory_runtime::lock_arbiter::ArbitrationError>
 pub fn memory_runtime::lock_arbiter::assert_no_l1_held(&'static str) -> core::result::Result<(), memory_runtime::lock_arbiter::ArbitrationError>
 pub fn memory_runtime::lock_arbiter::assert_no_locks_held(&'static str) -> core::result::Result<(), memory_runtime::lock_arbiter::ArbitrationError>
@@ -1881,6 +1971,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::AuthorityKnowledge where 
 pub unsafe fn memory_runtime::AuthorityKnowledge::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::AuthorityKnowledge
 pub fn memory_runtime::AuthorityKnowledge::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::AuthorityKnowledge
+pub type memory_runtime::AuthorityKnowledge::Output = T
 pub enum memory_runtime::verified_read::AuthorityPortError
 pub memory_runtime::verified_read::AuthorityPortError::Invalid
 pub memory_runtime::verified_read::AuthorityPortError::Unavailable
@@ -1925,6 +2017,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::AuthorityPortError where 
 pub unsafe fn memory_runtime::AuthorityPortError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::AuthorityPortError
 pub fn memory_runtime::AuthorityPortError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::AuthorityPortError
+pub type memory_runtime::AuthorityPortError::Output = T
 pub enum memory_runtime::verified_read::AuthorityProviderError
 pub memory_runtime::verified_read::AuthorityProviderError::InvalidSnapshot
 pub memory_runtime::verified_read::AuthorityProviderError::Unavailable
@@ -1969,6 +2063,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::AuthorityProviderError wh
 pub unsafe fn memory_runtime::AuthorityProviderError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::AuthorityProviderError
 pub fn memory_runtime::AuthorityProviderError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::AuthorityProviderError
+pub type memory_runtime::AuthorityProviderError::Output = T
 pub enum memory_runtime::verified_read::GapState
 pub memory_runtime::verified_read::GapState::KnownGap
 pub memory_runtime::verified_read::GapState::KnownNoGap
@@ -2013,6 +2109,54 @@ impl<T> core::clone::CloneToUninit for memory_runtime::GapState where T: core::c
 pub unsafe fn memory_runtime::GapState::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::GapState
 pub fn memory_runtime::GapState::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::GapState
+pub type memory_runtime::GapState::Output = T
+pub enum memory_runtime::verified_read::RestoreFenceState
+pub memory_runtime::verified_read::RestoreFenceState::Clear
+pub memory_runtime::verified_read::RestoreFenceState::RestoreFenced
+pub memory_runtime::verified_read::RestoreFenceState::Unknown
+impl core::clone::Clone for memory_runtime::RestoreFenceState
+pub fn memory_runtime::RestoreFenceState::clone(&self) -> Self
+impl core::cmp::Eq for memory_runtime::RestoreFenceState
+impl core::cmp::PartialEq for memory_runtime::RestoreFenceState
+pub fn memory_runtime::RestoreFenceState::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_runtime::RestoreFenceState
+pub fn memory_runtime::RestoreFenceState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for memory_runtime::RestoreFenceState
+impl core::marker::StructuralPartialEq for memory_runtime::RestoreFenceState
+impl core::marker::Forget for memory_runtime::RestoreFenceState
+impl core::marker::Freeze for memory_runtime::RestoreFenceState
+impl core::marker::Move for memory_runtime::RestoreFenceState
+impl core::marker::Send for memory_runtime::RestoreFenceState
+impl core::marker::Sync for memory_runtime::RestoreFenceState
+impl core::marker::Unpin for memory_runtime::RestoreFenceState
+impl core::marker::UnsafeUnpin for memory_runtime::RestoreFenceState
+impl core::panic::unwind_safe::RefUnwindSafe for memory_runtime::RestoreFenceState
+impl core::panic::unwind_safe::UnwindSafe for memory_runtime::RestoreFenceState
+impl<T, U> core::convert::Into<U> for memory_runtime::RestoreFenceState where U: core::convert::From<T>
+pub fn memory_runtime::RestoreFenceState::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_runtime::RestoreFenceState where U: core::convert::Into<T>
+pub type memory_runtime::RestoreFenceState::Error = never
+pub fn memory_runtime::RestoreFenceState::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_runtime::RestoreFenceState where U: core::convert::TryFrom<T>
+pub type memory_runtime::RestoreFenceState::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_runtime::RestoreFenceState::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_runtime::RestoreFenceState where T: core::clone::Clone
+pub type memory_runtime::RestoreFenceState::Owned = T
+pub fn memory_runtime::RestoreFenceState::clone_into(&self, &mut T)
+pub fn memory_runtime::RestoreFenceState::to_owned(&self) -> T
+impl<T> core::any::Any for memory_runtime::RestoreFenceState where T: 'static + ?core::marker::Sized
+pub fn memory_runtime::RestoreFenceState::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_runtime::RestoreFenceState where T: ?core::marker::Sized
+pub fn memory_runtime::RestoreFenceState::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_runtime::RestoreFenceState where T: ?core::marker::Sized
+pub fn memory_runtime::RestoreFenceState::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_runtime::RestoreFenceState where T: core::clone::Clone
+pub unsafe fn memory_runtime::RestoreFenceState::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_runtime::RestoreFenceState
+pub fn memory_runtime::RestoreFenceState::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::RestoreFenceState
+pub type memory_runtime::RestoreFenceState::Output = T
 pub enum memory_runtime::verified_read::VerifiedReadError
 pub memory_runtime::verified_read::VerifiedReadError::AuthorityProvider(memory_runtime::AuthorityProviderError)
 pub memory_runtime::verified_read::VerifiedReadError::CandidateBeyondCommitCursor
@@ -2041,6 +2185,7 @@ pub memory_runtime::verified_read::VerifiedReadError::MissingFts5Partition
 pub memory_runtime::verified_read::VerifiedReadError::MissingIndexGeneration
 pub memory_runtime::verified_read::VerifiedReadError::MissingPermissionEpoch
 pub memory_runtime::verified_read::VerifiedReadError::MissingPrincipal
+pub memory_runtime::verified_read::VerifiedReadError::MissingRestoreFenceState
 pub memory_runtime::verified_read::VerifiedReadError::MissingScopes
 pub memory_runtime::verified_read::VerifiedReadError::MissingVectorPartition
 pub memory_runtime::verified_read::VerifiedReadError::PartitionCommitBehind
@@ -2053,6 +2198,9 @@ pub memory_runtime::verified_read::VerifiedReadError::PartitionKindMismatch
 pub memory_runtime::verified_read::VerifiedReadError::PartitionPermissionEpochMismatch
 pub memory_runtime::verified_read::VerifiedReadError::PermissionEpochMismatch
 pub memory_runtime::verified_read::VerifiedReadError::PrincipalMismatch
+pub memory_runtime::verified_read::VerifiedReadError::RestoreFenceActive
+pub memory_runtime::verified_read::VerifiedReadError::RestoreFenceMismatch
+pub memory_runtime::verified_read::VerifiedReadError::RestoreFenceUnknown
 pub memory_runtime::verified_read::VerifiedReadError::SamePartitionId
 pub memory_runtime::verified_read::VerifiedReadError::ScopeNotAuthorized
 pub memory_runtime::verified_read::VerifiedReadError::UnknownAuthority
@@ -2097,8 +2245,11 @@ impl<T> core::clone::CloneToUninit for memory_runtime::VerifiedReadError where T
 pub unsafe fn memory_runtime::VerifiedReadError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::VerifiedReadError
 pub fn memory_runtime::VerifiedReadError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::VerifiedReadError
+pub type memory_runtime::VerifiedReadError::Output = T
 pub enum memory_runtime::verified_read::WatermarkConvertError
 pub memory_runtime::verified_read::WatermarkConvertError::DuplicatePartition
+pub memory_runtime::verified_read::WatermarkConvertError::IndexGenerationMismatch
 pub memory_runtime::verified_read::WatermarkConvertError::InvalidPartitionId
 pub memory_runtime::verified_read::WatermarkConvertError::MissingCommitCursor
 pub memory_runtime::verified_read::WatermarkConvertError::MissingFenceCursor
@@ -2149,6 +2300,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::WatermarkConvertError whe
 pub unsafe fn memory_runtime::WatermarkConvertError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::WatermarkConvertError
 pub fn memory_runtime::WatermarkConvertError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::WatermarkConvertError
+pub type memory_runtime::WatermarkConvertError::Output = T
 pub struct memory_runtime::verified_read::AuthorizationSnapshot
 pub memory_runtime::verified_read::AuthorizationSnapshot::permission_epoch: memory_domain::domain_value_objects::PermissionEpoch
 pub memory_runtime::verified_read::AuthorizationSnapshot::scopes: alloc::collections::btree::set::BTreeSet<alloc::string::String>
@@ -2191,6 +2344,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::AuthorizationSnapshot whe
 pub unsafe fn memory_runtime::AuthorizationSnapshot::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::AuthorizationSnapshot
 pub fn memory_runtime::AuthorizationSnapshot::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::AuthorizationSnapshot
+pub type memory_runtime::AuthorizationSnapshot::Output = T
 pub struct memory_runtime::verified_read::DerivedIndexWatermark
 impl memory_runtime::DerivedIndexWatermark
 pub fn memory_runtime::DerivedIndexWatermark::applied_fence_cursor(&self) -> core::option::Option<memory_domain::domain_value_objects::ForgetFenceCursor>
@@ -2239,12 +2394,15 @@ impl<T> core::clone::CloneToUninit for memory_runtime::DerivedIndexWatermark whe
 pub unsafe fn memory_runtime::DerivedIndexWatermark::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::DerivedIndexWatermark
 pub fn memory_runtime::DerivedIndexWatermark::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::DerivedIndexWatermark
+pub type memory_runtime::DerivedIndexWatermark::Output = T
 pub struct memory_runtime::verified_read::IsolationKey
 pub memory_runtime::verified_read::IsolationKey::commit_cursor: memory_domain::domain_value_objects::CanonicalCommitCursor
 pub memory_runtime::verified_read::IsolationKey::fence_cursor: memory_domain::domain_value_objects::ForgetFenceCursor
 pub memory_runtime::verified_read::IsolationKey::index_generation: memory_runtime::VerifiedIndexGeneration
 pub memory_runtime::verified_read::IsolationKey::permission_epoch: memory_domain::domain_value_objects::PermissionEpoch
 pub memory_runtime::verified_read::IsolationKey::principal: memory_runtime::ResolvedPrincipal
+pub memory_runtime::verified_read::IsolationKey::restore_fence_state: memory_runtime::RestoreFenceState
 pub memory_runtime::verified_read::IsolationKey::scopes: alloc::collections::btree::set::BTreeSet<alloc::string::String>
 impl core::clone::Clone for memory_runtime::IsolationKey
 pub fn memory_runtime::IsolationKey::clone(&self) -> Self
@@ -2285,6 +2443,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::IsolationKey where T: cor
 pub unsafe fn memory_runtime::IsolationKey::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::IsolationKey
 pub fn memory_runtime::IsolationKey::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::IsolationKey
+pub type memory_runtime::IsolationKey::Output = T
 pub struct memory_runtime::verified_read::ResolvedPrincipal
 pub memory_runtime::verified_read::ResolvedPrincipal::principal_id: alloc::string::String
 pub memory_runtime::verified_read::ResolvedPrincipal::tenant_id: alloc::string::String
@@ -2335,6 +2495,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::ResolvedPrincipal where T
 pub unsafe fn memory_runtime::ResolvedPrincipal::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::ResolvedPrincipal
 pub fn memory_runtime::ResolvedPrincipal::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::ResolvedPrincipal
+pub type memory_runtime::ResolvedPrincipal::Output = T
 pub struct memory_runtime::verified_read::VerifiedAuthorityStamp
 impl core::clone::Clone for memory_runtime::VerifiedAuthorityStamp
 pub fn memory_runtime::VerifiedAuthorityStamp::clone(&self) -> Self
@@ -2375,6 +2537,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::VerifiedAuthorityStamp wh
 pub unsafe fn memory_runtime::VerifiedAuthorityStamp::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::VerifiedAuthorityStamp
 pub fn memory_runtime::VerifiedAuthorityStamp::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::VerifiedAuthorityStamp
+pub type memory_runtime::VerifiedAuthorityStamp::Output = T
 pub struct memory_runtime::verified_read::VerifiedIndexGeneration(pub u64)
 impl core::clone::Clone for memory_runtime::VerifiedIndexGeneration
 pub fn memory_runtime::VerifiedIndexGeneration::clone(&self) -> Self
@@ -2424,13 +2588,13 @@ impl<T> core::clone::CloneToUninit for memory_runtime::VerifiedIndexGeneration w
 pub unsafe fn memory_runtime::VerifiedIndexGeneration::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::VerifiedIndexGeneration
 pub fn memory_runtime::VerifiedIndexGeneration::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::VerifiedIndexGeneration
+pub type memory_runtime::VerifiedIndexGeneration::Output = T
 pub struct memory_runtime::verified_read::VerifiedReadAuthority
 impl memory_runtime::VerifiedReadAuthority
 pub fn memory_runtime::VerifiedReadAuthority::from_provider<P: memory_runtime::AuthorityProvider + ?core::marker::Sized>(&P, &memory_runtime::VerifiedReadRequest) -> core::result::Result<Self, memory_runtime::VerifiedReadError>
 impl memory_runtime::VerifiedReadAuthority
 pub fn memory_runtime::VerifiedReadAuthority::verify(&memory_authorization::evidence::AuthorizationEvidence, &memory_runtime::evidence::ForgetFenceEvidence, &memory_runtime::evidence::CommitEvidence) -> core::result::Result<Self, memory_runtime::EvidenceVerificationError>
-impl core::clone::Clone for memory_runtime::VerifiedReadAuthority
-pub fn memory_runtime::VerifiedReadAuthority::clone(&self) -> Self
 impl core::cmp::Eq for memory_runtime::VerifiedReadAuthority
 impl core::cmp::PartialEq for memory_runtime::VerifiedReadAuthority
 pub fn memory_runtime::VerifiedReadAuthority::eq(&self, &Self) -> bool
@@ -2454,24 +2618,20 @@ pub fn memory_runtime::VerifiedReadAuthority::try_from(U) -> core::result::Resul
 impl<T, U> core::convert::TryInto<U> for memory_runtime::VerifiedReadAuthority where U: core::convert::TryFrom<T>
 pub type memory_runtime::VerifiedReadAuthority::Error = <U as core::convert::TryFrom<T>>::Error
 pub fn memory_runtime::VerifiedReadAuthority::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
-impl<T> alloc::borrow::ToOwned for memory_runtime::VerifiedReadAuthority where T: core::clone::Clone
-pub type memory_runtime::VerifiedReadAuthority::Owned = T
-pub fn memory_runtime::VerifiedReadAuthority::clone_into(&self, &mut T)
-pub fn memory_runtime::VerifiedReadAuthority::to_owned(&self) -> T
 impl<T> core::any::Any for memory_runtime::VerifiedReadAuthority where T: 'static + ?core::marker::Sized
 pub fn memory_runtime::VerifiedReadAuthority::type_id(&self) -> core::any::TypeId
 impl<T> core::borrow::Borrow<T> for memory_runtime::VerifiedReadAuthority where T: ?core::marker::Sized
 pub fn memory_runtime::VerifiedReadAuthority::borrow(&self) -> &T
 impl<T> core::borrow::BorrowMut<T> for memory_runtime::VerifiedReadAuthority where T: ?core::marker::Sized
 pub fn memory_runtime::VerifiedReadAuthority::borrow_mut(&mut self) -> &mut T
-impl<T> core::clone::CloneToUninit for memory_runtime::VerifiedReadAuthority where T: core::clone::Clone
-pub unsafe fn memory_runtime::VerifiedReadAuthority::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::VerifiedReadAuthority
 pub fn memory_runtime::VerifiedReadAuthority::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::VerifiedReadAuthority
+pub type memory_runtime::VerifiedReadAuthority::Output = T
 pub struct memory_runtime::verified_read::VerifiedReadAuthorityFactory<'a>
 impl<'a> memory_runtime::VerifiedReadAuthorityFactory<'a>
 pub fn memory_runtime::VerifiedReadAuthorityFactory<'a>::build(&self, &memory_runtime::VerifiedReadRequest) -> core::result::Result<memory_runtime::VerifiedReadAuthority, memory_runtime::VerifiedReadError>
-pub fn memory_runtime::VerifiedReadAuthorityFactory<'a>::new(&'a dyn memory_runtime::IdentityResolver, &'a dyn memory_runtime::AuthorizationAuthority, &'a dyn memory_runtime::ForgetFenceAuthority, &'a dyn memory_runtime::CanonicalCommitAuthority, &'a dyn memory_runtime::VerifiedIndexAuthority) -> Self
+pub fn memory_runtime::VerifiedReadAuthorityFactory<'a>::new(&'a dyn memory_runtime::IdentityResolver, &'a dyn memory_runtime::AuthorizationAuthority, &'a dyn memory_runtime::ForgetFenceAuthority, &'a dyn memory_runtime::CanonicalCommitAuthority, &'a dyn memory_runtime::VerifiedIndexAuthority, &'a dyn memory_runtime::RestoreFenceAuthority) -> Self
 impl<'a> core::marker::Forget for memory_runtime::VerifiedReadAuthorityFactory<'a>
 impl<'a> core::marker::Freeze for memory_runtime::VerifiedReadAuthorityFactory<'a>
 impl<'a> core::marker::Move for memory_runtime::VerifiedReadAuthorityFactory<'a>
@@ -2497,6 +2657,8 @@ impl<T> core::borrow::BorrowMut<T> for memory_runtime::VerifiedReadAuthorityFact
 pub fn memory_runtime::VerifiedReadAuthorityFactory<'a>::borrow_mut(&mut self) -> &mut T
 impl<T> core::convert::From<T> for memory_runtime::VerifiedReadAuthorityFactory<'a>
 pub fn memory_runtime::VerifiedReadAuthorityFactory<'a>::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::VerifiedReadAuthorityFactory<'a>
+pub type memory_runtime::VerifiedReadAuthorityFactory<'a>::Output = T
 pub struct memory_runtime::verified_read::VerifiedReadContext
 impl memory_runtime::VerifiedReadContext
 pub fn memory_runtime::VerifiedReadContext::admit_candidates(&self, &[memory_runtime::CandidateRecord]) -> core::result::Result<alloc::vec::Vec<memory_runtime::CandidateRecord>, memory_runtime::VerifiedReadError>
@@ -2504,8 +2666,6 @@ pub fn memory_runtime::VerifiedReadContext::fts5_watermark(&self) -> &memory_run
 pub fn memory_runtime::VerifiedReadContext::isolation_key(&self) -> &memory_runtime::IsolationKey
 pub fn memory_runtime::VerifiedReadContext::vector_watermark(&self) -> &memory_runtime::DerivedIndexWatermark
 pub fn memory_runtime::VerifiedReadContext::verify_with_partitions(&memory_runtime::VerifiedReadRequest, &memory_runtime::VerifiedReadAuthority, &[memory_runtime::DerivedIndexWatermark], (&str, &str), &dyn memory_runtime::TrustedPartitionRegistry) -> core::result::Result<Self, memory_runtime::VerifiedReadError>
-impl core::clone::Clone for memory_runtime::VerifiedReadContext
-pub fn memory_runtime::VerifiedReadContext::clone(&self) -> Self
 impl core::cmp::Eq for memory_runtime::VerifiedReadContext
 impl core::cmp::PartialEq for memory_runtime::VerifiedReadContext
 pub fn memory_runtime::VerifiedReadContext::eq(&self, &Self) -> bool
@@ -2529,29 +2689,27 @@ pub fn memory_runtime::VerifiedReadContext::try_from(U) -> core::result::Result<
 impl<T, U> core::convert::TryInto<U> for memory_runtime::VerifiedReadContext where U: core::convert::TryFrom<T>
 pub type memory_runtime::VerifiedReadContext::Error = <U as core::convert::TryFrom<T>>::Error
 pub fn memory_runtime::VerifiedReadContext::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
-impl<T> alloc::borrow::ToOwned for memory_runtime::VerifiedReadContext where T: core::clone::Clone
-pub type memory_runtime::VerifiedReadContext::Owned = T
-pub fn memory_runtime::VerifiedReadContext::clone_into(&self, &mut T)
-pub fn memory_runtime::VerifiedReadContext::to_owned(&self) -> T
 impl<T> core::any::Any for memory_runtime::VerifiedReadContext where T: 'static + ?core::marker::Sized
 pub fn memory_runtime::VerifiedReadContext::type_id(&self) -> core::any::TypeId
 impl<T> core::borrow::Borrow<T> for memory_runtime::VerifiedReadContext where T: ?core::marker::Sized
 pub fn memory_runtime::VerifiedReadContext::borrow(&self) -> &T
 impl<T> core::borrow::BorrowMut<T> for memory_runtime::VerifiedReadContext where T: ?core::marker::Sized
 pub fn memory_runtime::VerifiedReadContext::borrow_mut(&mut self) -> &mut T
-impl<T> core::clone::CloneToUninit for memory_runtime::VerifiedReadContext where T: core::clone::Clone
-pub unsafe fn memory_runtime::VerifiedReadContext::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::VerifiedReadContext
 pub fn memory_runtime::VerifiedReadContext::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::VerifiedReadContext
+pub type memory_runtime::VerifiedReadContext::Output = T
 pub struct memory_runtime::verified_read::VerifiedReadRequest
 pub memory_runtime::verified_read::VerifiedReadRequest::commit_cursor: memory_domain::domain_value_objects::CanonicalCommitCursor
 pub memory_runtime::verified_read::VerifiedReadRequest::fence_cursor: memory_domain::domain_value_objects::ForgetFenceCursor
 pub memory_runtime::verified_read::VerifiedReadRequest::index_generation: memory_runtime::VerifiedIndexGeneration
 pub memory_runtime::verified_read::VerifiedReadRequest::permission_epoch: memory_domain::domain_value_objects::PermissionEpoch
 pub memory_runtime::verified_read::VerifiedReadRequest::principal: memory_runtime::ResolvedPrincipal
+pub memory_runtime::verified_read::VerifiedReadRequest::restore_fence_state: memory_runtime::RestoreFenceState
 pub memory_runtime::verified_read::VerifiedReadRequest::scopes: alloc::collections::btree::set::BTreeSet<alloc::string::String>
 impl memory_runtime::VerifiedReadRequest
 pub fn memory_runtime::VerifiedReadRequest::new(memory_runtime::ResolvedPrincipal, alloc::collections::btree::set::BTreeSet<alloc::string::String>, memory_domain::domain_value_objects::PermissionEpoch, memory_domain::domain_value_objects::ForgetFenceCursor, memory_domain::domain_value_objects::CanonicalCommitCursor, memory_runtime::VerifiedIndexGeneration) -> Self
+pub fn memory_runtime::VerifiedReadRequest::with_restore_fence_state(self, memory_runtime::RestoreFenceState) -> Self
 impl core::clone::Clone for memory_runtime::VerifiedReadRequest
 pub fn memory_runtime::VerifiedReadRequest::clone(&self) -> Self
 impl core::cmp::Eq for memory_runtime::VerifiedReadRequest
@@ -2591,6 +2749,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::VerifiedReadRequest where
 pub unsafe fn memory_runtime::VerifiedReadRequest::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::VerifiedReadRequest
 pub fn memory_runtime::VerifiedReadRequest::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::VerifiedReadRequest
+pub type memory_runtime::VerifiedReadRequest::Output = T
 pub trait memory_runtime::verified_read::AuthorityProvider: memory_runtime::verified_read::private::Sealed
 pub fn memory_runtime::verified_read::AuthorityProvider::issue_snapshot(&self, &memory_runtime::VerifiedReadRequest) -> core::result::Result<memory_runtime::VerifiedAuthorityStamp, memory_runtime::AuthorityProviderError>
 pub trait memory_runtime::verified_read::AuthorizationAuthority
@@ -2601,6 +2761,8 @@ pub trait memory_runtime::verified_read::ForgetFenceAuthority
 pub fn memory_runtime::verified_read::ForgetFenceAuthority::current_fence(&self, &memory_runtime::ResolvedPrincipal) -> memory_runtime::AuthorityPortResult<memory_domain::domain_value_objects::ForgetFenceCursor>
 pub trait memory_runtime::verified_read::IdentityResolver
 pub fn memory_runtime::verified_read::IdentityResolver::resolve(&self, &memory_runtime::ResolvedPrincipal) -> memory_runtime::AuthorityPortResult<memory_runtime::ResolvedPrincipal>
+pub trait memory_runtime::verified_read::RestoreFenceAuthority
+pub fn memory_runtime::verified_read::RestoreFenceAuthority::restore_fence_state(&self, &memory_runtime::ResolvedPrincipal) -> memory_runtime::AuthorityPortResult<memory_runtime::RestoreFenceState>
 pub trait memory_runtime::verified_read::TrustedPartitionRegistry
 pub fn memory_runtime::verified_read::TrustedPartitionRegistry::kind_for(&self, &str) -> core::option::Option<memory_storage::watermark::IndexPartitionKind>
 pub trait memory_runtime::verified_read::VerifiedIndexAuthority
@@ -2687,6 +2849,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::Isolati
 pub unsafe fn memory_runtime::worker_isolation::IsolationError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::IsolationError
 pub fn memory_runtime::worker_isolation::IsolationError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::IsolationError
+pub type memory_runtime::worker_isolation::IsolationError::Output = T
 pub enum memory_runtime::worker_isolation::IsolationPlatform
 pub memory_runtime::worker_isolation::IsolationPlatform::Linux
 pub memory_runtime::worker_isolation::IsolationPlatform::Windows
@@ -2730,6 +2894,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::Isolati
 pub unsafe fn memory_runtime::worker_isolation::IsolationPlatform::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::IsolationPlatform
 pub fn memory_runtime::worker_isolation::IsolationPlatform::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::IsolationPlatform
+pub type memory_runtime::worker_isolation::IsolationPlatform::Output = T
 pub enum memory_runtime::worker_isolation::LandlockAccess
 pub memory_runtime::worker_isolation::LandlockAccess::IoctlDev
 pub memory_runtime::worker_isolation::LandlockAccess::MakeBlock
@@ -2790,6 +2956,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::Landloc
 pub unsafe fn memory_runtime::worker_isolation::LandlockAccess::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::LandlockAccess
 pub fn memory_runtime::worker_isolation::LandlockAccess::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::LandlockAccess
+pub type memory_runtime::worker_isolation::LandlockAccess::Output = T
 pub enum memory_runtime::worker_isolation::SeccompAction
 pub memory_runtime::worker_isolation::SeccompAction::Errno(u16)
 pub memory_runtime::worker_isolation::SeccompAction::KillProcess
@@ -2833,6 +3001,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::Seccomp
 pub unsafe fn memory_runtime::worker_isolation::SeccompAction::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::SeccompAction
 pub fn memory_runtime::worker_isolation::SeccompAction::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::SeccompAction
+pub type memory_runtime::worker_isolation::SeccompAction::Output = T
 pub struct memory_runtime::worker_isolation::AppContainerSpec
 pub memory_runtime::worker_isolation::AppContainerSpec::enabled: bool
 pub memory_runtime::worker_isolation::AppContainerSpec::registered_sids: alloc::collections::btree::set::BTreeSet<alloc::string::String>
@@ -2877,6 +3047,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::AppCont
 pub unsafe fn memory_runtime::worker_isolation::AppContainerSpec::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::AppContainerSpec
 pub fn memory_runtime::worker_isolation::AppContainerSpec::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::AppContainerSpec
+pub type memory_runtime::worker_isolation::AppContainerSpec::Output = T
 pub struct memory_runtime::worker_isolation::DaclSpec
 pub memory_runtime::worker_isolation::DaclSpec::applied_before_resume: bool
 pub memory_runtime::worker_isolation::DaclSpec::enabled: bool
@@ -2921,6 +3093,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::DaclSpe
 pub unsafe fn memory_runtime::worker_isolation::DaclSpec::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::DaclSpec
 pub fn memory_runtime::worker_isolation::DaclSpec::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::DaclSpec
+pub type memory_runtime::worker_isolation::DaclSpec::Output = T
 pub struct memory_runtime::worker_isolation::HandleInheritanceSpec
 pub memory_runtime::worker_isolation::HandleInheritanceSpec::b_inherit_handles: bool
 pub memory_runtime::worker_isolation::HandleInheritanceSpec::enabled: bool
@@ -2965,6 +3139,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::HandleI
 pub unsafe fn memory_runtime::worker_isolation::HandleInheritanceSpec::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::HandleInheritanceSpec
 pub fn memory_runtime::worker_isolation::HandleInheritanceSpec::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::HandleInheritanceSpec
+pub type memory_runtime::worker_isolation::HandleInheritanceSpec::Output = T
 pub struct memory_runtime::worker_isolation::InheritedHandle
 pub memory_runtime::worker_isolation::InheritedHandle::authorized: bool
 pub memory_runtime::worker_isolation::InheritedHandle::name: alloc::string::String
@@ -3008,11 +3184,14 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::Inherit
 pub unsafe fn memory_runtime::worker_isolation::InheritedHandle::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::InheritedHandle
 pub fn memory_runtime::worker_isolation::InheritedHandle::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::InheritedHandle
+pub type memory_runtime::worker_isolation::InheritedHandle::Output = T
 pub struct memory_runtime::worker_isolation::JobObjectSpec
 pub memory_runtime::worker_isolation::JobObjectSpec::active_process_limit: u32
 pub memory_runtime::worker_isolation::JobObjectSpec::breakaway_allowed: bool
 pub memory_runtime::worker_isolation::JobObjectSpec::enabled: bool
 pub memory_runtime::worker_isolation::JobObjectSpec::kill_on_job_close: bool
+pub memory_runtime::worker_isolation::JobObjectSpec::process_memory_limit_bytes: usize
 impl core::clone::Clone for memory_runtime::worker_isolation::JobObjectSpec
 pub fn memory_runtime::worker_isolation::JobObjectSpec::clone(&self) -> Self
 impl core::cmp::Eq for memory_runtime::worker_isolation::JobObjectSpec
@@ -3052,6 +3231,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::JobObje
 pub unsafe fn memory_runtime::worker_isolation::JobObjectSpec::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::JobObjectSpec
 pub fn memory_runtime::worker_isolation::JobObjectSpec::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::JobObjectSpec
+pub type memory_runtime::worker_isolation::JobObjectSpec::Output = T
 pub struct memory_runtime::worker_isolation::LandlockPolicy
 pub memory_runtime::worker_isolation::LandlockPolicy::enabled: bool
 pub memory_runtime::worker_isolation::LandlockPolicy::handled_access: alloc::collections::btree::set::BTreeSet<memory_runtime::worker_isolation::LandlockAccess>
@@ -3096,6 +3277,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::Landloc
 pub unsafe fn memory_runtime::worker_isolation::LandlockPolicy::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::LandlockPolicy
 pub fn memory_runtime::worker_isolation::LandlockPolicy::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::LandlockPolicy
+pub type memory_runtime::worker_isolation::LandlockPolicy::Output = T
 pub struct memory_runtime::worker_isolation::LandlockRule
 pub memory_runtime::worker_isolation::LandlockRule::allowed_access: alloc::collections::btree::set::BTreeSet<memory_runtime::worker_isolation::LandlockAccess>
 pub memory_runtime::worker_isolation::LandlockRule::beneath_proc_self_fd: bool
@@ -3140,6 +3323,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::Landloc
 pub unsafe fn memory_runtime::worker_isolation::LandlockRule::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::LandlockRule
 pub fn memory_runtime::worker_isolation::LandlockRule::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::LandlockRule
+pub type memory_runtime::worker_isolation::LandlockRule::Output = T
 pub struct memory_runtime::worker_isolation::LaunchIsolationSpec
 pub memory_runtime::worker_isolation::LaunchIsolationSpec::linux: core::option::Option<memory_runtime::worker_isolation::LinuxIsolationSpec>
 pub memory_runtime::worker_isolation::LaunchIsolationSpec::platform: memory_runtime::worker_isolation::IsolationPlatform
@@ -3184,6 +3369,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::LaunchI
 pub unsafe fn memory_runtime::worker_isolation::LaunchIsolationSpec::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::LaunchIsolationSpec
 pub fn memory_runtime::worker_isolation::LaunchIsolationSpec::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::LaunchIsolationSpec
+pub type memory_runtime::worker_isolation::LaunchIsolationSpec::Output = T
 pub struct memory_runtime::worker_isolation::LinuxIsolationSpec
 pub memory_runtime::worker_isolation::LinuxIsolationSpec::dumpable: bool
 pub memory_runtime::worker_isolation::LinuxIsolationSpec::landlock: memory_runtime::worker_isolation::LandlockPolicy
@@ -3230,6 +3417,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::LinuxIs
 pub unsafe fn memory_runtime::worker_isolation::LinuxIsolationSpec::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::LinuxIsolationSpec
 pub fn memory_runtime::worker_isolation::LinuxIsolationSpec::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::LinuxIsolationSpec
+pub type memory_runtime::worker_isolation::LinuxIsolationSpec::Output = T
 pub struct memory_runtime::worker_isolation::MountNamespaceSpec
 pub memory_runtime::worker_isolation::MountNamespaceSpec::clone_newns: bool
 pub memory_runtime::worker_isolation::MountNamespaceSpec::enabled: bool
@@ -3274,6 +3463,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::MountNa
 pub unsafe fn memory_runtime::worker_isolation::MountNamespaceSpec::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::MountNamespaceSpec
 pub fn memory_runtime::worker_isolation::MountNamespaceSpec::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::MountNamespaceSpec
+pub type memory_runtime::worker_isolation::MountNamespaceSpec::Output = T
 pub struct memory_runtime::worker_isolation::PidfdSpec
 pub memory_runtime::worker_isolation::PidfdSpec::enabled: bool
 pub memory_runtime::worker_isolation::PidfdSpec::pid: u32
@@ -3320,6 +3511,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::PidfdSp
 pub unsafe fn memory_runtime::worker_isolation::PidfdSpec::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::PidfdSpec
 pub fn memory_runtime::worker_isolation::PidfdSpec::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::PidfdSpec
+pub type memory_runtime::worker_isolation::PidfdSpec::Output = T
 pub struct memory_runtime::worker_isolation::ProcMountOptions
 pub memory_runtime::worker_isolation::ProcMountOptions::hidepid: u32
 pub memory_runtime::worker_isolation::ProcMountOptions::options: alloc::collections::btree::set::BTreeSet<alloc::string::String>
@@ -3362,6 +3555,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::ProcMou
 pub unsafe fn memory_runtime::worker_isolation::ProcMountOptions::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::ProcMountOptions
 pub fn memory_runtime::worker_isolation::ProcMountOptions::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::ProcMountOptions
+pub type memory_runtime::worker_isolation::ProcMountOptions::Output = T
 pub struct memory_runtime::worker_isolation::SeccompPolicy
 pub memory_runtime::worker_isolation::SeccompPolicy::default_action: memory_runtime::worker_isolation::SeccompAction
 pub memory_runtime::worker_isolation::SeccompPolicy::enabled: bool
@@ -3406,6 +3601,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::Seccomp
 pub unsafe fn memory_runtime::worker_isolation::SeccompPolicy::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::SeccompPolicy
 pub fn memory_runtime::worker_isolation::SeccompPolicy::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::SeccompPolicy
+pub type memory_runtime::worker_isolation::SeccompPolicy::Output = T
 pub struct memory_runtime::worker_isolation::SeccompRule
 pub memory_runtime::worker_isolation::SeccompRule::action: memory_runtime::worker_isolation::SeccompAction
 pub memory_runtime::worker_isolation::SeccompRule::syscall: alloc::string::String
@@ -3448,6 +3645,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::Seccomp
 pub unsafe fn memory_runtime::worker_isolation::SeccompRule::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::SeccompRule
 pub fn memory_runtime::worker_isolation::SeccompRule::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::SeccompRule
+pub type memory_runtime::worker_isolation::SeccompRule::Output = T
 pub struct memory_runtime::worker_isolation::VerifiedIsolationPlan
 pub memory_runtime::worker_isolation::VerifiedIsolationPlan::linux: core::option::Option<memory_runtime::worker_isolation::VerifiedLinuxPlan>
 pub memory_runtime::worker_isolation::VerifiedIsolationPlan::platform: memory_runtime::worker_isolation::IsolationPlatform
@@ -3492,6 +3691,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::Verifie
 pub unsafe fn memory_runtime::worker_isolation::VerifiedIsolationPlan::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::VerifiedIsolationPlan
 pub fn memory_runtime::worker_isolation::VerifiedIsolationPlan::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::VerifiedIsolationPlan
+pub type memory_runtime::worker_isolation::VerifiedIsolationPlan::Output = T
 pub struct memory_runtime::worker_isolation::VerifiedLinuxPlan
 pub memory_runtime::worker_isolation::VerifiedLinuxPlan::landlock: memory_runtime::worker_isolation::LandlockPolicy
 pub memory_runtime::worker_isolation::VerifiedLinuxPlan::mount_namespace: memory_runtime::worker_isolation::MountNamespaceSpec
@@ -3538,6 +3739,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::Verifie
 pub unsafe fn memory_runtime::worker_isolation::VerifiedLinuxPlan::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::VerifiedLinuxPlan
 pub fn memory_runtime::worker_isolation::VerifiedLinuxPlan::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::VerifiedLinuxPlan
+pub type memory_runtime::worker_isolation::VerifiedLinuxPlan::Output = T
 pub struct memory_runtime::worker_isolation::VerifiedWindowsPlan
 pub memory_runtime::worker_isolation::VerifiedWindowsPlan::app_container: memory_runtime::worker_isolation::AppContainerSpec
 pub memory_runtime::worker_isolation::VerifiedWindowsPlan::creation_flags: u32
@@ -3583,6 +3786,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::Verifie
 pub unsafe fn memory_runtime::worker_isolation::VerifiedWindowsPlan::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::VerifiedWindowsPlan
 pub fn memory_runtime::worker_isolation::VerifiedWindowsPlan::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::VerifiedWindowsPlan
+pub type memory_runtime::worker_isolation::VerifiedWindowsPlan::Output = T
 pub struct memory_runtime::worker_isolation::WindowsIsolationSpec
 pub memory_runtime::worker_isolation::WindowsIsolationSpec::app_container: memory_runtime::worker_isolation::AppContainerSpec
 pub memory_runtime::worker_isolation::WindowsIsolationSpec::creation_flags: u32
@@ -3628,9 +3833,14 @@ impl<T> core::clone::CloneToUninit for memory_runtime::worker_isolation::Windows
 pub unsafe fn memory_runtime::worker_isolation::WindowsIsolationSpec::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::worker_isolation::WindowsIsolationSpec
 pub fn memory_runtime::worker_isolation::WindowsIsolationSpec::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::worker_isolation::WindowsIsolationSpec
+pub type memory_runtime::worker_isolation::WindowsIsolationSpec::Output = T
 pub const memory_runtime::worker_isolation::CREATE_SUSPENDED: u32
+pub const memory_runtime::worker_isolation::DEFAULT_WORKER_PROCESS_MEMORY_LIMIT_BYTES: usize
 pub const memory_runtime::worker_isolation::ENOSYS: u16
 pub const memory_runtime::worker_isolation::JOB_OBJECT_LIMIT_ACTIVE_PROCESS: u32
+pub const memory_runtime::worker_isolation::JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32
+pub const memory_runtime::worker_isolation::JOB_OBJECT_LIMIT_PROCESS_MEMORY: u32
 pub const memory_runtime::worker_isolation::PROCESS_DUP_HANDLE: u32
 pub const memory_runtime::worker_isolation::REQUIRED_BLOCKED_SYSCALLS: &[&str]
 pub const memory_runtime::worker_isolation::SECCOMP_RET_ALLOW: u32
@@ -3643,6 +3853,7 @@ pub fn memory_runtime::worker_isolation::apply_dacl_restriction(&mut memory_runt
 pub fn memory_runtime::worker_isolation::construct_handle_inheritance(u64, u64, u64) -> core::result::Result<memory_runtime::worker_isolation::HandleInheritanceSpec, memory_runtime::worker_isolation::IsolationError>
 pub fn memory_runtime::worker_isolation::construct_windows_creation_flags(u32) -> u32
 pub fn memory_runtime::worker_isolation::create_private_mount_namespace() -> core::result::Result<(), memory_runtime::worker_isolation::IsolationError>
+pub fn memory_runtime::worker_isolation::ensure_host_isolation_supported() -> core::result::Result<(), memory_runtime::worker_isolation::IsolationError>
 pub fn memory_runtime::worker_isolation::generate_landlock_policy() -> memory_runtime::worker_isolation::LandlockPolicy
 pub fn memory_runtime::worker_isolation::generate_required_seccomp_policy() -> memory_runtime::worker_isolation::SeccompPolicy
 pub fn memory_runtime::worker_isolation::is_valid_app_container_sid(&str) -> bool
@@ -3661,6 +3872,7 @@ pub memory_runtime::ActivationDecision::Eligible
 pub memory_runtime::ActivationDecision::RejectedCurrentnessUnknown
 pub memory_runtime::ActivationDecision::RejectedFenceCovered
 pub memory_runtime::ActivationDecision::RejectedGenerationMismatch
+pub memory_runtime::ActivationDecision::RejectedInvalidBinding
 pub memory_runtime::ActivationDecision::RejectedSchemaDefinitionMissing
 impl core::clone::Clone for memory_runtime::forget_fence_activation::ActivationDecision
 pub fn memory_runtime::forget_fence_activation::ActivationDecision::clone(&self) -> Self
@@ -3702,6 +3914,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::forget_fence_activation::
 pub unsafe fn memory_runtime::forget_fence_activation::ActivationDecision::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::forget_fence_activation::ActivationDecision
 pub fn memory_runtime::forget_fence_activation::ActivationDecision::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::forget_fence_activation::ActivationDecision
+pub type memory_runtime::forget_fence_activation::ActivationDecision::Output = T
 pub enum memory_runtime::AuthorityKnowledge
 pub memory_runtime::AuthorityKnowledge::Known
 pub memory_runtime::AuthorityKnowledge::Unknown
@@ -3745,6 +3959,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::AuthorityKnowledge where 
 pub unsafe fn memory_runtime::AuthorityKnowledge::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::AuthorityKnowledge
 pub fn memory_runtime::AuthorityKnowledge::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::AuthorityKnowledge
+pub type memory_runtime::AuthorityKnowledge::Output = T
 pub enum memory_runtime::AuthorityPortError
 pub memory_runtime::AuthorityPortError::Invalid
 pub memory_runtime::AuthorityPortError::Unavailable
@@ -3789,6 +4005,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::AuthorityPortError where 
 pub unsafe fn memory_runtime::AuthorityPortError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::AuthorityPortError
 pub fn memory_runtime::AuthorityPortError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::AuthorityPortError
+pub type memory_runtime::AuthorityPortError::Output = T
 pub enum memory_runtime::AuthorityProviderError
 pub memory_runtime::AuthorityProviderError::InvalidSnapshot
 pub memory_runtime::AuthorityProviderError::Unavailable
@@ -3833,6 +4051,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::AuthorityProviderError wh
 pub unsafe fn memory_runtime::AuthorityProviderError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::AuthorityProviderError
 pub fn memory_runtime::AuthorityProviderError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::AuthorityProviderError
+pub type memory_runtime::AuthorityProviderError::Output = T
 pub enum memory_runtime::CommitEvidenceError
 pub memory_runtime::CommitEvidenceError::CapabilityDenied
 pub memory_runtime::CommitEvidenceError::EmptyScope
@@ -3882,6 +4102,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::evidence::CommitEvidenceE
 pub unsafe fn memory_runtime::evidence::CommitEvidenceError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::evidence::CommitEvidenceError
 pub fn memory_runtime::evidence::CommitEvidenceError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::evidence::CommitEvidenceError
+pub type memory_runtime::evidence::CommitEvidenceError::Output = T
 pub enum memory_runtime::EvidenceVerificationError
 pub memory_runtime::EvidenceVerificationError::CommitBehindFence
 pub memory_runtime::EvidenceVerificationError::EpochExpired
@@ -3893,6 +4115,7 @@ pub memory_runtime::EvidenceVerificationError::MissingField
 pub memory_runtime::EvidenceVerificationError::OperationMismatch
 pub memory_runtime::EvidenceVerificationError::PermissionEpochMismatch
 pub memory_runtime::EvidenceVerificationError::PrincipalMismatch
+pub memory_runtime::EvidenceVerificationError::ResourceMismatch
 pub memory_runtime::EvidenceVerificationError::ScopeMismatch
 pub memory_runtime::EvidenceVerificationError::TenantMismatch
 pub memory_runtime::EvidenceVerificationError::UnknownField
@@ -3935,8 +4158,11 @@ impl<T> core::clone::CloneToUninit for memory_runtime::EvidenceVerificationError
 pub unsafe fn memory_runtime::EvidenceVerificationError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::EvidenceVerificationError
 pub fn memory_runtime::EvidenceVerificationError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::EvidenceVerificationError
+pub type memory_runtime::EvidenceVerificationError::Output = T
 pub enum memory_runtime::FenceAuthorityState
 pub memory_runtime::FenceAuthorityState::Current(core::option::Option<memory_runtime::forget_fence_activation::ForgetFenceBinding>)
+pub memory_runtime::FenceAuthorityState::Invalid
 pub memory_runtime::FenceAuthorityState::Unknown
 impl core::clone::Clone for memory_runtime::forget_fence_activation::FenceAuthorityState
 pub fn memory_runtime::forget_fence_activation::FenceAuthorityState::clone(&self) -> Self
@@ -3977,6 +4203,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::forget_fence_activation::
 pub unsafe fn memory_runtime::forget_fence_activation::FenceAuthorityState::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::forget_fence_activation::FenceAuthorityState
 pub fn memory_runtime::forget_fence_activation::FenceAuthorityState::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::forget_fence_activation::FenceAuthorityState
+pub type memory_runtime::forget_fence_activation::FenceAuthorityState::Output = T
 pub enum memory_runtime::ForgetFenceEvidenceError
 pub memory_runtime::ForgetFenceEvidenceError::FenceBlocked
 pub memory_runtime::ForgetFenceEvidenceError::FenceUnavailable
@@ -4023,6 +4251,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::evidence::ForgetFenceEvid
 pub unsafe fn memory_runtime::evidence::ForgetFenceEvidenceError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::evidence::ForgetFenceEvidenceError
 pub fn memory_runtime::evidence::ForgetFenceEvidenceError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::evidence::ForgetFenceEvidenceError
+pub type memory_runtime::evidence::ForgetFenceEvidenceError::Output = T
 pub enum memory_runtime::GapState
 pub memory_runtime::GapState::KnownGap
 pub memory_runtime::GapState::KnownNoGap
@@ -4067,6 +4297,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::GapState where T: core::c
 pub unsafe fn memory_runtime::GapState::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::GapState
 pub fn memory_runtime::GapState::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::GapState
+pub type memory_runtime::GapState::Output = T
 pub enum memory_runtime::IndexHealingError
 pub memory_runtime::IndexHealingError::CommitLag
 pub memory_runtime::IndexHealingError::DuplicatePartition
@@ -4126,6 +4358,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::IndexHealingError where T
 pub unsafe fn memory_runtime::IndexHealingError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::IndexHealingError
 pub fn memory_runtime::IndexHealingError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::IndexHealingError
+pub type memory_runtime::IndexHealingError::Output = T
 pub enum memory_runtime::IndexHealthState
 pub memory_runtime::IndexHealthState::CatchingUp
 pub memory_runtime::IndexHealthState::Healthy
@@ -4172,6 +4406,54 @@ impl<T> core::clone::CloneToUninit for memory_runtime::IndexHealthState where T:
 pub unsafe fn memory_runtime::IndexHealthState::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::IndexHealthState
 pub fn memory_runtime::IndexHealthState::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::IndexHealthState
+pub type memory_runtime::IndexHealthState::Output = T
+pub enum memory_runtime::RestoreFenceState
+pub memory_runtime::RestoreFenceState::Clear
+pub memory_runtime::RestoreFenceState::RestoreFenced
+pub memory_runtime::RestoreFenceState::Unknown
+impl core::clone::Clone for memory_runtime::RestoreFenceState
+pub fn memory_runtime::RestoreFenceState::clone(&self) -> Self
+impl core::cmp::Eq for memory_runtime::RestoreFenceState
+impl core::cmp::PartialEq for memory_runtime::RestoreFenceState
+pub fn memory_runtime::RestoreFenceState::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_runtime::RestoreFenceState
+pub fn memory_runtime::RestoreFenceState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for memory_runtime::RestoreFenceState
+impl core::marker::StructuralPartialEq for memory_runtime::RestoreFenceState
+impl core::marker::Forget for memory_runtime::RestoreFenceState
+impl core::marker::Freeze for memory_runtime::RestoreFenceState
+impl core::marker::Move for memory_runtime::RestoreFenceState
+impl core::marker::Send for memory_runtime::RestoreFenceState
+impl core::marker::Sync for memory_runtime::RestoreFenceState
+impl core::marker::Unpin for memory_runtime::RestoreFenceState
+impl core::marker::UnsafeUnpin for memory_runtime::RestoreFenceState
+impl core::panic::unwind_safe::RefUnwindSafe for memory_runtime::RestoreFenceState
+impl core::panic::unwind_safe::UnwindSafe for memory_runtime::RestoreFenceState
+impl<T, U> core::convert::Into<U> for memory_runtime::RestoreFenceState where U: core::convert::From<T>
+pub fn memory_runtime::RestoreFenceState::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_runtime::RestoreFenceState where U: core::convert::Into<T>
+pub type memory_runtime::RestoreFenceState::Error = never
+pub fn memory_runtime::RestoreFenceState::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_runtime::RestoreFenceState where U: core::convert::TryFrom<T>
+pub type memory_runtime::RestoreFenceState::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_runtime::RestoreFenceState::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_runtime::RestoreFenceState where T: core::clone::Clone
+pub type memory_runtime::RestoreFenceState::Owned = T
+pub fn memory_runtime::RestoreFenceState::clone_into(&self, &mut T)
+pub fn memory_runtime::RestoreFenceState::to_owned(&self) -> T
+impl<T> core::any::Any for memory_runtime::RestoreFenceState where T: 'static + ?core::marker::Sized
+pub fn memory_runtime::RestoreFenceState::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_runtime::RestoreFenceState where T: ?core::marker::Sized
+pub fn memory_runtime::RestoreFenceState::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_runtime::RestoreFenceState where T: ?core::marker::Sized
+pub fn memory_runtime::RestoreFenceState::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_runtime::RestoreFenceState where T: core::clone::Clone
+pub unsafe fn memory_runtime::RestoreFenceState::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_runtime::RestoreFenceState
+pub fn memory_runtime::RestoreFenceState::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::RestoreFenceState
+pub type memory_runtime::RestoreFenceState::Output = T
 pub enum memory_runtime::RuntimeSuppressionError
 pub memory_runtime::RuntimeSuppressionError::AuthorityIndeterminate
 pub memory_runtime::RuntimeSuppressionError::CursorRegression
@@ -4219,6 +4501,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::RuntimeSuppressionError w
 pub unsafe fn memory_runtime::RuntimeSuppressionError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::RuntimeSuppressionError
 pub fn memory_runtime::RuntimeSuppressionError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::RuntimeSuppressionError
+pub type memory_runtime::RuntimeSuppressionError::Output = T
 pub enum memory_runtime::SuppressionAuthorityState
 pub memory_runtime::SuppressionAuthorityState::Current
 pub memory_runtime::SuppressionAuthorityState::Current::active_fence_cursor: memory_domain::domain_value_objects::ForgetFenceCursor
@@ -4264,6 +4548,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::SuppressionAuthorityState
 pub unsafe fn memory_runtime::SuppressionAuthorityState::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::SuppressionAuthorityState
 pub fn memory_runtime::SuppressionAuthorityState::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::SuppressionAuthorityState
+pub type memory_runtime::SuppressionAuthorityState::Output = T
 pub enum memory_runtime::VerifiedReadError
 pub memory_runtime::VerifiedReadError::AuthorityProvider(memory_runtime::AuthorityProviderError)
 pub memory_runtime::VerifiedReadError::CandidateBeyondCommitCursor
@@ -4292,6 +4578,7 @@ pub memory_runtime::VerifiedReadError::MissingFts5Partition
 pub memory_runtime::VerifiedReadError::MissingIndexGeneration
 pub memory_runtime::VerifiedReadError::MissingPermissionEpoch
 pub memory_runtime::VerifiedReadError::MissingPrincipal
+pub memory_runtime::VerifiedReadError::MissingRestoreFenceState
 pub memory_runtime::VerifiedReadError::MissingScopes
 pub memory_runtime::VerifiedReadError::MissingVectorPartition
 pub memory_runtime::VerifiedReadError::PartitionCommitBehind
@@ -4304,6 +4591,9 @@ pub memory_runtime::VerifiedReadError::PartitionKindMismatch
 pub memory_runtime::VerifiedReadError::PartitionPermissionEpochMismatch
 pub memory_runtime::VerifiedReadError::PermissionEpochMismatch
 pub memory_runtime::VerifiedReadError::PrincipalMismatch
+pub memory_runtime::VerifiedReadError::RestoreFenceActive
+pub memory_runtime::VerifiedReadError::RestoreFenceMismatch
+pub memory_runtime::VerifiedReadError::RestoreFenceUnknown
 pub memory_runtime::VerifiedReadError::SamePartitionId
 pub memory_runtime::VerifiedReadError::ScopeNotAuthorized
 pub memory_runtime::VerifiedReadError::UnknownAuthority
@@ -4348,6 +4638,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::VerifiedReadError where T
 pub unsafe fn memory_runtime::VerifiedReadError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::VerifiedReadError
 pub fn memory_runtime::VerifiedReadError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::VerifiedReadError
+pub type memory_runtime::VerifiedReadError::Output = T
 pub enum memory_runtime::VerifiedSuppressionError
 pub memory_runtime::VerifiedSuppressionError::Suppression(memory_runtime::RuntimeSuppressionError)
 pub memory_runtime::VerifiedSuppressionError::VerifiedRead(memory_runtime::VerifiedReadError)
@@ -4390,8 +4682,11 @@ impl<T> core::clone::CloneToUninit for memory_runtime::VerifiedSuppressionError 
 pub unsafe fn memory_runtime::VerifiedSuppressionError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::VerifiedSuppressionError
 pub fn memory_runtime::VerifiedSuppressionError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::VerifiedSuppressionError
+pub type memory_runtime::VerifiedSuppressionError::Output = T
 pub enum memory_runtime::WatermarkConvertError
 pub memory_runtime::WatermarkConvertError::DuplicatePartition
+pub memory_runtime::WatermarkConvertError::IndexGenerationMismatch
 pub memory_runtime::WatermarkConvertError::InvalidPartitionId
 pub memory_runtime::WatermarkConvertError::MissingCommitCursor
 pub memory_runtime::WatermarkConvertError::MissingFenceCursor
@@ -4442,6 +4737,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::WatermarkConvertError whe
 pub unsafe fn memory_runtime::WatermarkConvertError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::WatermarkConvertError
 pub fn memory_runtime::WatermarkConvertError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::WatermarkConvertError
+pub type memory_runtime::WatermarkConvertError::Output = T
 pub struct memory_runtime::ActivationCandidate
 pub memory_runtime::ActivationCandidate::binding: core::option::Option<memory_runtime::forget_fence_activation::ForgetFenceBinding>
 impl core::clone::Clone for memory_runtime::forget_fence_activation::ActivationCandidate
@@ -4483,6 +4780,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::forget_fence_activation::
 pub unsafe fn memory_runtime::forget_fence_activation::ActivationCandidate::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::forget_fence_activation::ActivationCandidate
 pub fn memory_runtime::forget_fence_activation::ActivationCandidate::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::forget_fence_activation::ActivationCandidate
+pub type memory_runtime::forget_fence_activation::ActivationCandidate::Output = T
 pub struct memory_runtime::AuthorizationSnapshot
 pub memory_runtime::AuthorizationSnapshot::permission_epoch: memory_domain::domain_value_objects::PermissionEpoch
 pub memory_runtime::AuthorizationSnapshot::scopes: alloc::collections::btree::set::BTreeSet<alloc::string::String>
@@ -4525,8 +4824,12 @@ impl<T> core::clone::CloneToUninit for memory_runtime::AuthorizationSnapshot whe
 pub unsafe fn memory_runtime::AuthorizationSnapshot::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::AuthorizationSnapshot
 pub fn memory_runtime::AuthorizationSnapshot::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::AuthorizationSnapshot
+pub type memory_runtime::AuthorizationSnapshot::Output = T
 pub struct memory_runtime::CandidateBatch
-pub memory_runtime::CandidateBatch::candidates: alloc::vec::Vec<memory_runtime::CandidateRecord>
+impl memory_runtime::CandidateBatch
+pub fn memory_runtime::CandidateBatch::candidates(&self) -> &[memory_runtime::CandidateRecord]
+pub fn memory_runtime::CandidateBatch::into_candidates(self) -> alloc::vec::Vec<memory_runtime::CandidateRecord>
 impl core::clone::Clone for memory_runtime::CandidateBatch
 pub fn memory_runtime::CandidateBatch::clone(&self) -> Self
 impl core::cmp::Eq for memory_runtime::CandidateBatch
@@ -4566,6 +4869,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::CandidateBatch where T: c
 pub unsafe fn memory_runtime::CandidateBatch::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::CandidateBatch
 pub fn memory_runtime::CandidateBatch::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::CandidateBatch
+pub type memory_runtime::CandidateBatch::Output = T
 pub struct memory_runtime::CandidateRecord
 pub memory_runtime::CandidateRecord::canonical_cursor: memory_domain::domain_value_objects::CanonicalCommitCursor
 pub memory_runtime::CandidateRecord::forget_fence_cursor: core::option::Option<memory_domain::domain_value_objects::ForgetFenceCursor>
@@ -4613,8 +4918,12 @@ impl<T> core::clone::CloneToUninit for memory_runtime::CandidateRecord where T: 
 pub unsafe fn memory_runtime::CandidateRecord::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::CandidateRecord
 pub fn memory_runtime::CandidateRecord::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::CandidateRecord
+pub type memory_runtime::CandidateRecord::Output = T
 pub struct memory_runtime::CheckedBatch
-pub memory_runtime::CheckedBatch::candidates: alloc::vec::Vec<memory_runtime::CandidateRecord>
+impl memory_runtime::CheckedBatch
+pub fn memory_runtime::CheckedBatch::candidates(&self) -> &[memory_runtime::CandidateRecord]
+pub fn memory_runtime::CheckedBatch::into_candidates(self) -> alloc::vec::Vec<memory_runtime::CandidateRecord>
 impl core::clone::Clone for memory_runtime::CheckedBatch
 pub fn memory_runtime::CheckedBatch::clone(&self) -> Self
 impl core::cmp::Eq for memory_runtime::CheckedBatch
@@ -4654,6 +4963,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::CheckedBatch where T: cor
 pub unsafe fn memory_runtime::CheckedBatch::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::CheckedBatch
 pub fn memory_runtime::CheckedBatch::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::CheckedBatch
+pub type memory_runtime::CheckedBatch::Output = T
 pub struct memory_runtime::CommitEvidence
 impl memory_runtime::evidence::CommitEvidence
 pub fn memory_runtime::evidence::CommitEvidence::canonical_commit(&self) -> u64
@@ -4707,6 +5018,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::evidence::CommitEvidence 
 pub unsafe fn memory_runtime::evidence::CommitEvidence::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::evidence::CommitEvidence
 pub fn memory_runtime::evidence::CommitEvidence::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::evidence::CommitEvidence
+pub type memory_runtime::evidence::CommitEvidence::Output = T
 pub struct memory_runtime::DerivedIndexWatermark
 impl memory_runtime::DerivedIndexWatermark
 pub fn memory_runtime::DerivedIndexWatermark::applied_fence_cursor(&self) -> core::option::Option<memory_domain::domain_value_objects::ForgetFenceCursor>
@@ -4755,6 +5068,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::DerivedIndexWatermark whe
 pub unsafe fn memory_runtime::DerivedIndexWatermark::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::DerivedIndexWatermark
 pub fn memory_runtime::DerivedIndexWatermark::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::DerivedIndexWatermark
+pub type memory_runtime::DerivedIndexWatermark::Output = T
 pub struct memory_runtime::ForgetFenceBinding
 pub memory_runtime::ForgetFenceBinding::generation: memory_domain::domain_value_objects::ForgetFenceGeneration
 pub memory_runtime::ForgetFenceBinding::namespace_key: alloc::string::String
@@ -4800,6 +5115,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::forget_fence_activation::
 pub unsafe fn memory_runtime::forget_fence_activation::ForgetFenceBinding::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::forget_fence_activation::ForgetFenceBinding
 pub fn memory_runtime::forget_fence_activation::ForgetFenceBinding::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::forget_fence_activation::ForgetFenceBinding
+pub type memory_runtime::forget_fence_activation::ForgetFenceBinding::Output = T
 pub struct memory_runtime::ForgetFenceEvidence
 impl memory_runtime::evidence::ForgetFenceEvidence
 pub fn memory_runtime::evidence::ForgetFenceEvidence::issue(&memory_authorization::forget_fence::ForgetFence, &memory_authorization::AuthorizationResourceRef, memory_authorization::forget_fence::FenceOperation, memory_domain::domain_value_objects::PermissionEpoch, u64) -> core::result::Result<Self, memory_runtime::evidence::ForgetFenceEvidenceError>
@@ -4847,6 +5164,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::evidence::ForgetFenceEvid
 pub unsafe fn memory_runtime::evidence::ForgetFenceEvidence::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::evidence::ForgetFenceEvidence
 pub fn memory_runtime::evidence::ForgetFenceEvidence::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::evidence::ForgetFenceEvidence
+pub type memory_runtime::evidence::ForgetFenceEvidence::Output = T
 pub struct memory_runtime::IndexAuthoritySnapshot
 pub memory_runtime::IndexAuthoritySnapshot::commit_cursor: memory_domain::domain_value_objects::CanonicalCommitCursor
 pub memory_runtime::IndexAuthoritySnapshot::fenced_memory_ids: alloc::collections::btree::set::BTreeSet<alloc::string::String>
@@ -4891,6 +5210,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::IndexAuthoritySnapshot wh
 pub unsafe fn memory_runtime::IndexAuthoritySnapshot::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::IndexAuthoritySnapshot
 pub fn memory_runtime::IndexAuthoritySnapshot::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::IndexAuthoritySnapshot
+pub type memory_runtime::IndexAuthoritySnapshot::Output = T
 pub struct memory_runtime::IndexHealingController
 impl memory_runtime::IndexHealingController
 pub fn memory_runtime::IndexHealingController::atomic_switch(&mut self, &memory_runtime::IndexAuthoritySnapshot) -> core::result::Result<memory_runtime::VerifiedIndexGeneration, memory_runtime::IndexHealingError>
@@ -4943,6 +5264,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::IndexHealingController wh
 pub unsafe fn memory_runtime::IndexHealingController::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::IndexHealingController
 pub fn memory_runtime::IndexHealingController::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::IndexHealingController
+pub type memory_runtime::IndexHealingController::Output = T
 pub struct memory_runtime::IndexReplicaProgress
 pub memory_runtime::IndexReplicaProgress::applied_fence_cursor: memory_domain::domain_value_objects::ForgetFenceCursor
 pub memory_runtime::IndexReplicaProgress::applied_through: memory_domain::domain_value_objects::CanonicalCommitCursor
@@ -4988,12 +5311,15 @@ impl<T> core::clone::CloneToUninit for memory_runtime::IndexReplicaProgress wher
 pub unsafe fn memory_runtime::IndexReplicaProgress::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::IndexReplicaProgress
 pub fn memory_runtime::IndexReplicaProgress::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::IndexReplicaProgress
+pub type memory_runtime::IndexReplicaProgress::Output = T
 pub struct memory_runtime::IsolationKey
 pub memory_runtime::IsolationKey::commit_cursor: memory_domain::domain_value_objects::CanonicalCommitCursor
 pub memory_runtime::IsolationKey::fence_cursor: memory_domain::domain_value_objects::ForgetFenceCursor
 pub memory_runtime::IsolationKey::index_generation: memory_runtime::VerifiedIndexGeneration
 pub memory_runtime::IsolationKey::permission_epoch: memory_domain::domain_value_objects::PermissionEpoch
 pub memory_runtime::IsolationKey::principal: memory_runtime::ResolvedPrincipal
+pub memory_runtime::IsolationKey::restore_fence_state: memory_runtime::RestoreFenceState
 pub memory_runtime::IsolationKey::scopes: alloc::collections::btree::set::BTreeSet<alloc::string::String>
 impl core::clone::Clone for memory_runtime::IsolationKey
 pub fn memory_runtime::IsolationKey::clone(&self) -> Self
@@ -5034,6 +5360,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::IsolationKey where T: cor
 pub unsafe fn memory_runtime::IsolationKey::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::IsolationKey
 pub fn memory_runtime::IsolationKey::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::IsolationKey
+pub type memory_runtime::IsolationKey::Output = T
 pub struct memory_runtime::ResolvedPrincipal
 pub memory_runtime::ResolvedPrincipal::principal_id: alloc::string::String
 pub memory_runtime::ResolvedPrincipal::tenant_id: alloc::string::String
@@ -5084,6 +5412,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::ResolvedPrincipal where T
 pub unsafe fn memory_runtime::ResolvedPrincipal::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::ResolvedPrincipal
 pub fn memory_runtime::ResolvedPrincipal::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::ResolvedPrincipal
+pub type memory_runtime::ResolvedPrincipal::Output = T
 pub struct memory_runtime::RetrievalScopeFilter
 pub memory_runtime::RetrievalScopeFilter::principal_id: alloc::string::String
 pub memory_runtime::RetrievalScopeFilter::required_cursor: memory_domain::domain_value_objects::CanonicalCommitCursor
@@ -5127,6 +5457,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::RetrievalScopeFilter wher
 pub unsafe fn memory_runtime::RetrievalScopeFilter::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::RetrievalScopeFilter
 pub fn memory_runtime::RetrievalScopeFilter::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::RetrievalScopeFilter
+pub type memory_runtime::RetrievalScopeFilter::Output = T
 pub struct memory_runtime::SchemaArtifactFacts
 pub memory_runtime::SchemaArtifactFacts::has_forget_fence_currentness_proof: bool
 pub memory_runtime::SchemaArtifactFacts::has_forget_fence_generation: bool
@@ -5170,6 +5502,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::forget_fence_activation::
 pub unsafe fn memory_runtime::forget_fence_activation::SchemaArtifactFacts::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::forget_fence_activation::SchemaArtifactFacts
 pub fn memory_runtime::forget_fence_activation::SchemaArtifactFacts::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::forget_fence_activation::SchemaArtifactFacts
+pub type memory_runtime::forget_fence_activation::SchemaArtifactFacts::Output = T
 pub struct memory_runtime::ShadowIndexSnapshot
 pub memory_runtime::ShadowIndexSnapshot::memory_ids: alloc::collections::btree::set::BTreeSet<alloc::string::String>
 pub memory_runtime::ShadowIndexSnapshot::replicas: alloc::vec::Vec<memory_runtime::IndexReplicaProgress>
@@ -5212,9 +5546,13 @@ impl<T> core::clone::CloneToUninit for memory_runtime::ShadowIndexSnapshot where
 pub unsafe fn memory_runtime::ShadowIndexSnapshot::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::ShadowIndexSnapshot
 pub fn memory_runtime::ShadowIndexSnapshot::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::ShadowIndexSnapshot
+pub type memory_runtime::ShadowIndexSnapshot::Output = T
 pub struct memory_runtime::SuppressionCheckpoint
-pub memory_runtime::SuppressionCheckpoint::observed_fence_cursor: core::option::Option<memory_domain::domain_value_objects::ForgetFenceCursor>
-pub memory_runtime::SuppressionCheckpoint::suppressed_memory_ids: alloc::collections::btree::set::BTreeSet<alloc::string::String>
+impl memory_runtime::SuppressionCheckpoint
+pub fn memory_runtime::SuppressionCheckpoint::new() -> Self
+pub fn memory_runtime::SuppressionCheckpoint::observed_fence_cursor(&self) -> core::option::Option<memory_domain::domain_value_objects::ForgetFenceCursor>
+pub fn memory_runtime::SuppressionCheckpoint::suppressed_memory_ids(&self) -> &alloc::collections::btree::set::BTreeSet<alloc::string::String>
 impl core::clone::Clone for memory_runtime::SuppressionCheckpoint
 pub fn memory_runtime::SuppressionCheckpoint::clone(&self) -> Self
 impl core::cmp::Eq for memory_runtime::SuppressionCheckpoint
@@ -5256,6 +5594,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::SuppressionCheckpoint whe
 pub unsafe fn memory_runtime::SuppressionCheckpoint::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::SuppressionCheckpoint
 pub fn memory_runtime::SuppressionCheckpoint::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::SuppressionCheckpoint
+pub type memory_runtime::SuppressionCheckpoint::Output = T
 pub struct memory_runtime::VerifiedAuthorityStamp
 impl core::clone::Clone for memory_runtime::VerifiedAuthorityStamp
 pub fn memory_runtime::VerifiedAuthorityStamp::clone(&self) -> Self
@@ -5296,6 +5636,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::VerifiedAuthorityStamp wh
 pub unsafe fn memory_runtime::VerifiedAuthorityStamp::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::VerifiedAuthorityStamp
 pub fn memory_runtime::VerifiedAuthorityStamp::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::VerifiedAuthorityStamp
+pub type memory_runtime::VerifiedAuthorityStamp::Output = T
 pub struct memory_runtime::VerifiedIndexGeneration(pub u64)
 impl core::clone::Clone for memory_runtime::VerifiedIndexGeneration
 pub fn memory_runtime::VerifiedIndexGeneration::clone(&self) -> Self
@@ -5345,13 +5687,13 @@ impl<T> core::clone::CloneToUninit for memory_runtime::VerifiedIndexGeneration w
 pub unsafe fn memory_runtime::VerifiedIndexGeneration::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::VerifiedIndexGeneration
 pub fn memory_runtime::VerifiedIndexGeneration::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::VerifiedIndexGeneration
+pub type memory_runtime::VerifiedIndexGeneration::Output = T
 pub struct memory_runtime::VerifiedReadAuthority
 impl memory_runtime::VerifiedReadAuthority
 pub fn memory_runtime::VerifiedReadAuthority::from_provider<P: memory_runtime::AuthorityProvider + ?core::marker::Sized>(&P, &memory_runtime::VerifiedReadRequest) -> core::result::Result<Self, memory_runtime::VerifiedReadError>
 impl memory_runtime::VerifiedReadAuthority
 pub fn memory_runtime::VerifiedReadAuthority::verify(&memory_authorization::evidence::AuthorizationEvidence, &memory_runtime::evidence::ForgetFenceEvidence, &memory_runtime::evidence::CommitEvidence) -> core::result::Result<Self, memory_runtime::EvidenceVerificationError>
-impl core::clone::Clone for memory_runtime::VerifiedReadAuthority
-pub fn memory_runtime::VerifiedReadAuthority::clone(&self) -> Self
 impl core::cmp::Eq for memory_runtime::VerifiedReadAuthority
 impl core::cmp::PartialEq for memory_runtime::VerifiedReadAuthority
 pub fn memory_runtime::VerifiedReadAuthority::eq(&self, &Self) -> bool
@@ -5375,24 +5717,20 @@ pub fn memory_runtime::VerifiedReadAuthority::try_from(U) -> core::result::Resul
 impl<T, U> core::convert::TryInto<U> for memory_runtime::VerifiedReadAuthority where U: core::convert::TryFrom<T>
 pub type memory_runtime::VerifiedReadAuthority::Error = <U as core::convert::TryFrom<T>>::Error
 pub fn memory_runtime::VerifiedReadAuthority::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
-impl<T> alloc::borrow::ToOwned for memory_runtime::VerifiedReadAuthority where T: core::clone::Clone
-pub type memory_runtime::VerifiedReadAuthority::Owned = T
-pub fn memory_runtime::VerifiedReadAuthority::clone_into(&self, &mut T)
-pub fn memory_runtime::VerifiedReadAuthority::to_owned(&self) -> T
 impl<T> core::any::Any for memory_runtime::VerifiedReadAuthority where T: 'static + ?core::marker::Sized
 pub fn memory_runtime::VerifiedReadAuthority::type_id(&self) -> core::any::TypeId
 impl<T> core::borrow::Borrow<T> for memory_runtime::VerifiedReadAuthority where T: ?core::marker::Sized
 pub fn memory_runtime::VerifiedReadAuthority::borrow(&self) -> &T
 impl<T> core::borrow::BorrowMut<T> for memory_runtime::VerifiedReadAuthority where T: ?core::marker::Sized
 pub fn memory_runtime::VerifiedReadAuthority::borrow_mut(&mut self) -> &mut T
-impl<T> core::clone::CloneToUninit for memory_runtime::VerifiedReadAuthority where T: core::clone::Clone
-pub unsafe fn memory_runtime::VerifiedReadAuthority::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::VerifiedReadAuthority
 pub fn memory_runtime::VerifiedReadAuthority::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::VerifiedReadAuthority
+pub type memory_runtime::VerifiedReadAuthority::Output = T
 pub struct memory_runtime::VerifiedReadAuthorityFactory<'a>
 impl<'a> memory_runtime::VerifiedReadAuthorityFactory<'a>
 pub fn memory_runtime::VerifiedReadAuthorityFactory<'a>::build(&self, &memory_runtime::VerifiedReadRequest) -> core::result::Result<memory_runtime::VerifiedReadAuthority, memory_runtime::VerifiedReadError>
-pub fn memory_runtime::VerifiedReadAuthorityFactory<'a>::new(&'a dyn memory_runtime::IdentityResolver, &'a dyn memory_runtime::AuthorizationAuthority, &'a dyn memory_runtime::ForgetFenceAuthority, &'a dyn memory_runtime::CanonicalCommitAuthority, &'a dyn memory_runtime::VerifiedIndexAuthority) -> Self
+pub fn memory_runtime::VerifiedReadAuthorityFactory<'a>::new(&'a dyn memory_runtime::IdentityResolver, &'a dyn memory_runtime::AuthorizationAuthority, &'a dyn memory_runtime::ForgetFenceAuthority, &'a dyn memory_runtime::CanonicalCommitAuthority, &'a dyn memory_runtime::VerifiedIndexAuthority, &'a dyn memory_runtime::RestoreFenceAuthority) -> Self
 impl<'a> core::marker::Forget for memory_runtime::VerifiedReadAuthorityFactory<'a>
 impl<'a> core::marker::Freeze for memory_runtime::VerifiedReadAuthorityFactory<'a>
 impl<'a> core::marker::Move for memory_runtime::VerifiedReadAuthorityFactory<'a>
@@ -5418,6 +5756,8 @@ impl<T> core::borrow::BorrowMut<T> for memory_runtime::VerifiedReadAuthorityFact
 pub fn memory_runtime::VerifiedReadAuthorityFactory<'a>::borrow_mut(&mut self) -> &mut T
 impl<T> core::convert::From<T> for memory_runtime::VerifiedReadAuthorityFactory<'a>
 pub fn memory_runtime::VerifiedReadAuthorityFactory<'a>::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::VerifiedReadAuthorityFactory<'a>
+pub type memory_runtime::VerifiedReadAuthorityFactory<'a>::Output = T
 pub struct memory_runtime::VerifiedReadContext
 impl memory_runtime::VerifiedReadContext
 pub fn memory_runtime::VerifiedReadContext::admit_candidates(&self, &[memory_runtime::CandidateRecord]) -> core::result::Result<alloc::vec::Vec<memory_runtime::CandidateRecord>, memory_runtime::VerifiedReadError>
@@ -5425,8 +5765,6 @@ pub fn memory_runtime::VerifiedReadContext::fts5_watermark(&self) -> &memory_run
 pub fn memory_runtime::VerifiedReadContext::isolation_key(&self) -> &memory_runtime::IsolationKey
 pub fn memory_runtime::VerifiedReadContext::vector_watermark(&self) -> &memory_runtime::DerivedIndexWatermark
 pub fn memory_runtime::VerifiedReadContext::verify_with_partitions(&memory_runtime::VerifiedReadRequest, &memory_runtime::VerifiedReadAuthority, &[memory_runtime::DerivedIndexWatermark], (&str, &str), &dyn memory_runtime::TrustedPartitionRegistry) -> core::result::Result<Self, memory_runtime::VerifiedReadError>
-impl core::clone::Clone for memory_runtime::VerifiedReadContext
-pub fn memory_runtime::VerifiedReadContext::clone(&self) -> Self
 impl core::cmp::Eq for memory_runtime::VerifiedReadContext
 impl core::cmp::PartialEq for memory_runtime::VerifiedReadContext
 pub fn memory_runtime::VerifiedReadContext::eq(&self, &Self) -> bool
@@ -5450,29 +5788,27 @@ pub fn memory_runtime::VerifiedReadContext::try_from(U) -> core::result::Result<
 impl<T, U> core::convert::TryInto<U> for memory_runtime::VerifiedReadContext where U: core::convert::TryFrom<T>
 pub type memory_runtime::VerifiedReadContext::Error = <U as core::convert::TryFrom<T>>::Error
 pub fn memory_runtime::VerifiedReadContext::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
-impl<T> alloc::borrow::ToOwned for memory_runtime::VerifiedReadContext where T: core::clone::Clone
-pub type memory_runtime::VerifiedReadContext::Owned = T
-pub fn memory_runtime::VerifiedReadContext::clone_into(&self, &mut T)
-pub fn memory_runtime::VerifiedReadContext::to_owned(&self) -> T
 impl<T> core::any::Any for memory_runtime::VerifiedReadContext where T: 'static + ?core::marker::Sized
 pub fn memory_runtime::VerifiedReadContext::type_id(&self) -> core::any::TypeId
 impl<T> core::borrow::Borrow<T> for memory_runtime::VerifiedReadContext where T: ?core::marker::Sized
 pub fn memory_runtime::VerifiedReadContext::borrow(&self) -> &T
 impl<T> core::borrow::BorrowMut<T> for memory_runtime::VerifiedReadContext where T: ?core::marker::Sized
 pub fn memory_runtime::VerifiedReadContext::borrow_mut(&mut self) -> &mut T
-impl<T> core::clone::CloneToUninit for memory_runtime::VerifiedReadContext where T: core::clone::Clone
-pub unsafe fn memory_runtime::VerifiedReadContext::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::VerifiedReadContext
 pub fn memory_runtime::VerifiedReadContext::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::VerifiedReadContext
+pub type memory_runtime::VerifiedReadContext::Output = T
 pub struct memory_runtime::VerifiedReadRequest
 pub memory_runtime::VerifiedReadRequest::commit_cursor: memory_domain::domain_value_objects::CanonicalCommitCursor
 pub memory_runtime::VerifiedReadRequest::fence_cursor: memory_domain::domain_value_objects::ForgetFenceCursor
 pub memory_runtime::VerifiedReadRequest::index_generation: memory_runtime::VerifiedIndexGeneration
 pub memory_runtime::VerifiedReadRequest::permission_epoch: memory_domain::domain_value_objects::PermissionEpoch
 pub memory_runtime::VerifiedReadRequest::principal: memory_runtime::ResolvedPrincipal
+pub memory_runtime::VerifiedReadRequest::restore_fence_state: memory_runtime::RestoreFenceState
 pub memory_runtime::VerifiedReadRequest::scopes: alloc::collections::btree::set::BTreeSet<alloc::string::String>
 impl memory_runtime::VerifiedReadRequest
 pub fn memory_runtime::VerifiedReadRequest::new(memory_runtime::ResolvedPrincipal, alloc::collections::btree::set::BTreeSet<alloc::string::String>, memory_domain::domain_value_objects::PermissionEpoch, memory_domain::domain_value_objects::ForgetFenceCursor, memory_domain::domain_value_objects::CanonicalCommitCursor, memory_runtime::VerifiedIndexGeneration) -> Self
+pub fn memory_runtime::VerifiedReadRequest::with_restore_fence_state(self, memory_runtime::RestoreFenceState) -> Self
 impl core::clone::Clone for memory_runtime::VerifiedReadRequest
 pub fn memory_runtime::VerifiedReadRequest::clone(&self) -> Self
 impl core::cmp::Eq for memory_runtime::VerifiedReadRequest
@@ -5512,6 +5848,8 @@ impl<T> core::clone::CloneToUninit for memory_runtime::VerifiedReadRequest where
 pub unsafe fn memory_runtime::VerifiedReadRequest::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_runtime::VerifiedReadRequest
 pub fn memory_runtime::VerifiedReadRequest::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_runtime::VerifiedReadRequest
+pub type memory_runtime::VerifiedReadRequest::Output = T
 pub trait memory_runtime::AuthorityProvider: memory_runtime::verified_read::private::Sealed
 pub fn memory_runtime::AuthorityProvider::issue_snapshot(&self, &memory_runtime::VerifiedReadRequest) -> core::result::Result<memory_runtime::VerifiedAuthorityStamp, memory_runtime::AuthorityProviderError>
 pub trait memory_runtime::AuthorizationAuthority
@@ -5522,6 +5860,8 @@ pub trait memory_runtime::ForgetFenceAuthority
 pub fn memory_runtime::ForgetFenceAuthority::current_fence(&self, &memory_runtime::ResolvedPrincipal) -> memory_runtime::AuthorityPortResult<memory_domain::domain_value_objects::ForgetFenceCursor>
 pub trait memory_runtime::IdentityResolver
 pub fn memory_runtime::IdentityResolver::resolve(&self, &memory_runtime::ResolvedPrincipal) -> memory_runtime::AuthorityPortResult<memory_runtime::ResolvedPrincipal>
+pub trait memory_runtime::RestoreFenceAuthority
+pub fn memory_runtime::RestoreFenceAuthority::restore_fence_state(&self, &memory_runtime::ResolvedPrincipal) -> memory_runtime::AuthorityPortResult<memory_runtime::RestoreFenceState>
 pub trait memory_runtime::TrustedPartitionRegistry
 pub fn memory_runtime::TrustedPartitionRegistry::kind_for(&self, &str) -> core::option::Option<memory_storage::watermark::IndexPartitionKind>
 pub trait memory_runtime::VerifiedIndexAuthority
