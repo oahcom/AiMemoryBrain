@@ -1,0 +1,127 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{sync_channel, SyncSender, TrySendError};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+
+use crate::error::{GateError, GateResult, GateSubReason};
+
+type Job = Box<dyn FnOnce() + Send + 'static>;
+
+struct ActiveGuard {
+    active: Arc<AtomicUsize>,
+}
+
+impl Drop for ActiveGuard {
+    fn drop(&mut self) {
+        self.active.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+pub struct WorkerPool {
+    sender: Mutex<Option<SyncSender<Job>>>,
+    workers: Mutex<Vec<JoinHandle<()>>>,
+    active: Arc<AtomicUsize>,
+}
+
+impl WorkerPool {
+    pub fn new(num_workers: usize, queue_cap: usize) -> Self {
+        let count = num_workers.max(1);
+        let (tx, rx) = sync_channel::<Job>(queue_cap.max(1));
+        let rx = Arc::new(Mutex::new(rx));
+        let active = Arc::new(AtomicUsize::new(0));
+        let mut workers = Vec::with_capacity(count);
+        for _ in 0..count {
+            let rx_c = Arc::clone(&rx);
+            let active_c = Arc::clone(&active);
+            let handle = thread::spawn(move || {
+                active_c.fetch_add(1, Ordering::AcqRel);
+                let _guard = ActiveGuard { active: active_c };
+                loop {
+                    let job = {
+                        let Ok(guard) = rx_c.lock() else {
+                            break;
+                        };
+                        guard.recv()
+                    };
+                    match job {
+                        Ok(f) => f(),
+                        Err(_) => break,
+                    }
+                }
+            });
+            workers.push(handle);
+        }
+        Self {
+            sender: Mutex::new(Some(tx)),
+            workers: Mutex::new(workers),
+            active,
+        }
+    }
+
+    pub fn try_execute<F, R>(&self, f: F) -> GateResult<R>
+    where
+        F: FnOnce() -> GateResult<R> + Send + 'static,
+        R: Send + 'static,
+    {
+        let (res_tx, res_rx) = sync_channel(1);
+        let job: Job = Box::new(move || {
+            let _ = res_tx.send(f());
+        });
+        let send_res = {
+            let guard = self.sender.lock().map_err(|_| {
+                GateError::new(
+                    GateSubReason::ConcurrentStateConflict,
+                    "pool sender poisoned",
+                )
+            })?;
+            let Some(tx) = guard.as_ref() else {
+                return Err(GateError::new(
+                    GateSubReason::BackendUnavailable,
+                    "worker pool shut down",
+                ));
+            };
+            tx.try_send(job)
+        };
+        match send_res {
+            Ok(()) => {}
+            Err(TrySendError::Full(_)) => {
+                return Err(GateError::new(
+                    GateSubReason::BusyFallback,
+                    "pool queue full",
+                ));
+            }
+            Err(TrySendError::Disconnected(_)) => {
+                return Err(GateError::new(
+                    GateSubReason::BackendUnavailable,
+                    "pool disconnected",
+                ));
+            }
+        }
+        res_rx
+            .recv()
+            .map_err(|_| GateError::new(GateSubReason::BackendUnavailable, "worker dropped"))?
+    }
+
+    pub fn shutdown(&self) {
+        if let Ok(mut tx_guard) = self.sender.lock() {
+            tx_guard.take();
+        }
+        let handles: Vec<JoinHandle<()>> = match self.workers.lock() {
+            Ok(mut w) => w.drain(..).collect(),
+            Err(_) => return,
+        };
+        for handle in handles {
+            let _ = handle.join();
+        }
+    }
+
+    pub fn active_workers(&self) -> usize {
+        self.active.load(Ordering::Acquire)
+    }
+}
+
+impl Drop for WorkerPool {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
