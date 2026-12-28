@@ -28,6 +28,7 @@ impl GateErrorClass {
 pub enum GateSubReason {
     CrossScopeBatchRejected,
     ExternalEgressDenied,
+    SecurityPayloadEgressDenied,
     EmptyBatch,
     MaxCandidatesExceeded,
     InvalidInput,
@@ -37,17 +38,20 @@ pub enum GateSubReason {
     Cancelled,
     BackendUnavailable,
     MemoryPressureShed,
+    HttpRateLimited,
+    WirePayloadMalformed,
     ErrDgConfigInvalidFailClosed,
     ModelDigestMismatch,
     NonFiniteScoreOutput,
+    CacheModeLockViolated,
 }
 
 impl GateSubReason {
     pub const fn class(self) -> GateErrorClass {
         match self {
-            Self::CrossScopeBatchRejected | Self::ExternalEgressDenied => {
-                GateErrorClass::AuthzDenied
-            }
+            Self::CrossScopeBatchRejected
+            | Self::ExternalEgressDenied
+            | Self::SecurityPayloadEgressDenied => GateErrorClass::AuthzDenied,
             Self::EmptyBatch | Self::MaxCandidatesExceeded | Self::InvalidInput => {
                 GateErrorClass::ValidationInvalid
             }
@@ -56,10 +60,13 @@ impl GateSubReason {
             | Self::BudgetExhausted
             | Self::Cancelled
             | Self::BackendUnavailable
-            | Self::MemoryPressureShed => GateErrorClass::DependencyUnavailable,
+            | Self::MemoryPressureShed
+            | Self::HttpRateLimited
+            | Self::WirePayloadMalformed => GateErrorClass::DependencyUnavailable,
             Self::ErrDgConfigInvalidFailClosed
             | Self::ModelDigestMismatch
-            | Self::NonFiniteScoreOutput => GateErrorClass::InvariantFatal,
+            | Self::NonFiniteScoreOutput
+            | Self::CacheModeLockViolated => GateErrorClass::InvariantFatal,
         }
     }
 }

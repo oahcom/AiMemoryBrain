@@ -79,6 +79,15 @@ pub trait DecisionBackend: Send + Sync {
     }
 }
 
+/// Wave 1 deterministic contract baseline shell for `BackendKind::LocalOnnx`.
+///
+/// This implementation introduces zero additional external dependencies:
+/// - On startup (`LocalOnnxBackend::new`), it verifies the configured model file's SHA-256 digest.
+/// - During scoring (`DecisionBackend::score_one`), it runs a deterministic lexical/feature
+///   scoring kernel (Jaccard overlap blended with mean feature `tanh`).
+///
+/// Real ONNX Runtime session loading and inference execution will be integrated in a
+/// follow-up work item while preserving this public trait and constructor contract.
 #[derive(Debug, Clone)]
 pub struct LocalOnnxBackend {
     pub config: LocalOnnxConfig,

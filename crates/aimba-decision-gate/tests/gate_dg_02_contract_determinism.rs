@@ -131,23 +131,43 @@ fn dg02_cross_scope_mixed_batch_rejected() {
 #[test]
 fn dg02_env_config_fail_closed_matrix() {
     let cases = [
-        ("AIMBA_DG_BACKEND_KIND", "bogus"),
-        ("AIMBA_DG_EXEC_MODE", "turbo"),
-        ("AIMBA_DG_CALIB_T_EFF", "0.0"),
-        ("AIMBA_DG_L2_CONF_CAP", "1.5"),
-        ("AIMBA_DECISION_CACHE_MODE", "enabled"),
-        ("AIMBA_DG_HTTP_CUSTOM_HEADERS_JSON", "{bad-json"),
+        (
+            "AIMBA_DG_BACKEND_KIND",
+            "bogus",
+            GateSubReason::ErrDgConfigInvalidFailClosed,
+        ),
+        (
+            "AIMBA_DG_EXEC_MODE",
+            "turbo",
+            GateSubReason::ErrDgConfigInvalidFailClosed,
+        ),
+        (
+            "AIMBA_DG_CALIB_T_EFF",
+            "0.0",
+            GateSubReason::ErrDgConfigInvalidFailClosed,
+        ),
+        (
+            "AIMBA_DG_L2_CONF_CAP",
+            "1.5",
+            GateSubReason::ErrDgConfigInvalidFailClosed,
+        ),
+        (
+            "AIMBA_DECISION_CACHE_MODE",
+            "enabled",
+            GateSubReason::CacheModeLockViolated,
+        ),
+        (
+            "AIMBA_DG_HTTP_CUSTOM_HEADERS_JSON",
+            "{bad-json",
+            GateSubReason::ErrDgConfigInvalidFailClosed,
+        ),
     ];
-    for (k, v) in cases {
+    for (k, v, expected_sub) in cases {
         let mut map = BTreeMap::new();
         map.insert(k.to_string(), v.to_string());
         let err = GateConfig::from_lookup(|key| map.get(key).cloned()).expect_err("must fail");
         assert_eq!(err.class(), GateErrorClass::InvariantFatal, "{k}={v}");
-        assert_eq!(
-            err.sub_reason(),
-            GateSubReason::ErrDgConfigInvalidFailClosed,
-            "{k}={v}"
-        );
+        assert_eq!(err.sub_reason(), expected_sub, "{k}={v}");
     }
 }
 

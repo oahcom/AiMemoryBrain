@@ -1,9 +1,11 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::{sync_channel, SyncSender, TrySendError};
+use std::sync::mpsc::{sync_channel, RecvTimeoutError, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 use crate::error::{GateError, GateResult, GateSubReason};
+use crate::types::{CallBudget, CancelToken};
 
 type Job = Box<dyn FnOnce() + Send + 'static>;
 
@@ -58,15 +60,50 @@ impl WorkerPool {
         }
     }
 
-    pub fn try_execute<F, R>(&self, f: F) -> GateResult<R>
+    pub fn try_execute<F, R>(
+        &self,
+        budget: &CallBudget,
+        cancel: &CancelToken,
+        f: F,
+    ) -> GateResult<R>
     where
         F: FnOnce() -> GateResult<R> + Send + 'static,
         R: Send + 'static,
     {
+        if cancel.is_cancelled() {
+            return Err(GateError::new(
+                GateSubReason::Cancelled,
+                "request cancelled before enqueue",
+            ));
+        }
+        if budget.is_exhausted() {
+            return Err(GateError::new(
+                GateSubReason::BudgetExhausted,
+                "budget exhausted before enqueue",
+            ));
+        }
+
         let (res_tx, res_rx) = sync_channel(1);
+        let cancel_for_job = cancel.clone();
+        let budget_for_job = *budget;
         let job: Job = Box::new(move || {
+            if cancel_for_job.is_cancelled() {
+                let _ = res_tx.send(Err(GateError::new(
+                    GateSubReason::Cancelled,
+                    "request cancelled before execution",
+                )));
+                return;
+            }
+            if budget_for_job.is_exhausted() {
+                let _ = res_tx.send(Err(GateError::new(
+                    GateSubReason::BudgetExhausted,
+                    "budget exhausted before execution",
+                )));
+                return;
+            }
             let _ = res_tx.send(f());
         });
+
         let send_res = {
             let guard = self.sender.lock().map_err(|_| {
                 GateError::new(
@@ -97,9 +134,33 @@ impl WorkerPool {
                 ));
             }
         }
-        res_rx
-            .recv()
-            .map_err(|_| GateError::new(GateSubReason::BackendUnavailable, "worker dropped"))?
+
+        loop {
+            let wait_slice = Duration::from_millis(budget.remaining_budget_ms().clamp(1, 5));
+            match res_rx.recv_timeout(wait_slice) {
+                Ok(res) => return res,
+                Err(RecvTimeoutError::Disconnected) => {
+                    return Err(GateError::new(
+                        GateSubReason::BackendUnavailable,
+                        "worker dropped",
+                    ));
+                }
+                Err(RecvTimeoutError::Timeout) => {
+                    if cancel.is_cancelled() {
+                        return Err(GateError::new(
+                            GateSubReason::Cancelled,
+                            "request cancelled while waiting for worker",
+                        ));
+                    }
+                    if budget.is_exhausted() {
+                        return Err(GateError::new(
+                            GateSubReason::BudgetExhausted,
+                            "budget exhausted while waiting for worker",
+                        ));
+                    }
+                }
+            }
+        }
     }
 
     pub fn shutdown(&self) {

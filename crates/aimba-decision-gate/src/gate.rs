@@ -5,7 +5,9 @@ use crate::calibrate::{calibrate_prob, quantize_prob, rank_decisions};
 use crate::config::{ExecMode, GateConfig};
 use crate::error::{GateError, GateResult, GateSubReason};
 use crate::executor::WorkerPool;
-use crate::types::{GatePath, GateRequest, GateResponse, PressureLevel, ScoredDecision};
+use crate::types::{
+    BackendKind, CallBudget, GatePath, GateRequest, GateResponse, PressureLevel, ScoredDecision,
+};
 
 pub struct DecisionGate {
     config: GateConfig,
@@ -16,6 +18,7 @@ pub struct DecisionGate {
 
 impl DecisionGate {
     pub fn new(config: GateConfig, backend: Arc<dyn DecisionBackend>) -> GateResult<Self> {
+        config.validate()?;
         let (standard_pool, security_pool) = match config.exec_mode {
             ExecMode::Inline => (None, None),
             ExecMode::CpuPool => (
@@ -23,7 +26,10 @@ impl DecisionGate {
                     config.cpu_pool_workers,
                     config.cpu_pool_queue_cap,
                 )),
-                Some(WorkerPool::new(1, 16)),
+                Some(WorkerPool::new(
+                    config.security_pool_workers,
+                    config.security_pool_queue_cap,
+                )),
             ),
         };
         Ok(Self {
@@ -34,7 +40,17 @@ impl DecisionGate {
         })
     }
 
+    pub fn default_budget(&self) -> CallBudget {
+        self.config.default_budget()
+    }
+
     pub fn evaluate(&self, req: GateRequest) -> GateResult<GateResponse> {
+        if req.path == GatePath::Security && self.backend.kind() != BackendKind::LocalOnnx {
+            return Err(GateError::new(
+                GateSubReason::SecurityPayloadEgressDenied,
+                "security path requires local_onnx backend",
+            ));
+        }
         if req.candidates.is_empty() {
             return Err(GateError::new(
                 GateSubReason::EmptyBatch,
@@ -125,7 +141,7 @@ impl DecisionGate {
                 let candidates = req.candidates.clone();
                 let budget = req.budget;
                 let cancel = req.cancel.clone();
-                pool.try_execute(move || {
+                pool.try_execute(&req.budget, &req.cancel, move || {
                     backend.score_batch(&query, &candidates, stride, &budget, &cancel)
                 })?
             }

@@ -215,9 +215,13 @@ pub aimba_decision_gate::config::GateConfig::l2_conf_cap: f64
 pub aimba_decision_gate::config::GateConfig::local_onnx: core::option::Option<aimba_decision_gate::config::LocalOnnxConfig>
 pub aimba_decision_gate::config::GateConfig::max_candidates: usize
 pub aimba_decision_gate::config::GateConfig::security_gate_reserved_mb: u64
+pub aimba_decision_gate::config::GateConfig::security_pool_queue_cap: usize
+pub aimba_decision_gate::config::GateConfig::security_pool_workers: usize
 impl aimba_decision_gate::config::GateConfig
+pub fn aimba_decision_gate::config::GateConfig::default_budget(&self) -> aimba_decision_gate::types::CallBudget
 pub fn aimba_decision_gate::config::GateConfig::from_env() -> aimba_decision_gate::error::GateResult<Self>
 pub fn aimba_decision_gate::config::GateConfig::from_lookup<F>(F) -> aimba_decision_gate::error::GateResult<Self> where F: core::ops::function::Fn(&str) -> core::option::Option<alloc::string::String>
+pub fn aimba_decision_gate::config::GateConfig::validate(&self) -> aimba_decision_gate::error::GateResult<()>
 impl core::clone::Clone for aimba_decision_gate::config::GateConfig
 pub fn aimba_decision_gate::config::GateConfig::clone(&self) -> Self
 impl core::cmp::PartialEq for aimba_decision_gate::config::GateConfig
@@ -270,6 +274,7 @@ pub aimba_decision_gate::config::HttpConfig::allow_external_egress: bool
 pub aimba_decision_gate::config::HttpConfig::api_key_secret_ref: core::option::Option<aimba_decision_gate::config::SecretRef>
 pub aimba_decision_gate::config::HttpConfig::base_url: alloc::string::String
 pub aimba_decision_gate::config::HttpConfig::custom_headers: alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>
+pub aimba_decision_gate::config::HttpConfig::max_response_bytes: usize
 pub aimba_decision_gate::config::HttpConfig::model: alloc::string::String
 pub aimba_decision_gate::config::HttpConfig::wire_mode: aimba_decision_gate::config::HttpWireMode
 impl core::clone::Clone for aimba_decision_gate::config::HttpConfig
@@ -425,6 +430,8 @@ impl<T> typenum::type_operators::Same for aimba_decision_gate::config::SecretRef
 pub type aimba_decision_gate::config::SecretRef::Output = T
 pub fn aimba_decision_gate::config::contains_ctl(&str) -> bool
 pub fn aimba_decision_gate::config::is_sensitive_header(&str) -> bool
+pub fn aimba_decision_gate::config::is_valid_header_name(&str) -> bool
+pub fn aimba_decision_gate::config::validate_http_url_egress(&str, bool) -> aimba_decision_gate::error::GateResult<()>
 pub mod aimba_decision_gate::error
 pub enum aimba_decision_gate::error::GateErrorClass
 pub aimba_decision_gate::error::GateErrorClass::AuthzDenied
@@ -487,17 +494,21 @@ pub enum aimba_decision_gate::error::GateSubReason
 pub aimba_decision_gate::error::GateSubReason::BackendUnavailable
 pub aimba_decision_gate::error::GateSubReason::BudgetExhausted
 pub aimba_decision_gate::error::GateSubReason::BusyFallback
+pub aimba_decision_gate::error::GateSubReason::CacheModeLockViolated
 pub aimba_decision_gate::error::GateSubReason::Cancelled
 pub aimba_decision_gate::error::GateSubReason::ConcurrentStateConflict
 pub aimba_decision_gate::error::GateSubReason::CrossScopeBatchRejected
 pub aimba_decision_gate::error::GateSubReason::EmptyBatch
 pub aimba_decision_gate::error::GateSubReason::ErrDgConfigInvalidFailClosed
 pub aimba_decision_gate::error::GateSubReason::ExternalEgressDenied
+pub aimba_decision_gate::error::GateSubReason::HttpRateLimited
 pub aimba_decision_gate::error::GateSubReason::InvalidInput
 pub aimba_decision_gate::error::GateSubReason::MaxCandidatesExceeded
 pub aimba_decision_gate::error::GateSubReason::MemoryPressureShed
 pub aimba_decision_gate::error::GateSubReason::ModelDigestMismatch
 pub aimba_decision_gate::error::GateSubReason::NonFiniteScoreOutput
+pub aimba_decision_gate::error::GateSubReason::SecurityPayloadEgressDenied
+pub aimba_decision_gate::error::GateSubReason::WirePayloadMalformed
 impl aimba_decision_gate::error::GateSubReason
 pub const fn aimba_decision_gate::error::GateSubReason::class(self) -> aimba_decision_gate::error::GateErrorClass
 impl core::clone::Clone for aimba_decision_gate::error::GateSubReason
@@ -617,7 +628,7 @@ impl aimba_decision_gate::executor::WorkerPool
 pub fn aimba_decision_gate::executor::WorkerPool::active_workers(&self) -> usize
 pub fn aimba_decision_gate::executor::WorkerPool::new(usize, usize) -> Self
 pub fn aimba_decision_gate::executor::WorkerPool::shutdown(&self)
-pub fn aimba_decision_gate::executor::WorkerPool::try_execute<F, R>(&self, F) -> aimba_decision_gate::error::GateResult<R> where F: core::ops::function::FnOnce() -> aimba_decision_gate::error::GateResult<R> + core::marker::Send + 'static, R: core::marker::Send + 'static
+pub fn aimba_decision_gate::executor::WorkerPool::try_execute<F, R>(&self, &aimba_decision_gate::types::CallBudget, &aimba_decision_gate::types::CancelToken, F) -> aimba_decision_gate::error::GateResult<R> where F: core::ops::function::FnOnce() -> aimba_decision_gate::error::GateResult<R> + core::marker::Send + 'static, R: core::marker::Send + 'static
 impl core::ops::drop::Drop for aimba_decision_gate::executor::WorkerPool
 pub fn aimba_decision_gate::executor::WorkerPool::drop(&mut self)
 impl core::marker::Forget for aimba_decision_gate::executor::WorkerPool
@@ -651,6 +662,7 @@ pub mod aimba_decision_gate::gate
 pub struct aimba_decision_gate::gate::DecisionGate
 impl aimba_decision_gate::gate::DecisionGate
 pub fn aimba_decision_gate::gate::DecisionGate::active_workers(&self) -> usize
+pub fn aimba_decision_gate::gate::DecisionGate::default_budget(&self) -> aimba_decision_gate::types::CallBudget
 pub fn aimba_decision_gate::gate::DecisionGate::evaluate(&self, aimba_decision_gate::types::GateRequest) -> aimba_decision_gate::error::GateResult<aimba_decision_gate::types::GateResponse>
 pub fn aimba_decision_gate::gate::DecisionGate::new(aimba_decision_gate::config::GateConfig, alloc::rcs::arc::Arc<dyn aimba_decision_gate::backend::DecisionBackend>) -> aimba_decision_gate::error::GateResult<Self>
 pub fn aimba_decision_gate::gate::DecisionGate::shutdown(&self)
@@ -1347,17 +1359,21 @@ pub enum aimba_decision_gate::GateSubReason
 pub aimba_decision_gate::GateSubReason::BackendUnavailable
 pub aimba_decision_gate::GateSubReason::BudgetExhausted
 pub aimba_decision_gate::GateSubReason::BusyFallback
+pub aimba_decision_gate::GateSubReason::CacheModeLockViolated
 pub aimba_decision_gate::GateSubReason::Cancelled
 pub aimba_decision_gate::GateSubReason::ConcurrentStateConflict
 pub aimba_decision_gate::GateSubReason::CrossScopeBatchRejected
 pub aimba_decision_gate::GateSubReason::EmptyBatch
 pub aimba_decision_gate::GateSubReason::ErrDgConfigInvalidFailClosed
 pub aimba_decision_gate::GateSubReason::ExternalEgressDenied
+pub aimba_decision_gate::GateSubReason::HttpRateLimited
 pub aimba_decision_gate::GateSubReason::InvalidInput
 pub aimba_decision_gate::GateSubReason::MaxCandidatesExceeded
 pub aimba_decision_gate::GateSubReason::MemoryPressureShed
 pub aimba_decision_gate::GateSubReason::ModelDigestMismatch
 pub aimba_decision_gate::GateSubReason::NonFiniteScoreOutput
+pub aimba_decision_gate::GateSubReason::SecurityPayloadEgressDenied
+pub aimba_decision_gate::GateSubReason::WirePayloadMalformed
 impl aimba_decision_gate::error::GateSubReason
 pub const fn aimba_decision_gate::error::GateSubReason::class(self) -> aimba_decision_gate::error::GateErrorClass
 impl core::clone::Clone for aimba_decision_gate::error::GateSubReason
@@ -1659,6 +1675,7 @@ pub type aimba_decision_gate::types::CandidateInput::Output = T
 pub struct aimba_decision_gate::DecisionGate
 impl aimba_decision_gate::gate::DecisionGate
 pub fn aimba_decision_gate::gate::DecisionGate::active_workers(&self) -> usize
+pub fn aimba_decision_gate::gate::DecisionGate::default_budget(&self) -> aimba_decision_gate::types::CallBudget
 pub fn aimba_decision_gate::gate::DecisionGate::evaluate(&self, aimba_decision_gate::types::GateRequest) -> aimba_decision_gate::error::GateResult<aimba_decision_gate::types::GateResponse>
 pub fn aimba_decision_gate::gate::DecisionGate::new(aimba_decision_gate::config::GateConfig, alloc::rcs::arc::Arc<dyn aimba_decision_gate::backend::DecisionBackend>) -> aimba_decision_gate::error::GateResult<Self>
 pub fn aimba_decision_gate::gate::DecisionGate::shutdown(&self)
@@ -1703,9 +1720,13 @@ pub aimba_decision_gate::GateConfig::l2_conf_cap: f64
 pub aimba_decision_gate::GateConfig::local_onnx: core::option::Option<aimba_decision_gate::config::LocalOnnxConfig>
 pub aimba_decision_gate::GateConfig::max_candidates: usize
 pub aimba_decision_gate::GateConfig::security_gate_reserved_mb: u64
+pub aimba_decision_gate::GateConfig::security_pool_queue_cap: usize
+pub aimba_decision_gate::GateConfig::security_pool_workers: usize
 impl aimba_decision_gate::config::GateConfig
+pub fn aimba_decision_gate::config::GateConfig::default_budget(&self) -> aimba_decision_gate::types::CallBudget
 pub fn aimba_decision_gate::config::GateConfig::from_env() -> aimba_decision_gate::error::GateResult<Self>
 pub fn aimba_decision_gate::config::GateConfig::from_lookup<F>(F) -> aimba_decision_gate::error::GateResult<Self> where F: core::ops::function::Fn(&str) -> core::option::Option<alloc::string::String>
+pub fn aimba_decision_gate::config::GateConfig::validate(&self) -> aimba_decision_gate::error::GateResult<()>
 impl core::clone::Clone for aimba_decision_gate::config::GateConfig
 pub fn aimba_decision_gate::config::GateConfig::clone(&self) -> Self
 impl core::cmp::PartialEq for aimba_decision_gate::config::GateConfig
@@ -1915,6 +1936,7 @@ pub aimba_decision_gate::HttpConfig::allow_external_egress: bool
 pub aimba_decision_gate::HttpConfig::api_key_secret_ref: core::option::Option<aimba_decision_gate::config::SecretRef>
 pub aimba_decision_gate::HttpConfig::base_url: alloc::string::String
 pub aimba_decision_gate::HttpConfig::custom_headers: alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>
+pub aimba_decision_gate::HttpConfig::max_response_bytes: usize
 pub aimba_decision_gate::HttpConfig::model: alloc::string::String
 pub aimba_decision_gate::HttpConfig::wire_mode: aimba_decision_gate::config::HttpWireMode
 impl core::clone::Clone for aimba_decision_gate::config::HttpConfig
@@ -2217,7 +2239,9 @@ pub fn aimba_decision_gate::backend_http::HttpSystemOneBackend::score_one(&self,
 pub fn aimba_decision_gate::calibrate_prob(f64, f64, f64) -> aimba_decision_gate::error::GateResult<f64>
 pub fn aimba_decision_gate::contains_ctl(&str) -> bool
 pub fn aimba_decision_gate::is_sensitive_header(&str) -> bool
+pub fn aimba_decision_gate::is_valid_header_name(&str) -> bool
 pub fn aimba_decision_gate::quantize_prob(f64) -> i64
 pub fn aimba_decision_gate::rank_decisions(&mut [aimba_decision_gate::types::ScoredDecision])
 pub fn aimba_decision_gate::sha256_file_hex(&std::path::Path) -> aimba_decision_gate::error::GateResult<alloc::string::String>
+pub fn aimba_decision_gate::validate_http_url_egress(&str, bool) -> aimba_decision_gate::error::GateResult<()>
 pub type aimba_decision_gate::GateResult<T> = core::result::Result<T, aimba_decision_gate::error::GateError>

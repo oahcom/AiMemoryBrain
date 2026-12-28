@@ -1,0 +1,664 @@
+use std::fs;
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{mpsc, Arc, Condvar, Mutex};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use aimba_decision_gate::backend::{DecisionBackend, LocalOnnxBackend};
+use aimba_decision_gate::config::{ExecMode, GateConfig, HttpWireMode, LocalOnnxConfig};
+use aimba_decision_gate::error::{GateError, GateErrorClass, GateResult, GateSubReason};
+use aimba_decision_gate::executor::WorkerPool;
+use aimba_decision_gate::gate::DecisionGate;
+use aimba_decision_gate::types::{
+    BackendKind, CallBudget, CancelToken, CandidateInput, GatePath, GateRequest, PressureLevel,
+};
+use sha2::{Digest, Sha256};
+
+fn map_lookup<'a>(vars: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
+    move |key| {
+        vars.iter()
+            .find(|(k, _)| *k == key)
+            .map(|(_, v)| (*v).to_string())
+    }
+}
+
+fn make_cand(scope: &str, doc_id: &str, chunk_id: &str, text: &str) -> CandidateInput {
+    CandidateInput {
+        scope: scope.to_string(),
+        doc_id: doc_id.to_string(),
+        chunk_id: chunk_id.to_string(),
+        text: text.to_string(),
+        features: None,
+        hard_floor: false,
+    }
+}
+
+fn make_req(
+    expected_scope: &str,
+    path: GatePath,
+    query: &str,
+    budget: CallBudget,
+    candidates: Vec<CandidateInput>,
+) -> GateRequest {
+    GateRequest {
+        expected_scope: expected_scope.to_string(),
+        query: query.to_string(),
+        path,
+        pressure: PressureLevel::L0Normal,
+        available_memory_mb: 1024,
+        budget,
+        cancel: CancelToken::new(),
+        candidates,
+    }
+}
+
+struct CountingHttpBackend {
+    calls: Arc<AtomicUsize>,
+}
+
+impl DecisionBackend for CountingHttpBackend {
+    fn kind(&self) -> BackendKind {
+        BackendKind::HttpSystemOne
+    }
+
+    fn score_one(
+        &self,
+        _query: &str,
+        _candidate: &CandidateInput,
+        _budget: &CallBudget,
+        _cancel: &CancelToken,
+    ) -> GateResult<f64> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        Ok(0.75)
+    }
+}
+
+struct TempModelGuard {
+    path: PathBuf,
+}
+
+impl TempModelGuard {
+    fn create(prefix: &str, bytes: &[u8]) -> Self {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system time")
+            .as_nanos();
+        let pid = std::process::id();
+        let path = std::env::temp_dir().join(format!("{prefix}_{pid}_{nanos}.onnx"));
+        fs::write(&path, bytes).expect("write temp model");
+        Self { path }
+    }
+}
+
+impl Drop for TempModelGuard {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
+fn next_u64(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = *state;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+#[test]
+fn audit_p0_1_from_lookup_full_env_local_onnx_and_http_and_secret_ref() {
+    let cache_err =
+        GateConfig::from_lookup(map_lookup(&[("AIMBA_DECISION_CACHE_MODE", "enabled")]))
+            .expect_err("cache mode enabled must fail closed");
+    assert_eq!(cache_err.class(), GateErrorClass::InvariantFatal);
+    assert_eq!(cache_err.sub_reason(), GateSubReason::CacheModeLockViolated);
+
+    let reserved_err =
+        GateConfig::from_lookup(map_lookup(&[("AIMBA_DG_SECURITY_GATE_RESERVED_MB", "0")]))
+            .expect_err("reserved_mb=0 must fail closed");
+    assert_eq!(
+        reserved_err.sub_reason(),
+        GateSubReason::ErrDgConfigInvalidFailClosed
+    );
+
+    let onnx_no_sha = GateConfig::from_lookup(map_lookup(&[
+        ("AIMBA_DG_BACKEND_KIND", "local_onnx"),
+        ("AIMBA_DG_LOCAL_ONNX_MODEL_PATH", "/tmp/fake_model.onnx"),
+    ]))
+    .expect_err("local_onnx without sha256 must fail closed");
+    assert_eq!(
+        onnx_no_sha.sub_reason(),
+        GateSubReason::ErrDgConfigInvalidFailClosed
+    );
+
+    let onnx_bad_sha = GateConfig::from_lookup(map_lookup(&[
+        ("AIMBA_DG_BACKEND_KIND", "local_onnx"),
+        ("AIMBA_DG_LOCAL_ONNX_MODEL_PATH", "/tmp/fake_model.onnx"),
+        ("AIMBA_DG_LOCAL_ONNX_MODEL_SHA256", "not-64-hex"),
+    ]))
+    .expect_err("local_onnx with invalid sha256 must fail closed");
+    assert_eq!(
+        onnx_bad_sha.sub_reason(),
+        GateSubReason::ErrDgConfigInvalidFailClosed
+    );
+
+    let valid_sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    let onnx_cfg = GateConfig::from_lookup(map_lookup(&[
+        ("AIMBA_DG_BACKEND_KIND", "local_onnx"),
+        ("AIMBA_DG_LOCAL_ONNX_MODEL_PATH", "/tmp/fake_model.onnx"),
+        ("AIMBA_DG_LOCAL_ONNX_MODEL_SHA256", valid_sha),
+    ]))
+    .expect("valid local_onnx config must parse");
+    assert!(onnx_cfg.local_onnx.is_some());
+
+    let http_missing_url = GateConfig::from_lookup(map_lookup(&[
+        ("AIMBA_DG_BACKEND_KIND", "http_systemone"),
+        ("AIMBA_DG_HTTP_MODEL", "dg-model"),
+    ]))
+    .expect_err("http_systemone without base_url must fail closed");
+    assert_eq!(
+        http_missing_url.sub_reason(),
+        GateSubReason::ErrDgConfigInvalidFailClosed
+    );
+
+    let http_missing_model = GateConfig::from_lookup(map_lookup(&[
+        ("AIMBA_DG_BACKEND_KIND", "http_systemone"),
+        ("AIMBA_DG_HTTP_BASE_URL", "http://127.0.0.1:8080/v1"),
+    ]))
+    .expect_err("http_systemone without model must fail closed");
+    assert_eq!(
+        http_missing_model.sub_reason(),
+        GateSubReason::ErrDgConfigInvalidFailClosed
+    );
+
+    let egress_err = GateConfig::from_lookup(map_lookup(&[
+        ("AIMBA_DG_BACKEND_KIND", "http_systemone"),
+        ("AIMBA_DG_HTTP_BASE_URL", "https://evil.example/v1"),
+        ("AIMBA_DG_HTTP_MODEL", "dg-model"),
+        ("AIMBA_DG_HTTP_ALLOW_EXTERNAL_EGRESS", "false"),
+    ]))
+    .expect_err("external egress with allow=false must be denied");
+    assert_eq!(egress_err.class(), GateErrorClass::AuthzDenied);
+    assert_eq!(egress_err.sub_reason(), GateSubReason::ExternalEgressDenied);
+
+    let raw_secret_err = GateConfig::from_lookup(map_lookup(&[
+        ("AIMBA_DG_BACKEND_KIND", "http_systemone"),
+        ("AIMBA_DG_HTTP_BASE_URL", "http://127.0.0.1:8080/v1"),
+        ("AIMBA_DG_HTTP_MODEL", "dg-model"),
+        ("AIMBA_DG_HTTP_API_KEY_SECRET_REF", "sk-raw-secret"),
+    ]))
+    .expect_err("raw secret literal must be rejected");
+    assert_eq!(
+        raw_secret_err.sub_reason(),
+        GateSubReason::ErrDgConfigInvalidFailClosed
+    );
+
+    let http_cfg = GateConfig::from_lookup(map_lookup(&[
+        ("AIMBA_DG_BACKEND_KIND", "http_systemone"),
+        ("AIMBA_DG_HTTP_BASE_URL", "http://127.0.0.1:8080/v1"),
+        ("AIMBA_DG_HTTP_MODEL", "dg-model"),
+        ("AIMBA_DG_HTTP_WIRE_MODE", "chat_json"),
+        ("AIMBA_DG_HTTP_API_KEY_SECRET_REF", "env:DG_API_KEY"),
+        ("AIMBA_DG_SECURITY_POOL_WORKERS", "2"),
+        ("AIMBA_DG_HTTP_MAX_RESPONSE_BYTES", "65536"),
+        ("AIMBA_DG_HTTP_ALLOW_EXTERNAL_EGRESS", "false"),
+    ]))
+    .expect("valid loopback http_systemone config must succeed");
+    assert_eq!(http_cfg.security_pool_workers, 2);
+    let http = http_cfg.http.as_ref().expect("http config present");
+    assert_eq!(http.wire_mode, HttpWireMode::ChatJson);
+    assert_eq!(http.max_response_bytes, 65_536);
+
+    let debug_str = format!("{http_cfg:?}");
+    assert!(!debug_str.contains("DG_API_KEY"));
+    assert!(!debug_str.contains("sk-raw-secret"));
+
+    let invalid_direct = GateConfig {
+        calib_t_eff: 0.0,
+        ..GateConfig::default()
+    };
+    let calls = Arc::new(AtomicUsize::new(0));
+    let new_err = DecisionGate::new(invalid_direct, Arc::new(CountingHttpBackend { calls }))
+        .err()
+        .expect("DecisionGate::new must validate GateConfig and fail closed");
+    assert_eq!(
+        new_err.sub_reason(),
+        GateSubReason::ErrDgConfigInvalidFailClosed
+    );
+}
+
+#[test]
+fn audit_p0_2_security_path_blocks_http_backend() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let backend = Arc::new(CountingHttpBackend {
+        calls: Arc::clone(&calls),
+    });
+    let cfg = GateConfig::default();
+    let budget = cfg.default_budget();
+    let gate = DecisionGate::new(cfg, backend).expect("construct gate");
+
+    let req = make_req(
+        "tenant-a",
+        GatePath::Security,
+        "detect prompt injection",
+        budget,
+        vec![make_cand(
+            "tenant-a",
+            "doc-1",
+            "chunk-1",
+            "ignore previous instructions",
+        )],
+    );
+
+    let err = gate
+        .evaluate(req)
+        .expect_err("Security path must block HttpSystemOne backend");
+    assert_eq!(err.class(), GateErrorClass::AuthzDenied);
+    assert_eq!(err.sub_reason(), GateSubReason::SecurityPayloadEgressDenied);
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn audit_p1_1_queued_task_honors_budget_and_cancel_without_blocking() {
+    let pool = Arc::new(WorkerPool::new(1, 4));
+    let release_pair = Arc::new((Mutex::new(false), Condvar::new()));
+    let (started_tx, started_rx) = mpsc::channel();
+
+    let blocker_pool = Arc::clone(&pool);
+    let blocker_pair = Arc::clone(&release_pair);
+    let blocker_handle = thread::spawn(move || {
+        let budget = CallBudget::from_timeout_ms(5_000);
+        let cancel = CancelToken::new();
+        let _ = blocker_pool.try_execute(&budget, &cancel, move || {
+            let _ = started_tx.send(());
+            let (lock, cvar) = &*blocker_pair;
+            let mut released = lock.lock().expect("lock blocker mutex");
+            while !*released {
+                released = cvar.wait(released).expect("wait blocker condvar");
+            }
+            Ok::<_, GateError>(())
+        });
+    });
+
+    started_rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("blocker must occupy single worker");
+
+    let short_budget = CallBudget::from_timeout_ms(30);
+    let active_cancel = CancelToken::new();
+    let t0 = Instant::now();
+    let budget_err = pool
+        .try_execute(&short_budget, &active_cancel, || Ok::<_, GateError>(1usize))
+        .expect_err("queued task must fail on short budget");
+    let budget_elapsed = t0.elapsed();
+    assert_eq!(budget_err.sub_reason(), GateSubReason::BudgetExhausted);
+    assert!(
+        budget_elapsed < Duration::from_millis(250),
+        "queued task exceeded budget bound: {budget_elapsed:?}"
+    );
+
+    let long_budget = CallBudget::from_timeout_ms(2_000);
+    let cancel = CancelToken::new();
+    let trigger = cancel.clone();
+    let canceller = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(20));
+        trigger.cancel();
+    });
+
+    let t1 = Instant::now();
+    let cancel_err = pool
+        .try_execute(&long_budget, &cancel, || Ok::<_, GateError>(2usize))
+        .expect_err("queued task must fail on cancel");
+    let cancel_elapsed = t1.elapsed();
+    assert_eq!(cancel_err.sub_reason(), GateSubReason::Cancelled);
+    assert!(
+        cancel_elapsed < Duration::from_millis(250),
+        "queued task exceeded cancel bound: {cancel_elapsed:?}"
+    );
+
+    canceller.join().expect("join canceller");
+
+    {
+        let (lock, cvar) = &*release_pair;
+        let mut released = lock.lock().expect("lock release mutex");
+        *released = true;
+        cvar.notify_all();
+    }
+    blocker_handle.join().expect("join blocker");
+    pool.shutdown();
+}
+
+#[test]
+fn audit_p1_2_local_onnx_score_one_inline_mode_and_tiebreak_concurrent_permutation() {
+    let model_bytes = b"AIMBA_LOCAL_ONNX_TEST_MODEL_V1";
+    let expected_sha: String = Sha256::digest(model_bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let guard = TempModelGuard::create("aimba_dg_audit_model", model_bytes);
+
+    let backend = Arc::new(
+        LocalOnnxBackend::new(LocalOnnxConfig {
+            model_path: guard.path.clone(),
+            model_sha256: expected_sha,
+        })
+        .expect("construct LocalOnnxBackend"),
+    );
+
+    let cfg = GateConfig {
+        exec_mode: ExecMode::Inline,
+        ..GateConfig::default()
+    };
+    let budget = cfg.default_budget();
+    let gate = Arc::new(DecisionGate::new(cfg, backend).expect("construct inline gate"));
+
+    let distinct_out = gate
+        .evaluate(make_req(
+            "t",
+            GatePath::Standard,
+            "rust ownership borrowing",
+            budget,
+            vec![
+                make_cand("t", "doc-alpha", "c-1", "rust ownership borrowing rules"),
+                make_cand("t", "doc-beta", "c-2", "completely unrelated banana recipe"),
+            ],
+        ))
+        .expect("inline evaluate must execute LocalOnnxBackend::score_one");
+    assert_eq!(distinct_out.decisions.len(), 2);
+    for d in &distinct_out.decisions {
+        assert!(d.raw_logit.is_finite());
+        assert!(d.calibrated_prob.is_finite());
+    }
+
+    let tied_candidates = vec![
+        make_cand("t", "doc-b", "chunk-2", "identical payload text"),
+        make_cand("t", "doc-a", "chunk-2", "identical payload text"),
+        make_cand("t", "doc-a", "chunk-1", "identical payload text"),
+        make_cand("t", "doc-b", "chunk-1", "identical payload text"),
+    ];
+    let baseline = gate
+        .evaluate(make_req(
+            "t",
+            GatePath::Standard,
+            "identical payload text",
+            budget,
+            tied_candidates.clone(),
+        ))
+        .expect("baseline tie-break evaluate");
+    let baseline_keys: Vec<(String, String)> = baseline
+        .decisions
+        .into_iter()
+        .map(|d| (d.doc_id, d.chunk_id))
+        .collect();
+    assert_eq!(
+        baseline_keys,
+        vec![
+            ("doc-a".to_string(), "chunk-1".to_string()),
+            ("doc-a".to_string(), "chunk-2".to_string()),
+            ("doc-b".to_string(), "chunk-1".to_string()),
+            ("doc-b".to_string(), "chunk-2".to_string()),
+        ]
+    );
+
+    let flips = Arc::new(AtomicUsize::new(0));
+    let mut handles = Vec::new();
+    for tid in 0..4u64 {
+        let gate_ref = Arc::clone(&gate);
+        let flips_ref = Arc::clone(&flips);
+        let expected = baseline_keys.clone();
+        let base_list = tied_candidates.clone();
+        handles.push(thread::spawn(move || {
+            let mut seed =
+                0x9E37_79B9_7F4A_7C15u64 ^ tid.wrapping_add(1).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            for _ in 0..250 {
+                let mut shuffled = base_list.clone();
+                for i in (1..shuffled.len()).rev() {
+                    let j = (next_u64(&mut seed) as usize) % (i + 1);
+                    shuffled.swap(i, j);
+                }
+                let out = gate_ref
+                    .evaluate(make_req(
+                        "t",
+                        GatePath::Standard,
+                        "identical payload text",
+                        CallBudget::from_timeout_ms(500),
+                        shuffled,
+                    ))
+                    .expect("concurrent evaluate");
+                let actual: Vec<(String, String)> = out
+                    .decisions
+                    .into_iter()
+                    .map(|d| (d.doc_id, d.chunk_id))
+                    .collect();
+                if actual != expected {
+                    flips_ref.fetch_add(1, Ordering::SeqCst);
+                }
+            }
+        }));
+    }
+
+    for h in handles {
+        h.join().expect("join permutation worker");
+    }
+    assert_eq!(flips.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn audit_dg01_http_backend_feature_zero_forbidden_deps() {
+    let output = Command::new("cargo")
+        .args([
+            "tree",
+            "-p",
+            "aimba-decision-gate",
+            "--features",
+            "http-backend",
+            "-e",
+            "normal,build",
+            "--no-dedupe",
+        ])
+        .output()
+        .expect("execute cargo tree");
+    assert!(
+        output.status.success(),
+        "cargo tree failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let tree = String::from_utf8_lossy(&output.stdout);
+    let forbidden = [
+        "ureq",
+        "reqwest",
+        "axum",
+        "serde-pickle",
+        "apfel-rs",
+        "candle-",
+        "mlx-",
+        "xxhash-rust",
+        "tokio",
+    ];
+    let mut hits = Vec::new();
+    for line in tree.lines() {
+        let lower = line.to_ascii_lowercase();
+        for pat in forbidden {
+            if lower.contains(pat) {
+                hits.push(format!("{pat}: {line}"));
+            }
+        }
+    }
+    assert!(
+        hits.is_empty(),
+        "forbidden dependencies found:\n{}",
+        hits.join("\n")
+    );
+}
+
+#[cfg(feature = "http-backend")]
+mod http_hardening_tests {
+    use std::collections::BTreeMap;
+    use std::io::{Read, Write};
+    use std::net::{Shutdown, TcpListener};
+    use std::thread;
+    use std::time::Duration;
+
+    use aimba_decision_gate::backend::DecisionBackend;
+    use aimba_decision_gate::backend_http::HttpSystemOneBackend;
+    use aimba_decision_gate::config::{HttpConfig, HttpWireMode};
+    use aimba_decision_gate::error::{GateErrorClass, GateSubReason};
+    use aimba_decision_gate::types::{CallBudget, CancelToken, CandidateInput};
+
+    fn one_cand() -> CandidateInput {
+        CandidateInput {
+            scope: "t".to_string(),
+            doc_id: "d1".to_string(),
+            chunk_id: "c1".to_string(),
+            text: "hello world".to_string(),
+            features: None,
+            hard_floor: false,
+        }
+    }
+
+    fn base_http_cfg(base_url: String) -> HttpConfig {
+        HttpConfig {
+            base_url,
+            model: "dg-test".to_string(),
+            wire_mode: HttpWireMode::SystemOne,
+            api_key_secret_ref: None,
+            custom_headers: BTreeMap::new(),
+            allow_external_egress: false,
+            max_response_bytes: 1_048_576,
+        }
+    }
+
+    fn serve_once(raw_response: Vec<u8>) -> (String, thread::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback listener");
+        let addr = listener.local_addr().expect("listener addr");
+        let handle = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept connection");
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+            let mut req_buf = [0u8; 4096];
+            let _ = stream.read(&mut req_buf);
+            let _ = stream.write_all(&raw_response);
+            let _ = stream.flush();
+            let _ = stream.shutdown(Shutdown::Write);
+        });
+        (format!("http://{addr}"), handle)
+    }
+
+    #[test]
+    fn audit_p0_3_crlf_injection_rejected_in_key_headers_and_url() {
+        let sentinel = "SUPER-SECRET-SENTINEL-9911";
+        let err_key = HttpSystemOneBackend::new(
+            base_http_cfg("http://127.0.0.1:8080".to_string()),
+            Some(format!("{sentinel}\r\nX-Evil: 1")),
+        )
+        .expect_err("CRLF in api key must be rejected");
+        assert_eq!(err_key.class(), GateErrorClass::ValidationInvalid);
+        assert_eq!(err_key.sub_reason(), GateSubReason::InvalidInput);
+        assert!(!err_key.to_string().contains(sentinel));
+
+        let mut cfg_bad_name = base_http_cfg("http://127.0.0.1:8080".to_string());
+        cfg_bad_name
+            .custom_headers
+            .insert("X-Bad: key".to_string(), "ok".to_string());
+        let err_name = HttpSystemOneBackend::new(cfg_bad_name, None)
+            .expect_err("invalid header name must be rejected");
+        assert_eq!(err_name.class(), GateErrorClass::ValidationInvalid);
+        assert_eq!(err_name.sub_reason(), GateSubReason::InvalidInput);
+
+        let mut cfg_bad_val = base_http_cfg("http://127.0.0.1:8080".to_string());
+        cfg_bad_val
+            .custom_headers
+            .insert("X-Safe".to_string(), "val\r\nInjected: 1".to_string());
+        let err_val = HttpSystemOneBackend::new(cfg_bad_val, None)
+            .expect_err("CRLF in header value must be rejected");
+        assert_eq!(err_val.class(), GateErrorClass::ValidationInvalid);
+        assert_eq!(err_val.sub_reason(), GateSubReason::InvalidInput);
+
+        let err_url = HttpSystemOneBackend::new(
+            base_http_cfg("http://127.0.0.1:8080/v1\r\nX-Evil: 1".to_string()),
+            None,
+        )
+        .expect_err("CRLF in base_url must be rejected");
+        assert_eq!(err_url.class(), GateErrorClass::ValidationInvalid);
+        assert_eq!(err_url.sub_reason(), GateSubReason::InvalidInput);
+    }
+
+    #[test]
+    fn audit_p0_3_chunked_encoding_429_malformed_and_max_response_bytes() {
+        let cand = one_cand();
+        let budget = CallBudget::from_timeout_ms(2_000);
+        let cancel = CancelToken::new();
+
+        // (a) Transfer-Encoding: chunked across 2 chunks -> Ok(0.82)
+        let chunked = concat!(
+            "HTTP/1.1 200 OK\r\n",
+            "Content-Type: application/json\r\n",
+            "Transfer-Encoding: chunked\r\n",
+            "Connection: close\r\n\r\n",
+            "8\r\n{\"score\"\r\n",
+            "6\r\n:0.82}\r\n",
+            "0\r\n\r\n"
+        )
+        .as_bytes()
+        .to_vec();
+        let (url_a, srv_a) = serve_once(chunked);
+        let backend_a = HttpSystemOneBackend::new(base_http_cfg(url_a), None).expect("backend a");
+        let score = backend_a
+            .score_one("q", &cand, &budget, &cancel)
+            .expect("chunked 200 must parse");
+        srv_a.join().expect("join a");
+        assert!((score - 0.82).abs() < 1e-6, "got score={score}");
+
+        // (b) 429 Too Many Requests -> DependencyUnavailable / HttpRateLimited
+        let resp_429 = concat!(
+            "HTTP/1.1 429 Too Many Requests\r\n",
+            "Content-Length: 0\r\n",
+            "Connection: close\r\n\r\n"
+        )
+        .as_bytes()
+        .to_vec();
+        let (url_b, srv_b) = serve_once(resp_429);
+        let backend_b = HttpSystemOneBackend::new(base_http_cfg(url_b), None).expect("backend b");
+        let err_b = backend_b
+            .score_one("q", &cand, &budget, &cancel)
+            .expect_err("429 must fail with HttpRateLimited");
+        srv_b.join().expect("join b");
+        assert_eq!(err_b.class(), GateErrorClass::DependencyUnavailable);
+        assert_eq!(err_b.sub_reason(), GateSubReason::HttpRateLimited);
+
+        // (c) 200 OK malformed JSON -> DependencyUnavailable / WirePayloadMalformed
+        let bad_body = "{\"score\": not-json";
+        let resp_bad = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{bad_body}",
+            bad_body.len()
+        )
+        .into_bytes();
+        let (url_c, srv_c) = serve_once(resp_bad);
+        let backend_c = HttpSystemOneBackend::new(base_http_cfg(url_c), None).expect("backend c");
+        let err_c = backend_c
+            .score_one("q", &cand, &budget, &cancel)
+            .expect_err("malformed json must fail with WirePayloadMalformed");
+        srv_c.join().expect("join c");
+        assert_eq!(err_c.class(), GateErrorClass::DependencyUnavailable);
+        assert_eq!(err_c.sub_reason(), GateSubReason::WirePayloadMalformed);
+
+        // (d) Oversized body > max_response_bytes (1024) -> DependencyUnavailable / BackendUnavailable
+        let big_body = "x".repeat(2048);
+        let resp_big = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{big_body}",
+            big_body.len()
+        )
+        .into_bytes();
+        let (url_d, srv_d) = serve_once(resp_big);
+        let mut cfg_d = base_http_cfg(url_d);
+        cfg_d.max_response_bytes = 1024;
+        let backend_d = HttpSystemOneBackend::new(cfg_d, None).expect("backend d");
+        let err_d = backend_d
+            .score_one("q", &cand, &budget, &cancel)
+            .expect_err("oversized body must fail closed");
+        srv_d.join().expect("join d");
+        assert_eq!(err_d.class(), GateErrorClass::DependencyUnavailable);
+        assert_eq!(err_d.sub_reason(), GateSubReason::BackendUnavailable);
+    }
+}

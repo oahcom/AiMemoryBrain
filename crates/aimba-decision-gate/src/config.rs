@@ -1,10 +1,15 @@
-use crate::error::{GateError, GateResult};
-use crate::types::BackendKind;
+use crate::error::{GateError, GateResult, GateSubReason};
+use crate::types::{BackendKind, CallBudget};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fmt;
+use std::net::{Ipv4Addr, Ipv6Addr};
 use std::path::PathBuf;
+
+const DEFAULT_MAX_RESPONSE_BYTES: usize = 1_048_576;
+const MIN_MAX_RESPONSE_BYTES: usize = 1024;
+const MAX_MAX_RESPONSE_BYTES: usize = 16_777_216;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ExecMode {
@@ -22,6 +27,30 @@ pub fn contains_ctl(s: &str) -> bool {
     s.chars().any(char::is_control)
 }
 
+pub fn is_valid_header_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.bytes().all(|b| {
+            b.is_ascii_alphanumeric()
+                || matches!(
+                    b,
+                    b'!' | b'#'
+                        | b'$'
+                        | b'%'
+                        | b'&'
+                        | b'\''
+                        | b'*'
+                        | b'+'
+                        | b'-'
+                        | b'.'
+                        | b'^'
+                        | b'_'
+                        | b'`'
+                        | b'|'
+                        | b'~'
+                )
+        })
+}
+
 pub fn is_sensitive_header(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     matches!(
@@ -36,6 +65,111 @@ pub fn is_sensitive_header(name: &str) -> bool {
     ) || lower.contains("token")
         || lower.contains("secret")
         || lower.contains("password")
+}
+
+fn is_allowed_private_or_loopback_v4(ip: Ipv4Addr) -> bool {
+    ip.is_loopback() || ip.is_private()
+}
+
+pub fn validate_http_url_egress(raw: &str, allow_external_egress: bool) -> GateResult<()> {
+    if raw.is_empty() || contains_ctl(raw) || raw.chars().any(char::is_whitespace) {
+        return Err(GateError::config_invalid(
+            "http base_url must be non-empty without whitespace or control characters",
+        ));
+    }
+    let Some((scheme, rest)) = raw.split_once("://") else {
+        return Err(GateError::config_invalid(
+            "http base_url must use http:// or https:// scheme",
+        ));
+    };
+    if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
+        return Err(GateError::config_invalid(
+            "http base_url must use http:// or https:// scheme",
+        ));
+    }
+    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = &rest[..authority_end];
+    if authority.is_empty() || authority.contains('@') {
+        return Err(GateError::config_invalid(
+            "http base_url authority is empty or contains forbidden '@'",
+        ));
+    }
+
+    let host = if let Some(after_open) = authority.strip_prefix('[') {
+        let Some((ipv6_host, suffix)) = after_open.split_once(']') else {
+            return Err(GateError::config_invalid(
+                "http base_url contains unclosed IPv6 host bracket",
+            ));
+        };
+        if ipv6_host.parse::<Ipv6Addr>().is_err() {
+            return Err(GateError::config_invalid(
+                "http base_url contains invalid IPv6 host",
+            ));
+        }
+        if !suffix.is_empty() {
+            let Some(port_str) = suffix.strip_prefix(':') else {
+                return Err(GateError::config_invalid(
+                    "http base_url contains invalid characters after IPv6 host",
+                ));
+            };
+            validate_port(port_str)?;
+        }
+        ipv6_host
+    } else if let Some((h, port_str)) = authority.split_once(':') {
+        if h.is_empty() || port_str.contains(':') {
+            return Err(GateError::config_invalid(
+                "http base_url contains malformed host:port authority",
+            ));
+        }
+        validate_port(port_str)?;
+        h
+    } else {
+        authority
+    };
+
+    if host.is_empty() {
+        return Err(GateError::config_invalid("http base_url host is empty"));
+    }
+
+    if !allow_external_egress {
+        let allowed = if host.eq_ignore_ascii_case("localhost") {
+            true
+        } else if let Ok(v4) = host.parse::<Ipv4Addr>() {
+            is_allowed_private_or_loopback_v4(v4)
+        } else if let Ok(v6) = host.parse::<Ipv6Addr>() {
+            v6.is_loopback()
+                || v6
+                    .to_ipv4_mapped()
+                    .is_some_and(is_allowed_private_or_loopback_v4)
+        } else {
+            false
+        };
+        if !allowed {
+            return Err(GateError::new(
+                GateSubReason::ExternalEgressDenied,
+                format!("external egress denied for host: {host}"),
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+fn validate_port(port_str: &str) -> GateResult<()> {
+    if port_str.is_empty() || !port_str.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(GateError::config_invalid("http base_url port is invalid"));
+    }
+    let port = port_str
+        .parse::<u16>()
+        .map_err(|_| GateError::config_invalid("http base_url port out of range"))?;
+    if port == 0 {
+        return Err(GateError::config_invalid("http base_url port must be > 0"));
+    }
+    Ok(())
+}
+
+fn is_valid_sha256_hex(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -81,6 +215,7 @@ pub struct HttpConfig {
     pub api_key_secret_ref: Option<SecretRef>,
     pub custom_headers: BTreeMap<String, String>,
     pub allow_external_egress: bool,
+    pub max_response_bytes: usize,
 }
 
 impl Default for HttpConfig {
@@ -92,6 +227,7 @@ impl Default for HttpConfig {
             api_key_secret_ref: None,
             custom_headers: BTreeMap::new(),
             allow_external_egress: false,
+            max_response_bytes: DEFAULT_MAX_RESPONSE_BYTES,
         }
     }
 }
@@ -117,6 +253,7 @@ impl fmt::Debug for HttpConfig {
             .field("api_key_secret_ref", &self.api_key_secret_ref)
             .field("custom_headers", &redacted)
             .field("allow_external_egress", &self.allow_external_egress)
+            .field("max_response_bytes", &self.max_response_bytes)
             .finish()
     }
 }
@@ -127,6 +264,8 @@ pub struct GateConfig {
     pub exec_mode: ExecMode,
     pub cpu_pool_workers: usize,
     pub cpu_pool_queue_cap: usize,
+    pub security_pool_workers: usize,
+    pub security_pool_queue_cap: usize,
     pub cancel_check_stride: usize,
     pub max_candidates: usize,
     pub default_budget_ms: u64,
@@ -145,6 +284,8 @@ impl Default for GateConfig {
             exec_mode: ExecMode::CpuPool,
             cpu_pool_workers: 2,
             cpu_pool_queue_cap: 64,
+            security_pool_workers: 1,
+            security_pool_queue_cap: 16,
             cancel_check_stride: 16,
             max_candidates: 128,
             default_budget_ms: 250,
@@ -182,16 +323,6 @@ fn parse_pos_u64(raw: Option<String>, default: u64, key: &str) -> GateResult<u64
     }
 }
 
-fn parse_u64(raw: Option<String>, default: u64, key: &str) -> GateResult<u64> {
-    match raw {
-        None => Ok(default),
-        Some(v) => v
-            .trim()
-            .parse::<u64>()
-            .map_err(|_| GateError::config_invalid(format!("invalid {key}"))),
-    }
-}
-
 fn parse_f64_finite(raw: Option<String>, default: f64, key: &str) -> GateResult<f64> {
     match raw {
         None => Ok(default),
@@ -225,7 +356,7 @@ fn parse_custom_headers(raw: Option<String>) -> GateResult<BTreeMap<String, Stri
         let s = v.as_str().ok_or_else(|| {
             GateError::config_invalid("AIMBA_DG_HTTP_CUSTOM_HEADERS_JSON values must be strings")
         })?;
-        if k.is_empty() || contains_ctl(k) || contains_ctl(s) {
+        if !is_valid_header_name(k) || contains_ctl(s) {
             return Err(GateError::config_invalid(
                 "AIMBA_DG_HTTP_CUSTOM_HEADERS_JSON contains invalid header key or control character",
             ));
@@ -236,6 +367,100 @@ fn parse_custom_headers(raw: Option<String>) -> GateResult<BTreeMap<String, Stri
 }
 
 impl GateConfig {
+    pub fn validate(&self) -> GateResult<()> {
+        if !(1..=64).contains(&self.cpu_pool_workers) {
+            return Err(GateError::config_invalid(
+                "cpu_pool_workers must be in 1..=64",
+            ));
+        }
+        if !(1..=4096).contains(&self.cpu_pool_queue_cap) {
+            return Err(GateError::config_invalid(
+                "cpu_pool_queue_cap must be in 1..=4096",
+            ));
+        }
+        if !(1..=64).contains(&self.security_pool_workers) {
+            return Err(GateError::config_invalid(
+                "security_pool_workers must be in 1..=64",
+            ));
+        }
+        if !(1..=4096).contains(&self.security_pool_queue_cap) {
+            return Err(GateError::config_invalid(
+                "security_pool_queue_cap must be in 1..=4096",
+            ));
+        }
+        if !(1..=1024).contains(&self.cancel_check_stride) {
+            return Err(GateError::config_invalid(
+                "cancel_check_stride must be in 1..=1024",
+            ));
+        }
+        if !(1..=10_000).contains(&self.max_candidates) {
+            return Err(GateError::config_invalid(
+                "max_candidates must be in 1..=10000",
+            ));
+        }
+        if !(1..=60_000).contains(&self.default_budget_ms) {
+            return Err(GateError::config_invalid(
+                "default_budget_ms must be in 1..=60000",
+            ));
+        }
+        if !self.calib_z0.is_finite() {
+            return Err(GateError::config_invalid("calib_z0 must be finite"));
+        }
+        if !self.calib_t_eff.is_finite() || self.calib_t_eff <= 0.0 {
+            return Err(GateError::config_invalid(
+                "calib_t_eff must be finite and > 0",
+            ));
+        }
+        if !self.l2_conf_cap.is_finite() || self.l2_conf_cap <= 0.0 || self.l2_conf_cap > 1.0 {
+            return Err(GateError::config_invalid(
+                "l2_conf_cap must be finite and in (0.0, 1.0]",
+            ));
+        }
+        if !(1..=1024).contains(&self.security_gate_reserved_mb) {
+            return Err(GateError::config_invalid(
+                "security_gate_reserved_mb must be in 1..=1024",
+            ));
+        }
+        if let Some(onnx) = &self.local_onnx {
+            if onnx.model_path.as_os_str().is_empty() {
+                return Err(GateError::config_invalid(
+                    "local_onnx.model_path must not be empty",
+                ));
+            }
+            if !is_valid_sha256_hex(&onnx.model_sha256) {
+                return Err(GateError::config_invalid(
+                    "local_onnx.model_sha256 must be 64 hex characters",
+                ));
+            }
+        }
+        if let Some(http) = &self.http {
+            if http.model.trim().is_empty() || contains_ctl(&http.model) {
+                return Err(GateError::config_invalid(
+                    "http.model must be non-empty without control characters",
+                ));
+            }
+            if !(MIN_MAX_RESPONSE_BYTES..=MAX_MAX_RESPONSE_BYTES).contains(&http.max_response_bytes)
+            {
+                return Err(GateError::config_invalid(
+                    "http.max_response_bytes must be in 1024..=16777216",
+                ));
+            }
+            for (k, v) in &http.custom_headers {
+                if !is_valid_header_name(k) || contains_ctl(v) {
+                    return Err(GateError::config_invalid(
+                        "http.custom_headers contains invalid header key or control character",
+                    ));
+                }
+            }
+            validate_http_url_egress(&http.base_url, http.allow_external_egress)?;
+        }
+        Ok(())
+    }
+
+    pub fn default_budget(&self) -> CallBudget {
+        CallBudget::from_timeout_ms(self.default_budget_ms)
+    }
+
     pub fn from_env() -> GateResult<Self> {
         Self::from_lookup(|k| std::env::var(k).ok())
     }
@@ -246,7 +471,8 @@ impl GateConfig {
     {
         let cache_mode = lookup("AIMBA_DECISION_CACHE_MODE").unwrap_or_else(|| "disabled".into());
         if cache_mode.trim() != "disabled" {
-            return Err(GateError::config_invalid(
+            return Err(GateError::new(
+                GateSubReason::CacheModeLockViolated,
                 "AIMBA_DECISION_CACHE_MODE must be disabled",
             ));
         }
@@ -269,34 +495,94 @@ impl GateConfig {
         let calib_z0 = parse_f64_finite(lookup("AIMBA_DG_CALIB_Z0"), 0.0, "AIMBA_DG_CALIB_Z0")?;
         let calib_t_eff =
             parse_f64_finite(lookup("AIMBA_DG_CALIB_T_EFF"), 1.0, "AIMBA_DG_CALIB_T_EFF")?;
-        if calib_t_eff <= 0.0 {
-            return Err(GateError::config_invalid(
-                "AIMBA_DG_CALIB_T_EFF must be > 0",
-            ));
-        }
         let l2_conf_cap =
             parse_f64_finite(lookup("AIMBA_DG_L2_CONF_CAP"), 0.75, "AIMBA_DG_L2_CONF_CAP")?;
-        if l2_conf_cap <= 0.0 || l2_conf_cap > 1.0 {
-            return Err(GateError::config_invalid(
-                "AIMBA_DG_L2_CONF_CAP must be in (0.0, 1.0]",
-            ));
-        }
-        let allow_external_egress = parse_bool(
-            lookup("AIMBA_DG_HTTP_ALLOW_EXTERNAL_EGRESS"),
-            false,
-            "AIMBA_DG_HTTP_ALLOW_EXTERNAL_EGRESS",
-        )?;
         let custom_headers = parse_custom_headers(lookup("AIMBA_DG_HTTP_CUSTOM_HEADERS_JSON"))?;
+
+        let local_onnx = if backend_kind == BackendKind::LocalOnnx {
+            let model_path = lookup("AIMBA_DG_LOCAL_ONNX_MODEL_PATH");
+            let model_sha256 = lookup("AIMBA_DG_LOCAL_ONNX_MODEL_SHA256");
+            match (model_path, model_sha256) {
+                (None, None) => None,
+                (Some(path_raw), Some(sha_raw)) => {
+                    let path = path_raw.trim();
+                    let sha = sha_raw.trim();
+                    if path.is_empty() || contains_ctl(&path_raw) {
+                        return Err(GateError::config_invalid(
+                            "AIMBA_DG_LOCAL_ONNX_MODEL_PATH must be non-empty without control characters",
+                        ));
+                    }
+                    if !is_valid_sha256_hex(sha) {
+                        return Err(GateError::config_invalid(
+                            "AIMBA_DG_LOCAL_ONNX_MODEL_SHA256 must be 64 hex characters",
+                        ));
+                    }
+                    Some(LocalOnnxConfig {
+                        model_path: PathBuf::from(path),
+                        model_sha256: sha.to_string(),
+                    })
+                }
+                _ => {
+                    return Err(GateError::config_invalid(
+                        "AIMBA_DG_LOCAL_ONNX_MODEL_PATH and AIMBA_DG_LOCAL_ONNX_MODEL_SHA256 must both be set",
+                    ));
+                }
+            }
+        } else {
+            None
+        };
+
         let http = if backend_kind == BackendKind::HttpSystemOne {
+            let base_url = lookup("AIMBA_DG_HTTP_BASE_URL")
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| GateError::config_invalid("AIMBA_DG_HTTP_BASE_URL is required"))?;
+            let model = lookup("AIMBA_DG_HTTP_MODEL")
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty() && !contains_ctl(s))
+                .ok_or_else(|| {
+                    GateError::config_invalid(
+                        "AIMBA_DG_HTTP_MODEL is required and must not contain control characters",
+                    )
+                })?;
+            let wire_mode = match lookup("AIMBA_DG_HTTP_WIRE_MODE")
+                .unwrap_or_else(|| "systemone".into())
+                .trim()
+            {
+                "systemone" => HttpWireMode::SystemOne,
+                "chat_json" => HttpWireMode::ChatJson,
+                _ => {
+                    return Err(GateError::config_invalid("invalid AIMBA_DG_HTTP_WIRE_MODE"));
+                }
+            };
+            let api_key_secret_ref = match lookup("AIMBA_DG_HTTP_API_KEY_SECRET_REF") {
+                None => None,
+                Some(raw) => Some(SecretRef::parse(&raw)?),
+            };
+            let allow_external_egress = parse_bool(
+                lookup("AIMBA_DG_HTTP_ALLOW_EXTERNAL_EGRESS"),
+                false,
+                "AIMBA_DG_HTTP_ALLOW_EXTERNAL_EGRESS",
+            )?;
+            let max_response_bytes = parse_pos_usize(
+                lookup("AIMBA_DG_HTTP_MAX_RESPONSE_BYTES"),
+                DEFAULT_MAX_RESPONSE_BYTES,
+                "AIMBA_DG_HTTP_MAX_RESPONSE_BYTES",
+            )?;
             Some(HttpConfig {
-                allow_external_egress,
+                base_url,
+                model,
+                wire_mode,
+                api_key_secret_ref,
                 custom_headers,
-                ..HttpConfig::default()
+                allow_external_egress,
+                max_response_bytes,
             })
         } else {
             None
         };
-        Ok(Self {
+
+        let cfg = Self {
             backend_kind,
             exec_mode,
             cpu_pool_workers: parse_pos_usize(
@@ -308,6 +594,16 @@ impl GateConfig {
                 lookup("AIMBA_DG_CPU_POOL_QUEUE_CAP"),
                 64,
                 "AIMBA_DG_CPU_POOL_QUEUE_CAP",
+            )?,
+            security_pool_workers: parse_pos_usize(
+                lookup("AIMBA_DG_SECURITY_POOL_WORKERS"),
+                1,
+                "AIMBA_DG_SECURITY_POOL_WORKERS",
+            )?,
+            security_pool_queue_cap: parse_pos_usize(
+                lookup("AIMBA_DG_SECURITY_POOL_QUEUE_CAP"),
+                16,
+                "AIMBA_DG_SECURITY_POOL_QUEUE_CAP",
             )?,
             cancel_check_stride: parse_pos_usize(
                 lookup("AIMBA_DG_CANCEL_CHECK_STRIDE"),
@@ -327,13 +623,15 @@ impl GateConfig {
             calib_z0,
             calib_t_eff,
             l2_conf_cap,
-            security_gate_reserved_mb: parse_u64(
+            security_gate_reserved_mb: parse_pos_u64(
                 lookup("AIMBA_DG_SECURITY_GATE_RESERVED_MB"),
                 32,
                 "AIMBA_DG_SECURITY_GATE_RESERVED_MB",
             )?,
-            local_onnx: None,
+            local_onnx,
             http,
-        })
+        };
+        cfg.validate()?;
+        Ok(cfg)
     }
 }

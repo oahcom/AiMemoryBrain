@@ -15,8 +15,8 @@ pub use backend::{sha256_file_hex, DecisionBackend, LocalOnnxBackend};
 pub use backend_http::HttpSystemOneBackend;
 pub use calibrate::{calibrate_prob, quantize_prob, rank_decisions};
 pub use config::{
-    contains_ctl, is_sensitive_header, ExecMode, GateConfig, HttpConfig, HttpWireMode,
-    LocalOnnxConfig, SecretRef,
+    contains_ctl, is_sensitive_header, is_valid_header_name, validate_http_url_egress, ExecMode,
+    GateConfig, HttpConfig, HttpWireMode, LocalOnnxConfig, SecretRef,
 };
 pub use error::{GateError, GateErrorClass, GateResult, GateSubReason};
 pub use gate::DecisionGate;
