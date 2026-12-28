@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "ci"))
 
 import check_crate_layering as layering  # noqa: E402
 
-EXPECTED_LAYERED_PACKAGES = 14
+EXPECTED_LAYERED_PACKAGES = 15
 EXPECTED_LAYERS = ["L0", "L1", "L2", "L3", "L4"]
 
 
@@ -46,14 +46,14 @@ class Rt20DependencyGraphTests(unittest.TestCase):
     def test_workspace_membership_is_pinned(self):
         members = layering.workspace_packages(self.metadata)
         self.assertEqual(
-            len(members), EXPECTED_LAYERED_PACKAGES + 1, "14 crates plus brain-bench"
+            len(members), EXPECTED_LAYERED_PACKAGES + 1, "15 crates plus brain-bench"
         )
         self.assertEqual(len(self.packages), len(members))
         self.assertEqual(
             len(set(self.packages)), len(members), "duplicate workspace member"
         )
         self.assertEqual(
-            len(self.layer_by_name), EXPECTED_LAYERED_PACKAGES, "14 layered packages"
+            len(self.layer_by_name), EXPECTED_LAYERED_PACKAGES, "15 layered packages"
         )
         self.assertEqual(
             set(self.config.get("out_of_scope", {})), {"brain-bench"}

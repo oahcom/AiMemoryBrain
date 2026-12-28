@@ -10,7 +10,8 @@
       "memory-storage",
       "memory-event-store",
       "memory-authorization",
-      "bmcp-protocol"
+      "bmcp-protocol",
+      "aimba-decision-gate"
     ],
     "L2": [
       "memory-storage-sqlite",
