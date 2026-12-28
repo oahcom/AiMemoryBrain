@@ -17,7 +17,8 @@
         ".gitignore",
         "Cargo.lock",
         "Cargo.toml"
-      ]
+      ],
+      "prompt_path": ".ai/owners/a.md"
     },
     "B": {
       "role": "Domain Model Architect",
@@ -26,7 +27,8 @@
       "path_prefixes": [
         "crates/memory-domain/"
       ],
-      "root_files": []
+      "root_files": [],
+      "prompt_path": ".ai/owners/b.md"
     },
     "C": {
       "role": "Agent Integration Architect",
@@ -35,7 +37,8 @@
       "path_prefixes": [
         "crates/agent-integration/"
       ],
-      "root_files": []
+      "root_files": [],
+      "prompt_path": ".ai/owners/c.md"
     },
     "D": {
       "role": "Memory Brain & Storage Architect",
@@ -48,7 +51,8 @@
         "crates/memory-event-store/",
         "crates/memory-event-store-sqlite/"
       ],
-      "root_files": []
+      "root_files": [],
+      "prompt_path": ".ai/owners/d.md"
     },
     "E": {
       "role": "Memory Compiler Architect",
@@ -57,7 +61,8 @@
       "path_prefixes": [
         "crates/memory-compiler/"
       ],
-      "root_files": []
+      "root_files": [],
+      "prompt_path": ".ai/owners/e.md"
     },
     "F": {
       "role": "Memory Runtime Architect",
@@ -66,7 +71,8 @@
       "path_prefixes": [
         "crates/memory-runtime/"
       ],
-      "root_files": []
+      "root_files": [],
+      "prompt_path": ".ai/owners/f.md"
     },
     "G": {
       "role": "Memory Context Architect",
@@ -75,7 +81,8 @@
       "path_prefixes": [
         "crates/memory-context/"
       ],
-      "root_files": []
+      "root_files": [],
+      "prompt_path": ".ai/owners/g.md"
     },
     "H": {
       "role": "BMCP Protocol Architect",
@@ -86,7 +93,8 @@
         "crates/bmcp-server/",
         "08-bmcp-protocol/"
       ],
-      "root_files": []
+      "root_files": [],
+      "prompt_path": ".ai/owners/h.md"
     },
     "I": {
       "role": "Security & Governance Architect",
@@ -103,7 +111,8 @@
         "security",
         "retention",
         "legal_hold"
-      ]
+      ],
+      "prompt_path": ".ai/owners/i.md"
     },
     "J": {
       "role": "CI, Testing, Autodev & Benchmarks Architect",
@@ -115,7 +124,8 @@
         "autodev/",
         "benchmarks/"
       ],
-      "root_files": []
+      "root_files": [],
+      "prompt_path": ".ai/owners/j.md"
     },
     "K": {
       "role": "Anti-Over-Engineering & Simplicity Architect",
@@ -132,7 +142,8 @@
         ".yaml",
         ".toml",
         ".json"
-      ]
+      ],
+      "prompt_path": ".ai/owners/k.md"
     }
   }
 }
