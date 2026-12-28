@@ -177,10 +177,12 @@ impl WorkerPool {
         if let Ok(mut tx_guard) = self.sender.lock() {
             tx_guard.take();
         }
-        let handles: Vec<JoinHandle<()>> = match self.workers.lock() {
-            Ok(mut w) => w.drain(..).collect(),
-            Err(_) => return,
-        };
+        let mut guard = self
+            .workers
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let handles: Vec<JoinHandle<()>> = guard.drain(..).collect();
+        drop(guard);
         for handle in handles {
             let _ = handle.join();
         }

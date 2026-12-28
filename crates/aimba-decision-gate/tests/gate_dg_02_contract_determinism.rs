@@ -282,7 +282,7 @@ mod http_tests {
 
     use aimba_decision_gate::backend::DecisionBackend;
     use aimba_decision_gate::backend_http::HttpSystemOneBackend;
-    use aimba_decision_gate::config::{HttpConfig, HttpWireMode};
+    use aimba_decision_gate::config::{HttpConfig, HttpWireMode, SecretRef};
     use aimba_decision_gate::error::{GateErrorClass, GateSubReason};
     use aimba_decision_gate::types::{CallBudget, CancelToken, CandidateInput};
 
@@ -367,6 +367,7 @@ mod http_tests {
             let cfg = HttpConfig {
                 base_url,
                 wire_mode: mode,
+                api_key_secret_ref: Some(SecretRef::parse("env:DG_API_KEY").expect("valid ref")),
                 custom_headers: BTreeMap::from([("X-Custom-Gate".into(), "wave1".into())]),
                 ..HttpConfig::default()
             };

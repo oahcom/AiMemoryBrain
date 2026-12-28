@@ -8,7 +8,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use aimba_decision_gate::backend::{DecisionBackend, LocalOnnxBackend};
 use aimba_decision_gate::config::{
-    ExecMode, GateConfig, HttpConfig, HttpWireMode, LocalOnnxConfig,
+    ExecMode, GateConfig, HttpConfig, HttpWireMode, LocalOnnxConfig, SecretRef,
 };
 use aimba_decision_gate::error::{GateError, GateErrorClass, GateResult, GateSubReason};
 use aimba_decision_gate::executor::WorkerPool;
@@ -627,6 +627,47 @@ fn audit_r2_worker_pool_survives_panic_without_losing_capacity() {
 }
 
 #[test]
+fn audit_r4_secret_ref_whitelist_and_serialize_redaction() {
+    for raw in [
+        "ghp_secret123",
+        "AIzaSySecret123",
+        "Bearer abc",
+        "no_colon_raw",
+    ] {
+        let err = SecretRef::parse(raw)
+            .expect_err("SecretRef::parse must reject non-whitelisted literal");
+        assert_eq!(err.class(), GateErrorClass::InvariantFatal, "{raw}");
+        assert_eq!(
+            err.sub_reason(),
+            GateSubReason::ErrDgConfigInvalidFailClosed,
+            "{raw}"
+        );
+        assert!(
+            !err.to_string().contains(raw),
+            "error message leaked secret literal for {raw}"
+        );
+    }
+
+    let secret = SecretRef::parse("env:DG_API_KEY").expect("valid env SecretRef");
+    let secret_json = serde_json::to_string(&secret).expect("serialize SecretRef");
+    assert_eq!(secret_json, "\"[REDACTED]\"");
+    assert!(!secret_json.contains("DG_API_KEY"));
+
+    let mut http_cfg = HttpConfig::default();
+    http_cfg.custom_headers.insert(
+        "X-Api-Key".to_string(),
+        "SUPER-SECRET-TOKEN-999".to_string(),
+    );
+    http_cfg
+        .custom_headers
+        .insert("X-Trace-Id".to_string(), "trace-42".to_string());
+    let http_json = serde_json::to_string(&http_cfg).expect("serialize HttpConfig");
+    assert!(!http_json.contains("SUPER-SECRET-TOKEN-999"));
+    assert!(http_json.contains("[REDACTED]"));
+    assert!(http_json.contains("trace-42"));
+}
+
+#[test]
 fn audit_dg01_http_backend_feature_zero_forbidden_deps() {
     let output = Command::new("cargo")
         .args([
@@ -730,11 +771,12 @@ mod http_hardening_tests {
     #[test]
     fn audit_p0_3_crlf_injection_rejected_in_key_headers_and_url() {
         let sentinel = "SUPER-SECRET-SENTINEL-9911";
-        let err_key = HttpSystemOneBackend::new(
-            base_http_cfg("http://127.0.0.1:8080".to_string()),
-            Some(format!("{sentinel}\r\nX-Evil: 1")),
-        )
-        .expect_err("CRLF in api key must be rejected");
+        let mut cfg_bad_key = base_http_cfg("http://127.0.0.1:8080".to_string());
+        cfg_bad_key.api_key_secret_ref =
+            Some(SecretRef::parse("env:DG_API_KEY").expect("valid ref"));
+        let err_key =
+            HttpSystemOneBackend::new(cfg_bad_key, Some(format!("{sentinel}\r\nX-Evil: 1")))
+                .expect_err("CRLF in api key must be rejected");
         assert_eq!(err_key.class(), GateErrorClass::ValidationInvalid);
         assert_eq!(err_key.sub_reason(), GateSubReason::InvalidInput);
         assert!(!err_key.to_string().contains(sentinel));
@@ -1090,5 +1132,130 @@ mod http_hardening_tests {
             "keepalive HTTP request hung instead of returning immediately: {elapsed:?}"
         );
         srv_keepalive.join().expect("join keepalive server");
+    }
+
+    #[test]
+    fn audit_r4_http_chunked_keepalive_conflicting_cl_and_unreferenced_key() {
+        let cand = one_cand();
+        let cancel = CancelToken::new();
+
+        // (a) api_key_secret_ref: None + resolved_api_key: Some("sk-orphan-secret-999")
+        let orphan_secret = "sk-orphan-secret-999";
+        let err_orphan = HttpSystemOneBackend::new(
+            base_http_cfg("http://127.0.0.1:8080/v1".to_string()),
+            Some(orphan_secret.to_string()),
+        )
+        .expect_err("unreferenced resolved_api_key must fail closed");
+        assert_eq!(err_orphan.class(), GateErrorClass::InvariantFatal);
+        assert_eq!(
+            err_orphan.sub_reason(),
+            GateSubReason::ErrDgConfigInvalidFailClosed
+        );
+        assert!(
+            !err_orphan.to_string().contains(orphan_secret),
+            "error message leaked unreferenced api key"
+        );
+
+        // (b) Transfer-Encoding: chunked + Keep-Alive kept open for 800ms -> Ok(0.82) in < 250ms
+        let listener_chunked =
+            TcpListener::bind("127.0.0.1:0").expect("bind chunked keepalive listener");
+        let addr_chunked = listener_chunked
+            .local_addr()
+            .expect("chunked keepalive listener addr");
+        let srv_chunked = thread::spawn(move || {
+            let (mut stream, _) = listener_chunked
+                .accept()
+                .expect("accept chunked keepalive connection");
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+            let mut req_buf = [0u8; 4096];
+            let _ = stream.read(&mut req_buf);
+            let resp = concat!(
+                "HTTP/1.1 200 OK\r\n",
+                "Transfer-Encoding: chunked\r\n",
+                "Connection: keep-alive\r\n\r\n",
+                "7\r\n{\"score\r\n",
+                "7\r\n\":0.82}\r\n",
+                "0\r\n\r\n"
+            );
+            let _ = stream.write_all(resp.as_bytes());
+            let _ = stream.flush();
+            thread::sleep(Duration::from_millis(800));
+        });
+
+        let backend_chunked =
+            HttpSystemOneBackend::new(base_http_cfg(format!("http://{addr_chunked}")), None)
+                .expect("backend chunked keepalive");
+        let t_chunked = Instant::now();
+        let score_chunked = backend_chunked
+            .score_one("q", &cand, &CallBudget::from_timeout_ms(300), &cancel)
+            .expect("chunked keepalive response must succeed without waiting for EOF");
+        let elapsed_chunked = t_chunked.elapsed();
+        assert!(
+            (score_chunked - 0.82).abs() < 1e-6,
+            "got score={score_chunked}"
+        );
+        assert!(
+            elapsed_chunked < Duration::from_millis(250),
+            "chunked keepalive request hung instead of returning immediately: {elapsed_chunked:?}"
+        );
+        srv_chunked.join().expect("join chunked keepalive server");
+
+        // (c) Conflicting Content-Length + Keep-Alive kept open for 800ms -> WirePayloadMalformed in < 250ms
+        let listener_cl =
+            TcpListener::bind("127.0.0.1:0").expect("bind conflicting cl keepalive listener");
+        let addr_cl = listener_cl
+            .local_addr()
+            .expect("conflicting cl keepalive listener addr");
+        let srv_cl = thread::spawn(move || {
+            let (mut stream, _) = listener_cl
+                .accept()
+                .expect("accept conflicting cl connection");
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+            let mut req_buf = [0u8; 4096];
+            let _ = stream.read(&mut req_buf);
+            let resp = concat!(
+                "HTTP/1.1 200 OK\r\n",
+                "Content-Length: 13\r\n",
+                "Content-Length: 14\r\n",
+                "Connection: keep-alive\r\n\r\n",
+                "{\"score\":0.5}"
+            );
+            let _ = stream.write_all(resp.as_bytes());
+            let _ = stream.flush();
+            thread::sleep(Duration::from_millis(800));
+        });
+
+        let backend_cl =
+            HttpSystemOneBackend::new(base_http_cfg(format!("http://{addr_cl}")), None)
+                .expect("backend conflicting cl");
+        let t_cl = Instant::now();
+        let err_cl = backend_cl
+            .score_one("q", &cand, &CallBudget::from_timeout_ms(300), &cancel)
+            .expect_err("conflicting Content-Length must fail immediately");
+        let elapsed_cl = t_cl.elapsed();
+        assert_eq!(err_cl.class(), GateErrorClass::DependencyUnavailable);
+        assert_eq!(err_cl.sub_reason(), GateSubReason::WirePayloadMalformed);
+        assert!(
+            elapsed_cl < Duration::from_millis(250),
+            "conflicting Content-Length dragged instead of failing immediately: {elapsed_cl:?}"
+        );
+        srv_cl.join().expect("join conflicting cl server");
+
+        // (d) Malformed status line and whitespace before header colon -> WirePayloadMalformed
+        let bad_responses = [
+            "FOO 200 OK\r\nContent-Length: 13\r\n\r\n{\"score\":0.5}",
+            "HTTP/1.1 200 OK\r\nContent-Length : 13\r\n\r\n{\"score\":0.5}",
+        ];
+        for raw in bad_responses {
+            let (url, srv) = serve_once(raw.as_bytes().to_vec());
+            let backend =
+                HttpSystemOneBackend::new(base_http_cfg(url), None).expect("backend malformed");
+            let err = backend
+                .score_one("q", &cand, &CallBudget::from_timeout_ms(2_000), &cancel)
+                .expect_err("malformed status line or header must fail immediately");
+            srv.join().expect("join malformed server");
+            assert_eq!(err.class(), GateErrorClass::DependencyUnavailable);
+            assert_eq!(err.sub_reason(), GateSubReason::WirePayloadMalformed);
+        }
     }
 }

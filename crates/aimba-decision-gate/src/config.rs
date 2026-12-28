@@ -1,6 +1,7 @@
 use crate::error::{GateError, GateResult, GateSubReason};
 use crate::types::{BackendKind, CallBudget};
-use serde::{Deserialize, Serialize};
+use serde::ser::SerializeStruct;
+use serde::{Deserialize, Serialize, Serializer};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -283,20 +284,62 @@ fn is_valid_sha256_hex(s: &str) -> bool {
     s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Deserialize)]
 pub struct SecretRef(String);
 
 impl SecretRef {
     pub fn parse(raw: &str) -> GateResult<Self> {
         let trimmed = raw.trim();
-        if trimmed.is_empty() || contains_ctl(raw) || trimmed.starts_with("sk-") {
-            return Err(GateError::config_invalid("invalid SecretRef"));
+        if trimmed.is_empty() || contains_ctl(raw) {
+            return Err(GateError::new(
+                GateSubReason::ErrDgConfigInvalidFailClosed,
+                "invalid SecretRef",
+            ));
+        }
+        let lower = trimmed.to_ascii_lowercase();
+        if ["sk-", "ghp_", "aiza", "bearer "]
+            .iter()
+            .any(|prefix| lower.starts_with(prefix))
+        {
+            return Err(GateError::new(
+                GateSubReason::ErrDgConfigInvalidFailClosed,
+                "invalid SecretRef",
+            ));
+        }
+        let Some((scheme, identifier)) = trimmed.split_once(':') else {
+            return Err(GateError::new(
+                GateSubReason::ErrDgConfigInvalidFailClosed,
+                "invalid SecretRef",
+            ));
+        };
+        let valid_scheme = !scheme.is_empty()
+            && scheme
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-');
+        let valid_identifier = !identifier.is_empty()
+            && !identifier
+                .chars()
+                .any(|c| c.is_whitespace() || c.is_control());
+        if !valid_scheme || !valid_identifier {
+            return Err(GateError::new(
+                GateSubReason::ErrDgConfigInvalidFailClosed,
+                "invalid SecretRef",
+            ));
         }
         Ok(Self(trimmed.to_string()))
     }
 
     pub fn as_ref_name(&self) -> &str {
         &self.0
+    }
+}
+
+impl Serialize for SecretRef {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.serialize_str("[REDACTED]")
     }
 }
 
@@ -318,7 +361,7 @@ pub struct LocalOnnxConfig {
     pub model_sha256: String,
 }
 
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Deserialize)]
 pub struct HttpConfig {
     pub base_url: String,
     pub model: String,
@@ -340,6 +383,35 @@ impl Default for HttpConfig {
             allow_external_egress: false,
             max_response_bytes: DEFAULT_MAX_RESPONSE_BYTES,
         }
+    }
+}
+
+impl Serialize for HttpConfig {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let redacted: BTreeMap<&str, &str> = self
+            .custom_headers
+            .iter()
+            .map(|(k, v)| {
+                let val = if is_sensitive_header(k) {
+                    "[REDACTED]"
+                } else {
+                    v.as_str()
+                };
+                (k.as_str(), val)
+            })
+            .collect();
+        let mut state = serializer.serialize_struct("HttpConfig", 7)?;
+        state.serialize_field("base_url", &self.base_url)?;
+        state.serialize_field("model", &self.model)?;
+        state.serialize_field("wire_mode", &self.wire_mode)?;
+        state.serialize_field("api_key_secret_ref", &self.api_key_secret_ref)?;
+        state.serialize_field("custom_headers", &redacted)?;
+        state.serialize_field("allow_external_egress", &self.allow_external_egress)?;
+        state.serialize_field("max_response_bytes", &self.max_response_bytes)?;
+        state.end()
     }
 }
 
