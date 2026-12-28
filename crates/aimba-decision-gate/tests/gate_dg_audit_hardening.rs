@@ -685,7 +685,7 @@ mod http_hardening_tests {
 
     use aimba_decision_gate::backend::DecisionBackend;
     use aimba_decision_gate::backend_http::HttpSystemOneBackend;
-    use aimba_decision_gate::config::{GateConfig, HttpConfig, HttpWireMode};
+    use aimba_decision_gate::config::{GateConfig, HttpConfig, HttpWireMode, SecretRef};
     use aimba_decision_gate::error::{GateErrorClass, GateSubReason};
     use aimba_decision_gate::types::{BackendKind, CallBudget, CancelToken, CandidateInput};
 
@@ -855,14 +855,15 @@ mod http_hardening_tests {
             http: Some(base_http_cfg(https_url.clone())),
             ..GateConfig::default()
         };
-        assert!(
-            https_gate_cfg.validate().is_err(),
-            "GateConfig::validate() must reject https://"
-        );
-        assert!(
-            HttpSystemOneBackend::new(base_http_cfg(https_url), None).is_err(),
-            "HttpSystemOneBackend::new() must reject https://"
-        );
+        let err_https_cfg = https_gate_cfg
+            .validate()
+            .expect_err("GateConfig::validate() must reject https://");
+        assert_eq!(err_https_cfg.class(), GateErrorClass::ValidationInvalid);
+        assert_eq!(err_https_cfg.sub_reason(), GateSubReason::InvalidInput);
+        let err_https_backend = HttpSystemOneBackend::new(base_http_cfg(https_url), None)
+            .expect_err("HttpSystemOneBackend::new() must reject https://");
+        assert_eq!(err_https_backend.class(), GateErrorClass::ValidationInvalid);
+        assert_eq!(err_https_backend.sub_reason(), GateSubReason::InvalidInput);
 
         // 2. Forbidden custom headers (Authorization, Host) rejected with ValidationInvalid / InvalidInput
         for (name, value) in [("Authorization", "Bearer evil"), ("Host", "evil.example")] {
@@ -963,5 +964,131 @@ mod http_hardening_tests {
             elapsed < Duration::from_millis(250),
             "cancelled HTTP request took too long: {elapsed:?}"
         );
+    }
+
+    #[test]
+    fn audit_r3_http_secret_ref_te_smuggle_content_type_url_trailer_and_keepalive() {
+        let cand = one_cand();
+        let budget = CallBudget::from_timeout_ms(2_000);
+        let cancel = CancelToken::new();
+
+        // (a) api_key_secret_ref set with resolved_api_key: None -> InvariantFatal / ErrDgConfigInvalidFailClosed
+        let mut cfg_missing_key = base_http_cfg("http://127.0.0.1:8080/v1".to_string());
+        cfg_missing_key.api_key_secret_ref = Some(SecretRef::parse("env:DG_API_KEY").expect("ref"));
+        let err_missing_key = HttpSystemOneBackend::new(cfg_missing_key, None)
+            .expect_err("api_key_secret_ref without resolved_api_key must fail closed");
+        assert_eq!(err_missing_key.class(), GateErrorClass::InvariantFatal);
+        assert_eq!(
+            err_missing_key.sub_reason(),
+            GateSubReason::ErrDgConfigInvalidFailClosed
+        );
+
+        // (b) Content-Type injection and query/fragment in base_url -> ValidationInvalid / InvalidInput
+        let mut cfg_ct = base_http_cfg("http://127.0.0.1:8080/v1".to_string());
+        cfg_ct
+            .custom_headers
+            .insert("Content-Type".to_string(), "text/plain".to_string());
+        let err_ct = HttpSystemOneBackend::new(cfg_ct, None)
+            .expect_err("Content-Type custom header must be rejected");
+        assert_eq!(err_ct.class(), GateErrorClass::ValidationInvalid);
+        assert_eq!(err_ct.sub_reason(), GateSubReason::InvalidInput);
+
+        for bad_url in [
+            "http://127.0.0.1:8080/v1?foo=bar",
+            "http://127.0.0.1:8080/v1#frag",
+        ] {
+            let err_url = HttpSystemOneBackend::new(base_http_cfg(bad_url.to_string()), None)
+                .expect_err("base_url with query or fragment must be rejected");
+            assert_eq!(
+                err_url.class(),
+                GateErrorClass::ValidationInvalid,
+                "{bad_url}"
+            );
+            assert_eq!(
+                err_url.sub_reason(),
+                GateSubReason::InvalidInput,
+                "{bad_url}"
+            );
+        }
+
+        // (c) Transfer-Encoding: gzip, chunked -> DependencyUnavailable / WirePayloadMalformed
+        let resp_te_gzip = concat!(
+            "HTTP/1.1 200 OK\r\n",
+            "Content-Type: application/json\r\n",
+            "Transfer-Encoding: gzip, chunked\r\n",
+            "Connection: close\r\n\r\n",
+            "8\r\n{\"score\"\r\n",
+            "6\r\n:0.82}\r\n",
+            "0\r\n\r\n"
+        )
+        .as_bytes()
+        .to_vec();
+        let (url_te_gzip, srv_te_gzip) = serve_once(resp_te_gzip);
+        let backend_te_gzip =
+            HttpSystemOneBackend::new(base_http_cfg(url_te_gzip), None).expect("backend te gzip");
+        let err_te_gzip = backend_te_gzip
+            .score_one("q", &cand, &budget, &cancel)
+            .expect_err("Transfer-Encoding: gzip, chunked must fail with WirePayloadMalformed");
+        srv_te_gzip.join().expect("join te gzip");
+        assert_eq!(err_te_gzip.class(), GateErrorClass::DependencyUnavailable);
+        assert_eq!(
+            err_te_gzip.sub_reason(),
+            GateSubReason::WirePayloadMalformed
+        );
+
+        // (d) Malformed chunked trailer -> DependencyUnavailable / WirePayloadMalformed
+        let resp_bad_trailer = concat!(
+            "HTTP/1.1 200 OK\r\n",
+            "Content-Type: application/json\r\n",
+            "Transfer-Encoding: chunked\r\n",
+            "Connection: close\r\n\r\n",
+            "8\r\n{\"score\"\r\n",
+            "6\r\n:0.82}\r\n",
+            "0\r\nBadTrailerWithoutColon\r\n\r\n"
+        )
+        .as_bytes()
+        .to_vec();
+        let (url_trailer, srv_trailer) = serve_once(resp_bad_trailer);
+        let backend_trailer =
+            HttpSystemOneBackend::new(base_http_cfg(url_trailer), None).expect("backend trailer");
+        let err_trailer = backend_trailer
+            .score_one("q", &cand, &budget, &cancel)
+            .expect_err("malformed chunked trailer must fail with WirePayloadMalformed");
+        srv_trailer.join().expect("join trailer");
+        assert_eq!(err_trailer.class(), GateErrorClass::DependencyUnavailable);
+        assert_eq!(
+            err_trailer.sub_reason(),
+            GateSubReason::WirePayloadMalformed
+        );
+
+        // (e) Keep-Alive socket kept open for 800ms after sending Content-Length: 13 -> Ok(0.9) in < 250ms
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind keepalive listener");
+        let addr = listener.local_addr().expect("keepalive listener addr");
+        let srv_keepalive = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept keepalive connection");
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+            let mut req_buf = [0u8; 4096];
+            let _ = stream.read(&mut req_buf);
+            let resp = b"HTTP/1.1 200 OK\r\nContent-Length: 13\r\n\r\n{\"score\":0.9}";
+            let _ = stream.write_all(resp);
+            let _ = stream.flush();
+            thread::sleep(Duration::from_millis(800));
+        });
+
+        let backend_keepalive =
+            HttpSystemOneBackend::new(base_http_cfg(format!("http://{addr}")), None)
+                .expect("backend keepalive");
+        let started = Instant::now();
+        let score = backend_keepalive
+            .score_one("q", &cand, &budget, &cancel)
+            .expect("keepalive response with exact Content-Length must succeed");
+        let elapsed = started.elapsed();
+
+        assert!((score - 0.9).abs() < 1e-6, "got score={score}");
+        assert!(
+            elapsed < Duration::from_millis(250),
+            "keepalive HTTP request hung instead of returning immediately: {elapsed:?}"
+        );
+        srv_keepalive.join().expect("join keepalive server");
     }
 }

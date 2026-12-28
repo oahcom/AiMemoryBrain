@@ -35,6 +35,11 @@ impl fmt::Debug for HttpSystemOneBackend {
 impl HttpSystemOneBackend {
     pub fn new(config: HttpConfig, resolved_api_key: Option<String>) -> GateResult<Self> {
         let _ = parse_and_validate_http_url(&config.base_url, config.allow_external_egress)?;
+        if config.api_key_secret_ref.is_some() && resolved_api_key.is_none() {
+            return Err(GateError::config_invalid(
+                "api_key_secret_ref configured without resolved api key",
+            ));
+        }
         validate_headers_and_key(&config, resolved_api_key.as_deref())?;
         Ok(Self {
             config,
@@ -154,7 +159,14 @@ fn write_all_with_deadline(
     let mut written = 0usize;
     while written < data.len() {
         let remaining = check_cancel_and_budget(budget, cancel)?;
-        let _ = stream.set_write_timeout(Some(remaining.min(IO_POLL_SLICE)));
+        stream
+            .set_write_timeout(Some(remaining.min(IO_POLL_SLICE)))
+            .map_err(|_| {
+                GateError::new(
+                    GateSubReason::BackendUnavailable,
+                    "set write timeout failed",
+                )
+            })?;
         match stream.write(&data[written..]) {
             Ok(0) => {
                 return Err(GateError::new(
@@ -179,9 +191,61 @@ fn write_all_with_deadline(
         }
     }
     let remaining = check_cancel_and_budget(budget, cancel)?;
-    let _ = stream.set_write_timeout(Some(remaining.min(IO_POLL_SLICE)));
+    stream
+        .set_write_timeout(Some(remaining.min(IO_POLL_SLICE)))
+        .map_err(|_| {
+            GateError::new(
+                GateSubReason::BackendUnavailable,
+                "set write timeout failed",
+            )
+        })?;
     let _ = stream.flush();
     Ok(())
+}
+
+fn expected_body_len_from_headers(
+    raw_headers: &[u8],
+    max_bytes: usize,
+) -> GateResult<Option<usize>> {
+    let Ok(head) = std::str::from_utf8(raw_headers) else {
+        return Ok(None);
+    };
+    let mut has_te = false;
+    let mut content_length: Option<usize> = None;
+    for line in head.split("\r\n").skip(1) {
+        let Some((raw_name, raw_val)) = line.split_once(':') else {
+            return Ok(None);
+        };
+        let name = raw_name.trim();
+        let val = raw_val.trim();
+        if name.eq_ignore_ascii_case("transfer-encoding") {
+            has_te = true;
+        } else if name.eq_ignore_ascii_case("content-length") {
+            let Ok(parsed_len) = parse_content_length_value(val) else {
+                return Ok(None);
+            };
+            if let Some(prev) = content_length {
+                if prev != parsed_len {
+                    return Ok(None);
+                }
+            } else {
+                content_length = Some(parsed_len);
+            }
+        }
+    }
+    if has_te {
+        return Ok(None);
+    }
+    if let Some(expected_len) = content_length {
+        if expected_len > max_bytes {
+            return Err(GateError::new(
+                GateSubReason::BackendUnavailable,
+                "http response exceeded max_response_bytes",
+            ));
+        }
+        return Ok(Some(expected_len));
+    }
+    Ok(None)
 }
 
 fn read_bounded_response(
@@ -193,10 +257,15 @@ fn read_bounded_response(
     let limit = max_bytes.saturating_add(1);
     let mut buf = Vec::new();
     let mut tmp = [0u8; 8192];
+    let mut header_check: Option<(usize, Option<usize>)> = None;
 
     loop {
         let remaining = check_cancel_and_budget(budget, cancel)?;
-        let _ = stream.set_read_timeout(Some(remaining.min(IO_POLL_SLICE)));
+        stream
+            .set_read_timeout(Some(remaining.min(IO_POLL_SLICE)))
+            .map_err(|_| {
+                GateError::new(GateSubReason::BackendUnavailable, "set read timeout failed")
+            })?;
         let remaining_cap = limit.saturating_sub(buf.len());
         if remaining_cap == 0 {
             return Err(GateError::new(
@@ -214,6 +283,25 @@ fn read_bounded_response(
                         GateSubReason::BackendUnavailable,
                         "http response exceeded max_response_bytes",
                     ));
+                }
+                let (body_start, expected_len) = match header_check {
+                    Some(state) => state,
+                    None => {
+                        if let Some(head_end) = find_bytes(&buf, b"\r\n\r\n") {
+                            let expected =
+                                expected_body_len_from_headers(&buf[..head_end], max_bytes)?;
+                            let state = (head_end + 4, expected);
+                            header_check = Some(state);
+                            state
+                        } else {
+                            continue;
+                        }
+                    }
+                };
+                if let Some(expected) = expected_len {
+                    if buf.len().saturating_sub(body_start) >= expected {
+                        break;
+                    }
                 }
             }
             Err(err)
@@ -518,13 +606,14 @@ impl DecisionBackend for HttpSystemOneBackend {
             let name = raw_name.trim();
             let val = raw_val.trim();
             if name.eq_ignore_ascii_case("transfer-encoding") {
-                has_transfer_encoding = true;
-                if val
-                    .split(',')
-                    .any(|tok| tok.trim().eq_ignore_ascii_case("chunked"))
-                {
-                    is_chunked = true;
+                if has_transfer_encoding || !val.eq_ignore_ascii_case("chunked") {
+                    return Err(GateError::new(
+                        GateSubReason::WirePayloadMalformed,
+                        "unsupported or ambiguous transfer-encoding",
+                    ));
                 }
+                has_transfer_encoding = true;
+                is_chunked = true;
             } else if name.eq_ignore_ascii_case("content-length") {
                 let parsed_len = parse_content_length_value(val)?;
                 if let Some(prev) = content_length {

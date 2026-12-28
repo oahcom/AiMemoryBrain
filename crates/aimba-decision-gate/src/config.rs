@@ -14,6 +14,7 @@ const MAX_MAX_RESPONSE_BYTES: usize = 16_777_216;
 pub const FORBIDDEN_CUSTOM_HEADERS: &[&str] = &[
     "host",
     "content-length",
+    "content-type",
     "transfer-encoding",
     "connection",
     "authorization",
@@ -162,6 +163,12 @@ pub fn parse_and_validate_http_url(
         return Err(GateError::new(
             GateSubReason::InvalidInput,
             "http base_url authority is empty or contains forbidden '@'",
+        ));
+    }
+    if raw_path.contains('?') || raw_path.contains('#') {
+        return Err(GateError::new(
+            GateSubReason::InvalidInput,
+            "http base_url must not contain query or fragment",
         ));
     }
 
