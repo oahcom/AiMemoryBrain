@@ -1,3 +1,4 @@
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{sync_channel, RecvTimeoutError, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
@@ -46,7 +47,9 @@ impl WorkerPool {
                         guard.recv()
                     };
                     match job {
-                        Ok(f) => f(),
+                        Ok(task) => {
+                            let _ = catch_unwind(AssertUnwindSafe(task));
+                        }
                         Err(_) => break,
                     }
                 }
@@ -101,7 +104,14 @@ impl WorkerPool {
                 )));
                 return;
             }
-            let _ = res_tx.send(f());
+            let result = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+                Ok(res) => res,
+                Err(_) => Err(GateError::new(
+                    GateSubReason::BackendUnavailable,
+                    "decision gate worker caught panic",
+                )),
+            };
+            let _ = res_tx.send(result);
         });
 
         let send_res = {

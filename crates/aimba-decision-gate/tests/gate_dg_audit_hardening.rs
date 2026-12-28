@@ -1,13 +1,15 @@
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use aimba_decision_gate::backend::{DecisionBackend, LocalOnnxBackend};
-use aimba_decision_gate::config::{ExecMode, GateConfig, HttpWireMode, LocalOnnxConfig};
+use aimba_decision_gate::config::{
+    ExecMode, GateConfig, HttpConfig, HttpWireMode, LocalOnnxConfig,
+};
 use aimba_decision_gate::error::{GateError, GateErrorClass, GateResult, GateSubReason};
 use aimba_decision_gate::executor::WorkerPool;
 use aimba_decision_gate::gate::DecisionGate;
@@ -72,6 +74,31 @@ impl DecisionBackend for CountingHttpBackend {
     ) -> GateResult<f64> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         Ok(0.75)
+    }
+}
+
+struct PanicOnceLocalBackend {
+    panic_next: Arc<AtomicBool>,
+    calls: Arc<AtomicUsize>,
+}
+
+impl DecisionBackend for PanicOnceLocalBackend {
+    fn kind(&self) -> BackendKind {
+        BackendKind::LocalOnnx
+    }
+
+    fn score_one(
+        &self,
+        _query: &str,
+        _candidate: &CandidateInput,
+        _budget: &CallBudget,
+        _cancel: &CancelToken,
+    ) -> GateResult<f64> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        if self.panic_next.swap(false, Ordering::SeqCst) {
+            panic!("simulated boom");
+        }
+        Ok(0.8)
     }
 }
 
@@ -234,7 +261,11 @@ fn audit_p0_2_security_path_blocks_http_backend() {
     let backend = Arc::new(CountingHttpBackend {
         calls: Arc::clone(&calls),
     });
-    let cfg = GateConfig::default();
+    let cfg = GateConfig {
+        backend_kind: BackendKind::HttpSystemOne,
+        http: Some(HttpConfig::default()),
+        ..GateConfig::default()
+    };
     let budget = cfg.default_budget();
     let gate = DecisionGate::new(cfg, backend).expect("construct gate");
 
@@ -370,6 +401,58 @@ fn audit_p1_2_local_onnx_score_one_inline_mode_and_tiebreak_concurrent_permutati
         assert!(d.raw_logit.is_finite());
         assert!(d.calibrated_prob.is_finite());
     }
+    let alpha = distinct_out
+        .decisions
+        .iter()
+        .find(|d| d.doc_id == "doc-alpha")
+        .expect("doc-alpha present");
+    let beta = distinct_out
+        .decisions
+        .iter()
+        .find(|d| d.doc_id == "doc-beta")
+        .expect("doc-beta present");
+    assert!(
+        alpha.raw_logit > beta.raw_logit,
+        "expected doc-alpha ({}) > doc-beta ({})",
+        alpha.raw_logit,
+        beta.raw_logit
+    );
+
+    let cjk_out = gate
+        .evaluate(make_req(
+            "t",
+            GatePath::Standard,
+            "内存所有权借用检查",
+            budget,
+            vec![
+                make_cand("t", "doc-zh-rel", "c-1", "内存所有权借用检查规则与安全边界"),
+                make_cand("t", "doc-zh-irrel", "c-2", "今天天气晴朗适合去公园散步"),
+            ],
+        ))
+        .expect("CJK inline evaluate must succeed");
+    assert_eq!(cjk_out.decisions.len(), 2);
+    let zh_rel = cjk_out
+        .decisions
+        .iter()
+        .find(|d| d.doc_id == "doc-zh-rel")
+        .expect("doc-zh-rel present");
+    let zh_irrel = cjk_out
+        .decisions
+        .iter()
+        .find(|d| d.doc_id == "doc-zh-irrel")
+        .expect("doc-zh-irrel present");
+    assert!(zh_rel.raw_logit.is_finite() && zh_irrel.raw_logit.is_finite());
+    assert!(
+        zh_rel.raw_logit > 0.0,
+        "CJK relevant raw_logit must not degenerate to 0.0: {}",
+        zh_rel.raw_logit
+    );
+    assert!(
+        zh_rel.raw_logit > zh_irrel.raw_logit,
+        "expected doc-zh-rel ({}) > doc-zh-irrel ({})",
+        zh_rel.raw_logit,
+        zh_irrel.raw_logit
+    );
 
     let tied_candidates = vec![
         make_cand("t", "doc-b", "chunk-2", "identical payload text"),
@@ -445,6 +528,105 @@ fn audit_p1_2_local_onnx_score_one_inline_mode_and_tiebreak_concurrent_permutati
 }
 
 #[test]
+fn audit_r2_backend_kind_mismatch_and_blank_scope_rejected() {
+    // (a) config.backend_kind == LocalOnnx paired with HttpSystemOne backend
+    let http_calls = Arc::new(AtomicUsize::new(0));
+    let mismatch_err = DecisionGate::new(
+        GateConfig {
+            backend_kind: BackendKind::LocalOnnx,
+            ..GateConfig::default()
+        },
+        Arc::new(CountingHttpBackend { calls: http_calls }),
+    )
+    .err()
+    .expect("mismatched backend_kind must fail closed in DecisionGate::new");
+    assert_eq!(mismatch_err.class(), GateErrorClass::InvariantFatal);
+    assert_eq!(
+        mismatch_err.sub_reason(),
+        GateSubReason::ErrDgConfigInvalidFailClosed
+    );
+
+    // (b) whitespace-only expected_scope must be rejected
+    let local_calls = Arc::new(AtomicUsize::new(0));
+    let gate = DecisionGate::new(
+        GateConfig {
+            backend_kind: BackendKind::LocalOnnx,
+            exec_mode: ExecMode::Inline,
+            ..GateConfig::default()
+        },
+        Arc::new(PanicOnceLocalBackend {
+            panic_next: Arc::new(AtomicBool::new(false)),
+            calls: Arc::clone(&local_calls),
+        }),
+    )
+    .expect("construct inline gate");
+    let budget = gate.default_budget();
+    let blank_err = gate
+        .evaluate(make_req(
+            "   ",
+            GatePath::Standard,
+            "query",
+            budget,
+            vec![make_cand("   ", "doc-1", "c-1", "text")],
+        ))
+        .expect_err("whitespace-only expected_scope must be rejected");
+    assert_eq!(blank_err.class(), GateErrorClass::ValidationInvalid);
+    assert_eq!(blank_err.sub_reason(), GateSubReason::InvalidInput);
+    assert_eq!(local_calls.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn audit_r2_worker_pool_survives_panic_without_losing_capacity() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let panic_next = Arc::new(AtomicBool::new(true));
+    let cfg = GateConfig {
+        backend_kind: BackendKind::LocalOnnx,
+        exec_mode: ExecMode::CpuPool,
+        security_pool_workers: 1,
+        security_pool_queue_cap: 8,
+        ..GateConfig::default()
+    };
+    let gate = DecisionGate::new(
+        cfg,
+        Arc::new(PanicOnceLocalBackend {
+            panic_next: Arc::clone(&panic_next),
+            calls: Arc::clone(&calls),
+        }),
+    )
+    .expect("construct gate with single security worker");
+
+    let first_err = gate
+        .evaluate(make_req(
+            "tenant-a",
+            GatePath::Security,
+            "first call panics",
+            CallBudget::from_timeout_ms(500),
+            vec![make_cand("tenant-a", "d1", "c1", "payload one")],
+        ))
+        .expect_err("first call panic must surface as Err");
+    assert_eq!(first_err.class(), GateErrorClass::DependencyUnavailable);
+    assert_eq!(first_err.sub_reason(), GateSubReason::BackendUnavailable);
+
+    let second_ok = gate
+        .evaluate(make_req(
+            "tenant-a",
+            GatePath::Security,
+            "second call recovers",
+            CallBudget::from_timeout_ms(500),
+            vec![make_cand("tenant-a", "d2", "c2", "payload two")],
+        ))
+        .expect("worker pool must survive panic and serve subsequent security request");
+    assert_eq!(second_ok.decisions.len(), 1);
+    assert!(
+        gate.active_workers() > 0,
+        "expected active_workers() > 0 after panic recovery"
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+
+    gate.shutdown();
+}
+
+#[test]
 fn audit_dg01_http_backend_feature_zero_forbidden_deps() {
     let output = Command::new("cargo")
         .args([
@@ -499,13 +681,13 @@ mod http_hardening_tests {
     use std::io::{Read, Write};
     use std::net::{Shutdown, TcpListener};
     use std::thread;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use aimba_decision_gate::backend::DecisionBackend;
     use aimba_decision_gate::backend_http::HttpSystemOneBackend;
-    use aimba_decision_gate::config::{HttpConfig, HttpWireMode};
+    use aimba_decision_gate::config::{GateConfig, HttpConfig, HttpWireMode};
     use aimba_decision_gate::error::{GateErrorClass, GateSubReason};
-    use aimba_decision_gate::types::{CallBudget, CancelToken, CandidateInput};
+    use aimba_decision_gate::types::{BackendKind, CallBudget, CancelToken, CandidateInput};
 
     fn one_cand() -> CandidateInput {
         CandidateInput {
@@ -660,5 +842,126 @@ mod http_hardening_tests {
         srv_d.join().expect("join d");
         assert_eq!(err_d.class(), GateErrorClass::DependencyUnavailable);
         assert_eq!(err_d.sub_reason(), GateSubReason::BackendUnavailable);
+    }
+
+    #[test]
+    fn audit_r2_http_https_forbidden_auth_truncated_cl_and_cancel() {
+        let cand = one_cand();
+
+        // 1. https://127.0.0.1:8443/v1 rejected in both GateConfig::validate() and HttpSystemOneBackend::new()
+        let https_url = "https://127.0.0.1:8443/v1".to_string();
+        let https_gate_cfg = GateConfig {
+            backend_kind: BackendKind::HttpSystemOne,
+            http: Some(base_http_cfg(https_url.clone())),
+            ..GateConfig::default()
+        };
+        assert!(
+            https_gate_cfg.validate().is_err(),
+            "GateConfig::validate() must reject https://"
+        );
+        assert!(
+            HttpSystemOneBackend::new(base_http_cfg(https_url), None).is_err(),
+            "HttpSystemOneBackend::new() must reject https://"
+        );
+
+        // 2. Forbidden custom headers (Authorization, Host) rejected with ValidationInvalid / InvalidInput
+        for (name, value) in [("Authorization", "Bearer evil"), ("Host", "evil.example")] {
+            let mut cfg = base_http_cfg("http://127.0.0.1:8080/v1".to_string());
+            cfg.custom_headers
+                .insert(name.to_string(), value.to_string());
+            let err = HttpSystemOneBackend::new(cfg, None)
+                .expect_err(&format!("forbidden header {name} must be rejected"));
+            assert_eq!(err.class(), GateErrorClass::ValidationInvalid, "{name}");
+            assert_eq!(err.sub_reason(), GateSubReason::InvalidInput, "{name}");
+        }
+
+        // 3. Truncated Content-Length: declares 50 bytes, sends 13 bytes {"score":0.9} and closes
+        let partial_body = "{\"score\":0.9}";
+        assert_eq!(partial_body.len(), 13);
+        let resp_trunc = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 50\r\nConnection: close\r\n\r\n{partial_body}"
+        )
+        .into_bytes();
+        let (url_trunc, srv_trunc) = serve_once(resp_trunc);
+        let backend_trunc =
+            HttpSystemOneBackend::new(base_http_cfg(url_trunc), None).expect("backend trunc");
+        let err_trunc = backend_trunc
+            .score_one(
+                "q",
+                &cand,
+                &CallBudget::from_timeout_ms(2_000),
+                &CancelToken::new(),
+            )
+            .expect_err("truncated Content-Length must fail with WirePayloadMalformed");
+        srv_trunc.join().expect("join trunc");
+        assert_eq!(err_trunc.class(), GateErrorClass::DependencyUnavailable);
+        assert_eq!(err_trunc.sub_reason(), GateSubReason::WirePayloadMalformed);
+
+        // 4. Conflicting Transfer-Encoding: chunked + Content-Length: 13 -> WirePayloadMalformed
+        let resp_smuggle = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nContent-Length: 13\r\nConnection: close\r\n\r\n{partial_body}"
+        )
+        .into_bytes();
+        let (url_smuggle, srv_smuggle) = serve_once(resp_smuggle);
+        let backend_smuggle =
+            HttpSystemOneBackend::new(base_http_cfg(url_smuggle), None).expect("backend smuggle");
+        let err_smuggle = backend_smuggle
+            .score_one(
+                "q",
+                &cand,
+                &CallBudget::from_timeout_ms(2_000),
+                &CancelToken::new(),
+            )
+            .expect_err("conflicting TE+CL must fail with WirePayloadMalformed");
+        srv_smuggle.join().expect("join smuggle");
+        assert_eq!(err_smuggle.class(), GateErrorClass::DependencyUnavailable);
+        assert_eq!(
+            err_smuggle.sub_reason(),
+            GateSubReason::WirePayloadMalformed
+        );
+
+        // 5. Server hangs 500ms; client triggers CancelToken::cancel() after 30ms -> returns < 250ms with Cancelled
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind hanging listener");
+        let addr = listener.local_addr().expect("hanging listener addr");
+        let srv_hang = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept hanging connection");
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+            let mut req_buf = [0u8; 4096];
+            let _ = stream.read(&mut req_buf);
+            thread::sleep(Duration::from_millis(500));
+            let body = "{\"score\":0.5}";
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = stream.write_all(resp.as_bytes());
+            let _ = stream.flush();
+            let _ = stream.shutdown(Shutdown::Write);
+        });
+
+        let backend_hang = HttpSystemOneBackend::new(base_http_cfg(format!("http://{addr}")), None)
+            .expect("backend hang");
+        let cancel = CancelToken::new();
+        let trigger = cancel.clone();
+        let canceller = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(30));
+            trigger.cancel();
+        });
+
+        let started = Instant::now();
+        let err_cancel = backend_hang
+            .score_one("q", &cand, &CallBudget::from_timeout_ms(2_000), &cancel)
+            .expect_err("cancelled HTTP request must return Err");
+        let elapsed = started.elapsed();
+
+        canceller.join().expect("join canceller");
+        srv_hang.join().expect("join hanging server");
+
+        assert_eq!(err_cancel.class(), GateErrorClass::DependencyUnavailable);
+        assert_eq!(err_cancel.sub_reason(), GateSubReason::Cancelled);
+        assert!(
+            elapsed < Duration::from_millis(250),
+            "cancelled HTTP request took too long: {elapsed:?}"
+        );
     }
 }

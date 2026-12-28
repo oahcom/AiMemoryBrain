@@ -1,18 +1,19 @@
 use std::fmt;
-use std::io::{Read, Write};
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, ToSocketAddrs};
+use std::io::{ErrorKind, Read, Write};
+use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
 use serde_json::{json, Value};
 
 use crate::backend::DecisionBackend;
 use crate::config::{
-    contains_ctl, is_valid_header_name, validate_http_url_egress, HttpConfig, HttpWireMode,
+    contains_ctl, is_allowed_ip, is_valid_header_name, parse_and_validate_http_url,
+    validate_custom_header, HttpConfig, HttpWireMode,
 };
 use crate::error::{GateError, GateResult, GateSubReason};
 use crate::types::{BackendKind, CallBudget, CancelToken, CandidateInput};
 
-const FORBIDDEN_HEADERS: &[&str] = &["host", "content-length", "transfer-encoding", "connection"];
+const IO_POLL_SLICE: Duration = Duration::from_millis(50);
 
 pub struct HttpSystemOneBackend {
     config: HttpConfig,
@@ -33,7 +34,7 @@ impl fmt::Debug for HttpSystemOneBackend {
 
 impl HttpSystemOneBackend {
     pub fn new(config: HttpConfig, resolved_api_key: Option<String>) -> GateResult<Self> {
-        let _ = parse_base_url(&config.base_url, config.allow_external_egress)?;
+        let _ = parse_and_validate_http_url(&config.base_url, config.allow_external_egress)?;
         validate_headers_and_key(&config, resolved_api_key.as_deref())?;
         Ok(Self {
             config,
@@ -42,110 +43,18 @@ impl HttpSystemOneBackend {
     }
 }
 
-fn is_allowed_ipv4(ip: Ipv4Addr) -> bool {
-    let o = ip.octets();
-    if o[0] == 127 {
-        return true;
+fn check_cancel_and_budget(budget: &CallBudget, cancel: &CancelToken) -> GateResult<Duration> {
+    if cancel.is_cancelled() {
+        return Err(GateError::new(GateSubReason::Cancelled, "cancelled"));
     }
-    if o[0] == 169 && o[1] == 254 {
-        return false;
-    }
-    o[0] == 10 || (o[0] == 172 && (16..=31).contains(&o[1])) || (o[0] == 192 && o[1] == 168)
-}
-
-fn is_allowed_ip(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => is_allowed_ipv4(v4),
-        IpAddr::V6(v6) => {
-            if v6 == Ipv6Addr::LOCALHOST {
-                return true;
-            }
-            v6.to_ipv4_mapped().is_some_and(is_allowed_ipv4)
-        }
-    }
-}
-
-fn validate_host_egress(host: &str, allow_external_egress: bool) -> GateResult<()> {
-    if allow_external_egress || host.eq_ignore_ascii_case("localhost") {
-        return Ok(());
-    }
-    if let Ok(ip) = host.parse::<IpAddr>() {
-        if is_allowed_ip(ip) {
-            return Ok(());
-        }
-    }
-    Err(GateError::new(
-        GateSubReason::ExternalEgressDenied,
-        "external egress denied",
-    ))
-}
-
-fn parse_base_url(raw: &str, allow_external_egress: bool) -> GateResult<(String, u16, String)> {
-    if raw.is_empty() || raw.chars().any(|c| c.is_control() || c.is_whitespace()) {
+    let remaining_ms = budget.remaining_budget_ms();
+    if remaining_ms == 0 {
         return Err(GateError::new(
-            GateSubReason::InvalidInput,
-            "invalid base_url characters",
+            GateSubReason::BudgetExhausted,
+            "budget exhausted",
         ));
     }
-    if raw.contains('?') || raw.contains('#') || raw.contains('\\') {
-        return Err(GateError::new(
-            GateSubReason::InvalidInput,
-            "invalid base_url syntax",
-        ));
-    }
-    validate_http_url_egress(raw, allow_external_egress)?;
-    let (scheme, rest) = raw
-        .split_once("://")
-        .ok_or_else(|| GateError::new(GateSubReason::InvalidInput, "missing url scheme"))?;
-    if !scheme.eq_ignore_ascii_case("http") {
-        return Err(GateError::new(
-            GateSubReason::InvalidInput,
-            "only http transport supported",
-        ));
-    }
-    let (authority, path_part) = match rest.find('/') {
-        Some(idx) => (&rest[..idx], &rest[idx..]),
-        None => (rest, ""),
-    };
-    if authority.is_empty() || authority.contains('@') {
-        return Err(GateError::new(
-            GateSubReason::InvalidInput,
-            "invalid authority",
-        ));
-    }
-    let (host, port) = if let Some(after_bracket) = authority.strip_prefix('[') {
-        let (ip_str, tail) = after_bracket
-            .split_once(']')
-            .ok_or_else(|| GateError::new(GateSubReason::InvalidInput, "invalid ipv6 host"))?;
-        let p = if let Some(port_str) = tail.strip_prefix(':') {
-            port_str
-                .parse::<u16>()
-                .map_err(|_| GateError::new(GateSubReason::InvalidInput, "invalid port"))?
-        } else if tail.is_empty() {
-            80
-        } else {
-            return Err(GateError::new(
-                GateSubReason::InvalidInput,
-                "invalid host tail",
-            ));
-        };
-        (ip_str.to_string(), p)
-    } else if let Some((h, port_str)) = authority.rsplit_once(':') {
-        let p = port_str
-            .parse::<u16>()
-            .map_err(|_| GateError::new(GateSubReason::InvalidInput, "invalid port"))?;
-        (h.to_string(), p)
-    } else {
-        (authority.to_string(), 80)
-    };
-    if host.is_empty() || port == 0 {
-        return Err(GateError::new(
-            GateSubReason::InvalidInput,
-            "invalid host or port",
-        ));
-    }
-    validate_host_egress(&host, allow_external_egress)?;
-    Ok((host, port, path_part.trim_end_matches('/').to_string()))
+    Ok(Duration::from_millis(remaining_ms))
 }
 
 fn resolve_and_validate(
@@ -183,22 +92,7 @@ fn validate_headers_and_key(config: &HttpConfig, resolved_api_key: Option<&str>)
         }
     }
     for (k, v) in &config.custom_headers {
-        if !is_valid_header_name(k)
-            || k.contains(':')
-            || k.chars().any(|c| c.is_control() || c.is_whitespace())
-            || contains_ctl(v)
-        {
-            return Err(GateError::new(
-                GateSubReason::InvalidInput,
-                "invalid custom header",
-            ));
-        }
-        if FORBIDDEN_HEADERS.iter().any(|h| k.eq_ignore_ascii_case(h)) {
-            return Err(GateError::new(
-                GateSubReason::InvalidInput,
-                "forbidden framing header override",
-            ));
-        }
+        validate_custom_header(k, v)?;
     }
     Ok(())
 }
@@ -251,24 +145,164 @@ fn build_http_request(
     Ok(wire)
 }
 
-fn read_bounded_response(stream: &mut TcpStream, max_bytes: usize) -> GateResult<Vec<u8>> {
-    let limit = (max_bytes as u64).saturating_add(1);
+fn write_all_with_deadline(
+    stream: &mut TcpStream,
+    data: &[u8],
+    budget: &CallBudget,
+    cancel: &CancelToken,
+) -> GateResult<()> {
+    let mut written = 0usize;
+    while written < data.len() {
+        let remaining = check_cancel_and_budget(budget, cancel)?;
+        let _ = stream.set_write_timeout(Some(remaining.min(IO_POLL_SLICE)));
+        match stream.write(&data[written..]) {
+            Ok(0) => {
+                return Err(GateError::new(
+                    GateSubReason::BackendUnavailable,
+                    "write failed",
+                ));
+            }
+            Ok(n) => {
+                written = written.saturating_add(n);
+            }
+            Err(err)
+                if matches!(
+                    err.kind(),
+                    ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted
+                ) => {}
+            Err(_) => {
+                return Err(GateError::new(
+                    GateSubReason::BackendUnavailable,
+                    "write failed",
+                ));
+            }
+        }
+    }
+    let remaining = check_cancel_and_budget(budget, cancel)?;
+    let _ = stream.set_write_timeout(Some(remaining.min(IO_POLL_SLICE)));
+    let _ = stream.flush();
+    Ok(())
+}
+
+fn read_bounded_response(
+    stream: &mut TcpStream,
+    max_bytes: usize,
+    budget: &CallBudget,
+    cancel: &CancelToken,
+) -> GateResult<Vec<u8>> {
+    let limit = max_bytes.saturating_add(1);
     let mut buf = Vec::new();
-    stream
-        .take(limit)
-        .read_to_end(&mut buf)
-        .map_err(|_| GateError::new(GateSubReason::BackendUnavailable, "read failed"))?;
-    if buf.len() > max_bytes {
-        return Err(GateError::new(
-            GateSubReason::BackendUnavailable,
-            "http response exceeded max_response_bytes",
-        ));
+    let mut tmp = [0u8; 8192];
+
+    loop {
+        let remaining = check_cancel_and_budget(budget, cancel)?;
+        let _ = stream.set_read_timeout(Some(remaining.min(IO_POLL_SLICE)));
+        let remaining_cap = limit.saturating_sub(buf.len());
+        if remaining_cap == 0 {
+            return Err(GateError::new(
+                GateSubReason::BackendUnavailable,
+                "http response exceeded max_response_bytes",
+            ));
+        }
+        let read_len = tmp.len().min(remaining_cap);
+        match stream.read(&mut tmp[..read_len]) {
+            Ok(0) => break,
+            Ok(n) => {
+                buf.extend_from_slice(&tmp[..n]);
+                if buf.len() > max_bytes {
+                    return Err(GateError::new(
+                        GateSubReason::BackendUnavailable,
+                        "http response exceeded max_response_bytes",
+                    ));
+                }
+            }
+            Err(err)
+                if matches!(
+                    err.kind(),
+                    ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted
+                ) => {}
+            Err(_) => {
+                return Err(GateError::new(
+                    GateSubReason::BackendUnavailable,
+                    "read failed",
+                ));
+            }
+        }
     }
     Ok(buf)
 }
 
 fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack.windows(needle.len()).position(|w| w == needle)
+}
+
+fn parse_content_length_value(raw: &str) -> GateResult<usize> {
+    if raw.is_empty() || !raw.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(GateError::new(
+            GateSubReason::WirePayloadMalformed,
+            "invalid content-length header",
+        ));
+    }
+    raw.parse::<usize>().map_err(|_| {
+        GateError::new(
+            GateSubReason::WirePayloadMalformed,
+            "content-length overflow",
+        )
+    })
+}
+
+fn validate_chunked_trailers(tail: &[u8]) -> GateResult<()> {
+    let mut pos = 0usize;
+    loop {
+        let rem = tail.get(pos..).ok_or_else(|| {
+            GateError::new(
+                GateSubReason::WirePayloadMalformed,
+                "truncated chunk trailer",
+            )
+        })?;
+        if let Some(after_empty) = rem.strip_prefix(b"\r\n") {
+            if after_empty.is_empty() {
+                return Ok(());
+            }
+            return Err(GateError::new(
+                GateSubReason::WirePayloadMalformed,
+                "trailing bytes after chunked body",
+            ));
+        }
+        let line_end = find_bytes(rem, b"\r\n").ok_or_else(|| {
+            GateError::new(
+                GateSubReason::WirePayloadMalformed,
+                "unterminated chunk trailer",
+            )
+        })?;
+        let line = std::str::from_utf8(&rem[..line_end]).map_err(|_| {
+            GateError::new(
+                GateSubReason::WirePayloadMalformed,
+                "non-utf8 chunk trailer",
+            )
+        })?;
+        let (name, val) = line.split_once(':').ok_or_else(|| {
+            GateError::new(
+                GateSubReason::WirePayloadMalformed,
+                "malformed chunk trailer",
+            )
+        })?;
+        if !is_valid_header_name(name) || contains_ctl(val) {
+            return Err(GateError::new(
+                GateSubReason::WirePayloadMalformed,
+                "invalid chunk trailer header",
+            ));
+        }
+        pos = pos
+            .checked_add(line_end)
+            .and_then(|v| v.checked_add(2))
+            .ok_or_else(|| {
+                GateError::new(
+                    GateSubReason::WirePayloadMalformed,
+                    "chunk trailer offset overflow",
+                )
+            })?;
+    }
 }
 
 fn decode_chunked_body(raw: &[u8], max_bytes: usize) -> GateResult<Vec<u8>> {
@@ -307,13 +341,8 @@ fn decode_chunked_body(raw: &[u8], max_bytes: usize) -> GateResult<Vec<u8>> {
             let tail = raw.get(pos..).ok_or_else(|| {
                 GateError::new(GateSubReason::WirePayloadMalformed, "missing final CRLF")
             })?;
-            if tail.starts_with(b"\r\n") || find_bytes(tail, b"\r\n\r\n").is_some() {
-                return Ok(out);
-            }
-            return Err(GateError::new(
-                GateSubReason::WirePayloadMalformed,
-                "malformed final chunk",
-            ));
+            validate_chunked_trailers(tail)?;
+            return Ok(out);
         }
         let next_len = out.len().checked_add(chunk_size).ok_or_else(|| {
             GateError::new(GateSubReason::WirePayloadMalformed, "chunk length overflow")
@@ -386,19 +415,12 @@ impl DecisionBackend for HttpSystemOneBackend {
         budget: &CallBudget,
         cancel: &CancelToken,
     ) -> GateResult<f64> {
-        if cancel.is_cancelled() {
-            return Err(GateError::new(GateSubReason::Cancelled, "cancelled"));
-        }
-        if budget.is_exhausted() {
-            return Err(GateError::new(
-                GateSubReason::BudgetExhausted,
-                "budget exhausted",
-            ));
-        }
-        let (host, port, prefix) =
-            parse_base_url(&self.config.base_url, self.config.allow_external_egress)?;
-        let addr = resolve_and_validate(&host, port, self.config.allow_external_egress)?;
-        let timeout = Duration::from_millis(budget.remaining_budget_ms().max(1));
+        let _ = check_cancel_and_budget(budget, cancel)?;
+        let parsed =
+            parse_and_validate_http_url(&self.config.base_url, self.config.allow_external_egress)?;
+        let addr =
+            resolve_and_validate(&parsed.host, parsed.port, self.config.allow_external_egress)?;
+        let prefix = parsed.path.trim_end_matches('/');
 
         let (endpoint, payload) = match self.config.wire_mode {
             HttpWireMode::SystemOne => (
@@ -423,23 +445,28 @@ impl DecisionBackend for HttpSystemOneBackend {
             .map_err(|_| GateError::new(GateSubReason::InvalidInput, "serialize failed"))?;
         let wire_buf = build_http_request(
             &self.config,
-            &host,
-            port,
+            &parsed.host,
+            parsed.port,
             &endpoint,
             &body_bytes,
             self.resolved_api_key.as_deref(),
         )?;
 
-        let mut stream = TcpStream::connect_timeout(&addr, timeout)
-            .map_err(|_| GateError::new(GateSubReason::BackendUnavailable, "connect failed"))?;
-        let _ = stream.set_read_timeout(Some(timeout));
-        let _ = stream.set_write_timeout(Some(timeout));
-        stream
-            .write_all(&wire_buf)
-            .map_err(|_| GateError::new(GateSubReason::BackendUnavailable, "write failed"))?;
-        let _ = stream.flush();
+        let connect_timeout = check_cancel_and_budget(budget, cancel)?;
+        let mut stream = TcpStream::connect_timeout(&addr, connect_timeout).map_err(|_| {
+            if cancel.is_cancelled() {
+                GateError::new(GateSubReason::Cancelled, "cancelled")
+            } else if budget.remaining_budget_ms() == 0 {
+                GateError::new(GateSubReason::BudgetExhausted, "budget exhausted")
+            } else {
+                GateError::new(GateSubReason::BackendUnavailable, "connect failed")
+            }
+        })?;
 
-        let raw_resp = read_bounded_response(&mut stream, self.config.max_response_bytes)?;
+        write_all_with_deadline(&mut stream, &wire_buf, budget, cancel)?;
+        let raw_resp =
+            read_bounded_response(&mut stream, self.config.max_response_bytes, budget, cancel)?;
+
         let head_end = find_bytes(&raw_resp, b"\r\n\r\n").ok_or_else(|| {
             GateError::new(GateSubReason::WirePayloadMalformed, "bad http response")
         })?;
@@ -480,18 +507,70 @@ impl DecisionBackend for HttpSystemOneBackend {
             }
         }
 
-        let is_chunked = lines.any(|line| {
-            line.split_once(':').is_some_and(|(k, v)| {
-                k.trim().eq_ignore_ascii_case("transfer-encoding")
-                    && v.split(',')
-                        .any(|tok| tok.trim().eq_ignore_ascii_case("chunked"))
-            })
-        });
+        let mut has_transfer_encoding = false;
+        let mut is_chunked = false;
+        let mut content_length: Option<usize> = None;
+
+        for line in lines {
+            let (raw_name, raw_val) = line.split_once(':').ok_or_else(|| {
+                GateError::new(GateSubReason::WirePayloadMalformed, "malformed http header")
+            })?;
+            let name = raw_name.trim();
+            let val = raw_val.trim();
+            if name.eq_ignore_ascii_case("transfer-encoding") {
+                has_transfer_encoding = true;
+                if val
+                    .split(',')
+                    .any(|tok| tok.trim().eq_ignore_ascii_case("chunked"))
+                {
+                    is_chunked = true;
+                }
+            } else if name.eq_ignore_ascii_case("content-length") {
+                let parsed_len = parse_content_length_value(val)?;
+                if let Some(prev) = content_length {
+                    if prev != parsed_len {
+                        return Err(GateError::new(
+                            GateSubReason::WirePayloadMalformed,
+                            "conflicting content-length headers",
+                        ));
+                    }
+                } else {
+                    content_length = Some(parsed_len);
+                }
+            }
+        }
+
+        if has_transfer_encoding && content_length.is_some() {
+            return Err(GateError::new(
+                GateSubReason::WirePayloadMalformed,
+                "conflicting transfer-encoding and content-length",
+            ));
+        }
+
         let decoded_body;
         let resp_body = if is_chunked {
             decoded_body = decode_chunked_body(raw_body, self.config.max_response_bytes)?;
             decoded_body.as_slice()
+        } else if has_transfer_encoding {
+            return Err(GateError::new(
+                GateSubReason::WirePayloadMalformed,
+                "unsupported transfer-encoding",
+            ));
         } else {
+            if let Some(expected_len) = content_length {
+                if expected_len > self.config.max_response_bytes {
+                    return Err(GateError::new(
+                        GateSubReason::BackendUnavailable,
+                        "http response exceeded max_response_bytes",
+                    ));
+                }
+                if raw_body.len() != expected_len {
+                    return Err(GateError::new(
+                        GateSubReason::WirePayloadMalformed,
+                        "content-length mismatch",
+                    ));
+                }
+            }
             raw_body
         };
 

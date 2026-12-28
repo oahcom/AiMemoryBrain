@@ -333,6 +333,51 @@ pub fn aimba_decision_gate::config::LocalOnnxConfig::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for aimba_decision_gate::config::LocalOnnxConfig where T: for<'de> serde_core::de::Deserialize<'de>
 impl<T> typenum::type_operators::Same for aimba_decision_gate::config::LocalOnnxConfig
 pub type aimba_decision_gate::config::LocalOnnxConfig::Output = T
+pub struct aimba_decision_gate::config::ParsedHttpUrl
+pub aimba_decision_gate::config::ParsedHttpUrl::host: alloc::string::String
+pub aimba_decision_gate::config::ParsedHttpUrl::path: alloc::string::String
+pub aimba_decision_gate::config::ParsedHttpUrl::port: u16
+impl core::clone::Clone for aimba_decision_gate::config::ParsedHttpUrl
+pub fn aimba_decision_gate::config::ParsedHttpUrl::clone(&self) -> Self
+impl core::cmp::Eq for aimba_decision_gate::config::ParsedHttpUrl
+impl core::cmp::PartialEq for aimba_decision_gate::config::ParsedHttpUrl
+pub fn aimba_decision_gate::config::ParsedHttpUrl::eq(&self, &Self) -> bool
+impl core::fmt::Debug for aimba_decision_gate::config::ParsedHttpUrl
+pub fn aimba_decision_gate::config::ParsedHttpUrl::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for aimba_decision_gate::config::ParsedHttpUrl
+impl core::marker::Forget for aimba_decision_gate::config::ParsedHttpUrl
+impl core::marker::Freeze for aimba_decision_gate::config::ParsedHttpUrl
+impl core::marker::Move for aimba_decision_gate::config::ParsedHttpUrl
+impl core::marker::Send for aimba_decision_gate::config::ParsedHttpUrl
+impl core::marker::Sync for aimba_decision_gate::config::ParsedHttpUrl
+impl core::marker::Unpin for aimba_decision_gate::config::ParsedHttpUrl
+impl core::marker::UnsafeUnpin for aimba_decision_gate::config::ParsedHttpUrl
+impl core::panic::unwind_safe::RefUnwindSafe for aimba_decision_gate::config::ParsedHttpUrl
+impl core::panic::unwind_safe::UnwindSafe for aimba_decision_gate::config::ParsedHttpUrl
+impl<T, U> core::convert::Into<U> for aimba_decision_gate::config::ParsedHttpUrl where U: core::convert::From<T>
+pub fn aimba_decision_gate::config::ParsedHttpUrl::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for aimba_decision_gate::config::ParsedHttpUrl where U: core::convert::Into<T>
+pub type aimba_decision_gate::config::ParsedHttpUrl::Error = never
+pub fn aimba_decision_gate::config::ParsedHttpUrl::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for aimba_decision_gate::config::ParsedHttpUrl where U: core::convert::TryFrom<T>
+pub type aimba_decision_gate::config::ParsedHttpUrl::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn aimba_decision_gate::config::ParsedHttpUrl::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for aimba_decision_gate::config::ParsedHttpUrl where T: core::clone::Clone
+pub type aimba_decision_gate::config::ParsedHttpUrl::Owned = T
+pub fn aimba_decision_gate::config::ParsedHttpUrl::clone_into(&self, &mut T)
+pub fn aimba_decision_gate::config::ParsedHttpUrl::to_owned(&self) -> T
+impl<T> core::any::Any for aimba_decision_gate::config::ParsedHttpUrl where T: 'static + ?core::marker::Sized
+pub fn aimba_decision_gate::config::ParsedHttpUrl::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for aimba_decision_gate::config::ParsedHttpUrl where T: ?core::marker::Sized
+pub fn aimba_decision_gate::config::ParsedHttpUrl::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for aimba_decision_gate::config::ParsedHttpUrl where T: ?core::marker::Sized
+pub fn aimba_decision_gate::config::ParsedHttpUrl::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for aimba_decision_gate::config::ParsedHttpUrl where T: core::clone::Clone
+pub unsafe fn aimba_decision_gate::config::ParsedHttpUrl::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for aimba_decision_gate::config::ParsedHttpUrl
+pub fn aimba_decision_gate::config::ParsedHttpUrl::from(T) -> T
+impl<T> typenum::type_operators::Same for aimba_decision_gate::config::ParsedHttpUrl
+pub type aimba_decision_gate::config::ParsedHttpUrl::Output = T
 pub struct aimba_decision_gate::config::SecretRef(_)
 impl aimba_decision_gate::config::SecretRef
 pub fn aimba_decision_gate::config::SecretRef::as_ref_name(&self) -> &str
@@ -387,9 +432,13 @@ pub fn aimba_decision_gate::config::SecretRef::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for aimba_decision_gate::config::SecretRef where T: for<'de> serde_core::de::Deserialize<'de>
 impl<T> typenum::type_operators::Same for aimba_decision_gate::config::SecretRef
 pub type aimba_decision_gate::config::SecretRef::Output = T
+pub const aimba_decision_gate::config::FORBIDDEN_CUSTOM_HEADERS: &[&str]
 pub fn aimba_decision_gate::config::contains_ctl(&str) -> bool
+pub fn aimba_decision_gate::config::is_allowed_ip(core::net::ip_addr::IpAddr) -> bool
 pub fn aimba_decision_gate::config::is_sensitive_header(&str) -> bool
 pub fn aimba_decision_gate::config::is_valid_header_name(&str) -> bool
+pub fn aimba_decision_gate::config::parse_and_validate_http_url(&str, bool) -> aimba_decision_gate::error::GateResult<aimba_decision_gate::config::ParsedHttpUrl>
+pub fn aimba_decision_gate::config::validate_custom_header(&str, &str) -> aimba_decision_gate::error::GateResult<()>
 pub fn aimba_decision_gate::config::validate_http_url_egress(&str, bool) -> aimba_decision_gate::error::GateResult<()>
 pub mod aimba_decision_gate::error
 pub enum aimba_decision_gate::error::GateErrorClass
@@ -2040,6 +2089,51 @@ pub fn aimba_decision_gate::config::LocalOnnxConfig::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for aimba_decision_gate::config::LocalOnnxConfig where T: for<'de> serde_core::de::Deserialize<'de>
 impl<T> typenum::type_operators::Same for aimba_decision_gate::config::LocalOnnxConfig
 pub type aimba_decision_gate::config::LocalOnnxConfig::Output = T
+pub struct aimba_decision_gate::ParsedHttpUrl
+pub aimba_decision_gate::ParsedHttpUrl::host: alloc::string::String
+pub aimba_decision_gate::ParsedHttpUrl::path: alloc::string::String
+pub aimba_decision_gate::ParsedHttpUrl::port: u16
+impl core::clone::Clone for aimba_decision_gate::config::ParsedHttpUrl
+pub fn aimba_decision_gate::config::ParsedHttpUrl::clone(&self) -> Self
+impl core::cmp::Eq for aimba_decision_gate::config::ParsedHttpUrl
+impl core::cmp::PartialEq for aimba_decision_gate::config::ParsedHttpUrl
+pub fn aimba_decision_gate::config::ParsedHttpUrl::eq(&self, &Self) -> bool
+impl core::fmt::Debug for aimba_decision_gate::config::ParsedHttpUrl
+pub fn aimba_decision_gate::config::ParsedHttpUrl::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for aimba_decision_gate::config::ParsedHttpUrl
+impl core::marker::Forget for aimba_decision_gate::config::ParsedHttpUrl
+impl core::marker::Freeze for aimba_decision_gate::config::ParsedHttpUrl
+impl core::marker::Move for aimba_decision_gate::config::ParsedHttpUrl
+impl core::marker::Send for aimba_decision_gate::config::ParsedHttpUrl
+impl core::marker::Sync for aimba_decision_gate::config::ParsedHttpUrl
+impl core::marker::Unpin for aimba_decision_gate::config::ParsedHttpUrl
+impl core::marker::UnsafeUnpin for aimba_decision_gate::config::ParsedHttpUrl
+impl core::panic::unwind_safe::RefUnwindSafe for aimba_decision_gate::config::ParsedHttpUrl
+impl core::panic::unwind_safe::UnwindSafe for aimba_decision_gate::config::ParsedHttpUrl
+impl<T, U> core::convert::Into<U> for aimba_decision_gate::config::ParsedHttpUrl where U: core::convert::From<T>
+pub fn aimba_decision_gate::config::ParsedHttpUrl::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for aimba_decision_gate::config::ParsedHttpUrl where U: core::convert::Into<T>
+pub type aimba_decision_gate::config::ParsedHttpUrl::Error = never
+pub fn aimba_decision_gate::config::ParsedHttpUrl::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for aimba_decision_gate::config::ParsedHttpUrl where U: core::convert::TryFrom<T>
+pub type aimba_decision_gate::config::ParsedHttpUrl::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn aimba_decision_gate::config::ParsedHttpUrl::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for aimba_decision_gate::config::ParsedHttpUrl where T: core::clone::Clone
+pub type aimba_decision_gate::config::ParsedHttpUrl::Owned = T
+pub fn aimba_decision_gate::config::ParsedHttpUrl::clone_into(&self, &mut T)
+pub fn aimba_decision_gate::config::ParsedHttpUrl::to_owned(&self) -> T
+impl<T> core::any::Any for aimba_decision_gate::config::ParsedHttpUrl where T: 'static + ?core::marker::Sized
+pub fn aimba_decision_gate::config::ParsedHttpUrl::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for aimba_decision_gate::config::ParsedHttpUrl where T: ?core::marker::Sized
+pub fn aimba_decision_gate::config::ParsedHttpUrl::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for aimba_decision_gate::config::ParsedHttpUrl where T: ?core::marker::Sized
+pub fn aimba_decision_gate::config::ParsedHttpUrl::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for aimba_decision_gate::config::ParsedHttpUrl where T: core::clone::Clone
+pub unsafe fn aimba_decision_gate::config::ParsedHttpUrl::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for aimba_decision_gate::config::ParsedHttpUrl
+pub fn aimba_decision_gate::config::ParsedHttpUrl::from(T) -> T
+impl<T> typenum::type_operators::Same for aimba_decision_gate::config::ParsedHttpUrl
+pub type aimba_decision_gate::config::ParsedHttpUrl::Output = T
 pub struct aimba_decision_gate::ScoredDecision
 pub aimba_decision_gate::ScoredDecision::calibrated_prob: f64
 pub aimba_decision_gate::ScoredDecision::chunk_id: alloc::string::String
@@ -2147,6 +2241,7 @@ pub fn aimba_decision_gate::config::SecretRef::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for aimba_decision_gate::config::SecretRef where T: for<'de> serde_core::de::Deserialize<'de>
 impl<T> typenum::type_operators::Same for aimba_decision_gate::config::SecretRef
 pub type aimba_decision_gate::config::SecretRef::Output = T
+pub const aimba_decision_gate::FORBIDDEN_CUSTOM_HEADERS: &[&str]
 pub trait aimba_decision_gate::DecisionBackend: core::marker::Send + core::marker::Sync
 pub fn aimba_decision_gate::DecisionBackend::kind(&self) -> aimba_decision_gate::types::BackendKind
 pub fn aimba_decision_gate::DecisionBackend::score_batch(&self, &str, &[aimba_decision_gate::types::CandidateInput], usize, &aimba_decision_gate::types::CallBudget, &aimba_decision_gate::types::CancelToken) -> aimba_decision_gate::error::GateResult<alloc::vec::Vec<f64>>
@@ -2157,10 +2252,13 @@ pub fn aimba_decision_gate::backend::LocalOnnxBackend::score_batch(&self, &str, 
 pub fn aimba_decision_gate::backend::LocalOnnxBackend::score_one(&self, &str, &aimba_decision_gate::types::CandidateInput, &aimba_decision_gate::types::CallBudget, &aimba_decision_gate::types::CancelToken) -> aimba_decision_gate::error::GateResult<f64>
 pub fn aimba_decision_gate::calibrate_prob(f64, f64, f64) -> aimba_decision_gate::error::GateResult<f64>
 pub fn aimba_decision_gate::contains_ctl(&str) -> bool
+pub fn aimba_decision_gate::is_allowed_ip(core::net::ip_addr::IpAddr) -> bool
 pub fn aimba_decision_gate::is_sensitive_header(&str) -> bool
 pub fn aimba_decision_gate::is_valid_header_name(&str) -> bool
+pub fn aimba_decision_gate::parse_and_validate_http_url(&str, bool) -> aimba_decision_gate::error::GateResult<aimba_decision_gate::config::ParsedHttpUrl>
 pub fn aimba_decision_gate::quantize_prob(f64) -> i64
 pub fn aimba_decision_gate::rank_decisions(&mut [aimba_decision_gate::types::ScoredDecision])
 pub fn aimba_decision_gate::sha256_file_hex(&std::path::Path) -> aimba_decision_gate::error::GateResult<alloc::string::String>
+pub fn aimba_decision_gate::validate_custom_header(&str, &str) -> aimba_decision_gate::error::GateResult<()>
 pub fn aimba_decision_gate::validate_http_url_egress(&str, bool) -> aimba_decision_gate::error::GateResult<()>
 pub type aimba_decision_gate::GateResult<T> = core::result::Result<T, aimba_decision_gate::error::GateError>

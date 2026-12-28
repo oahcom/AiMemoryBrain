@@ -4,12 +4,33 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fmt;
-use std::net::{Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::PathBuf;
 
 const DEFAULT_MAX_RESPONSE_BYTES: usize = 1_048_576;
 const MIN_MAX_RESPONSE_BYTES: usize = 1024;
 const MAX_MAX_RESPONSE_BYTES: usize = 16_777_216;
+
+pub const FORBIDDEN_CUSTOM_HEADERS: &[&str] = &[
+    "host",
+    "content-length",
+    "transfer-encoding",
+    "connection",
+    "authorization",
+    "proxy-authorization",
+    "te",
+    "upgrade",
+    "trailer",
+    "keep-alive",
+    "expect",
+];
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParsedHttpUrl {
+    pub host: String,
+    pub port: u16,
+    pub path: String,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ExecMode {
@@ -51,6 +72,21 @@ pub fn is_valid_header_name(name: &str) -> bool {
         })
 }
 
+pub fn validate_custom_header(key: &str, value: &str) -> GateResult<()> {
+    if !is_valid_header_name(key)
+        || contains_ctl(value)
+        || FORBIDDEN_CUSTOM_HEADERS
+            .iter()
+            .any(|h| key.eq_ignore_ascii_case(h))
+    {
+        return Err(GateError::new(
+            GateSubReason::InvalidInput,
+            "invalid or forbidden custom header",
+        ));
+    }
+    Ok(())
+}
+
 pub fn is_sensitive_header(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     matches!(
@@ -68,79 +104,117 @@ pub fn is_sensitive_header(name: &str) -> bool {
 }
 
 fn is_allowed_private_or_loopback_v4(ip: Ipv4Addr) -> bool {
-    ip.is_loopback() || ip.is_private()
+    !ip.is_unspecified() && !ip.is_link_local() && (ip.is_loopback() || ip.is_private())
 }
 
-pub fn validate_http_url_egress(raw: &str, allow_external_egress: bool) -> GateResult<()> {
-    if raw.is_empty() || contains_ctl(raw) || raw.chars().any(char::is_whitespace) {
-        return Err(GateError::config_invalid(
+pub fn is_allowed_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => is_allowed_private_or_loopback_v4(v4),
+        IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return is_allowed_private_or_loopback_v4(v4);
+            }
+            if v6.is_unspecified() {
+                return false;
+            }
+            let first = v6.segments()[0];
+            // Reject link-local fe80::/10.
+            if (first & 0xffc0) == 0xfe80 {
+                return false;
+            }
+            // Allow loopback ::1 and Unique Local Addresses fc00::/7.
+            v6.is_loopback() || (first & 0xfe00) == 0xfc00
+        }
+    }
+}
+
+pub fn parse_and_validate_http_url(
+    raw: &str,
+    allow_external_egress: bool,
+) -> GateResult<ParsedHttpUrl> {
+    if raw.trim().is_empty() || contains_ctl(raw) || raw.chars().any(char::is_whitespace) {
+        return Err(GateError::new(
+            GateSubReason::InvalidInput,
             "http base_url must be non-empty without whitespace or control characters",
         ));
     }
     let Some((scheme, rest)) = raw.split_once("://") else {
-        return Err(GateError::config_invalid(
+        return Err(GateError::new(
+            GateSubReason::InvalidInput,
             "http base_url must use http:// or https:// scheme",
         ));
     };
-    if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
-        return Err(GateError::config_invalid(
+    let is_https = if scheme.eq_ignore_ascii_case("http") {
+        false
+    } else if scheme.eq_ignore_ascii_case("https") {
+        true
+    } else {
+        return Err(GateError::new(
+            GateSubReason::InvalidInput,
             "http base_url must use http:// or https:// scheme",
         ));
-    }
+    };
+
     let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let authority = &rest[..authority_end];
+    let raw_path = &rest[authority_end..];
     if authority.is_empty() || authority.contains('@') {
-        return Err(GateError::config_invalid(
+        return Err(GateError::new(
+            GateSubReason::InvalidInput,
             "http base_url authority is empty or contains forbidden '@'",
         ));
     }
 
-    let host = if let Some(after_open) = authority.strip_prefix('[') {
+    let default_port: u16 = if is_https { 443 } else { 80 };
+    let (host, port) = if let Some(after_open) = authority.strip_prefix('[') {
         let Some((ipv6_host, suffix)) = after_open.split_once(']') else {
-            return Err(GateError::config_invalid(
+            return Err(GateError::new(
+                GateSubReason::InvalidInput,
                 "http base_url contains unclosed IPv6 host bracket",
             ));
         };
         if ipv6_host.parse::<Ipv6Addr>().is_err() {
-            return Err(GateError::config_invalid(
+            return Err(GateError::new(
+                GateSubReason::InvalidInput,
                 "http base_url contains invalid IPv6 host",
             ));
         }
-        if !suffix.is_empty() {
+        let port = if suffix.is_empty() {
+            default_port
+        } else {
             let Some(port_str) = suffix.strip_prefix(':') else {
-                return Err(GateError::config_invalid(
+                return Err(GateError::new(
+                    GateSubReason::InvalidInput,
                     "http base_url contains invalid characters after IPv6 host",
                 ));
             };
-            validate_port(port_str)?;
-        }
-        ipv6_host
+            validate_port(port_str)?
+        };
+        (ipv6_host, port)
     } else if let Some((h, port_str)) = authority.split_once(':') {
         if h.is_empty() || port_str.contains(':') {
-            return Err(GateError::config_invalid(
+            return Err(GateError::new(
+                GateSubReason::InvalidInput,
                 "http base_url contains malformed host:port authority",
             ));
         }
-        validate_port(port_str)?;
-        h
+        (h, validate_port(port_str)?)
     } else {
-        authority
+        (authority, default_port)
     };
 
     if host.is_empty() {
-        return Err(GateError::config_invalid("http base_url host is empty"));
+        return Err(GateError::new(
+            GateSubReason::InvalidInput,
+            "http base_url host is empty",
+        ));
     }
 
     if !allow_external_egress {
         let allowed = if host.eq_ignore_ascii_case("localhost") {
             true
-        } else if let Ok(v4) = host.parse::<Ipv4Addr>() {
-            is_allowed_private_or_loopback_v4(v4)
-        } else if let Ok(v6) = host.parse::<Ipv6Addr>() {
-            v6.is_loopback()
-                || v6
-                    .to_ipv4_mapped()
-                    .is_some_and(is_allowed_private_or_loopback_v4)
+        } else if let Ok(ip) = host.parse::<IpAddr>() {
+            is_allowed_ip(ip)
         } else {
             false
         };
@@ -152,20 +226,50 @@ pub fn validate_http_url_egress(raw: &str, allow_external_egress: bool) -> GateR
         }
     }
 
-    Ok(())
+    if is_https {
+        return Err(GateError::new(
+            GateSubReason::InvalidInput,
+            "https:// is not supported by the Wave 1 std HTTP client",
+        ));
+    }
+
+    let path = if raw_path.is_empty() {
+        "/".to_string()
+    } else {
+        raw_path.to_string()
+    };
+
+    Ok(ParsedHttpUrl {
+        host: host.to_string(),
+        port,
+        path,
+    })
 }
 
-fn validate_port(port_str: &str) -> GateResult<()> {
+pub fn validate_http_url_egress(raw: &str, allow_external_egress: bool) -> GateResult<()> {
+    parse_and_validate_http_url(raw, allow_external_egress).map(|_| ())
+}
+
+fn validate_port(port_str: &str) -> GateResult<u16> {
     if port_str.is_empty() || !port_str.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(GateError::config_invalid("http base_url port is invalid"));
+        return Err(GateError::new(
+            GateSubReason::InvalidInput,
+            "http base_url port is invalid",
+        ));
     }
-    let port = port_str
-        .parse::<u16>()
-        .map_err(|_| GateError::config_invalid("http base_url port out of range"))?;
+    let port = port_str.parse::<u16>().map_err(|_| {
+        GateError::new(
+            GateSubReason::InvalidInput,
+            "http base_url port out of range",
+        )
+    })?;
     if port == 0 {
-        return Err(GateError::config_invalid("http base_url port must be > 0"));
+        return Err(GateError::new(
+            GateSubReason::InvalidInput,
+            "http base_url port must be > 0",
+        ));
     }
-    Ok(())
+    Ok(port)
 }
 
 fn is_valid_sha256_hex(s: &str) -> bool {
@@ -356,11 +460,7 @@ fn parse_custom_headers(raw: Option<String>) -> GateResult<BTreeMap<String, Stri
         let s = v.as_str().ok_or_else(|| {
             GateError::config_invalid("AIMBA_DG_HTTP_CUSTOM_HEADERS_JSON values must be strings")
         })?;
-        if !is_valid_header_name(k) || contains_ctl(s) {
-            return Err(GateError::config_invalid(
-                "AIMBA_DG_HTTP_CUSTOM_HEADERS_JSON contains invalid header key or control character",
-            ));
-        }
+        validate_custom_header(k, s).map_err(|e| GateError::config_invalid(e.message))?;
         out.insert(k.clone(), s.to_string());
     }
     Ok(out)
@@ -446,11 +546,7 @@ impl GateConfig {
                 ));
             }
             for (k, v) in &http.custom_headers {
-                if !is_valid_header_name(k) || contains_ctl(v) {
-                    return Err(GateError::config_invalid(
-                        "http.custom_headers contains invalid header key or control character",
-                    ));
-                }
+                validate_custom_header(k, v).map_err(|e| GateError::config_invalid(e.message))?;
             }
             validate_http_url_egress(&http.base_url, http.allow_external_egress)?;
         }

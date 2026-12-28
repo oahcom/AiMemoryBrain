@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::Path;
@@ -106,11 +106,41 @@ impl LocalOnnxBackend {
     }
 }
 
-fn tokenize(s: &str) -> HashSet<String> {
-    s.split(|c: char| !c.is_alphanumeric())
-        .filter(|t| !t.is_empty())
-        .map(str::to_ascii_lowercase)
-        .collect()
+fn tokenize(text: &str) -> BTreeSet<String> {
+    let mut tokens = BTreeSet::new();
+    let mut ascii_buf = String::new();
+    let mut prev_non_ascii: Option<char> = None;
+
+    for ch in text.chars() {
+        if ch.is_ascii_alphanumeric() {
+            prev_non_ascii = None;
+            ascii_buf.push(ch.to_ascii_lowercase());
+        } else {
+            if !ascii_buf.is_empty() {
+                tokens.insert(std::mem::take(&mut ascii_buf));
+            }
+            if ch.is_alphanumeric() {
+                let mut uni = String::with_capacity(ch.len_utf8());
+                uni.push(ch);
+                tokens.insert(uni);
+                if let Some(prev) = prev_non_ascii {
+                    let mut bi = String::with_capacity(prev.len_utf8() + ch.len_utf8());
+                    bi.push(prev);
+                    bi.push(ch);
+                    tokens.insert(bi);
+                }
+                prev_non_ascii = Some(ch);
+            } else {
+                prev_non_ascii = None;
+            }
+        }
+    }
+
+    if !ascii_buf.is_empty() {
+        tokens.insert(ascii_buf);
+    }
+
+    tokens
 }
 
 impl DecisionBackend for LocalOnnxBackend {

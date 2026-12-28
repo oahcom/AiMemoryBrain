@@ -19,6 +19,11 @@ pub struct DecisionGate {
 impl DecisionGate {
     pub fn new(config: GateConfig, backend: Arc<dyn DecisionBackend>) -> GateResult<Self> {
         config.validate()?;
+        if config.backend_kind != backend.kind() {
+            return Err(GateError::config_invalid(
+                "config.backend_kind does not match backend.kind()",
+            ));
+        }
         let (standard_pool, security_pool) = match config.exec_mode {
             ExecMode::Inline => (None, None),
             ExecMode::CpuPool => (
@@ -63,7 +68,7 @@ impl DecisionGate {
                 "max candidates exceeded",
             ));
         }
-        if req.expected_scope.is_empty() {
+        if req.expected_scope.trim().is_empty() {
             return Err(GateError::new(
                 GateSubReason::InvalidInput,
                 "empty expected_scope",

@@ -264,7 +264,11 @@ fn dg02_l2_confidence_cap_and_hard_floor() {
     let d = &resp.decisions[0];
     assert!(d.l2_capped);
     assert!(d.hard_floor_protected);
-    assert!(d.calibrated_prob < 1.0);
+    assert!(
+        (d.calibrated_prob - 0.75).abs() < 1e-9,
+        "got calibrated_prob={}",
+        d.calibrated_prob
+    );
 }
 
 #[cfg(feature = "http-backend")]
