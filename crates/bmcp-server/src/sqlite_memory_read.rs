@@ -486,7 +486,10 @@ impl MemoryReadPort for SqliteMemoryReadPort {
                         .read_content_trust(&memory_id, &version_id, std::slice::from_ref(&scope))
                         .map_err(|_| MemoryReadPortError::Unavailable)?;
 
-                    if matches!(trust.map(|state| state.trust()), Some(ContentTrust::Rejected)) {
+                    if matches!(
+                        trust.map(|state| state.trust()),
+                        Some(ContentTrust::Rejected)
+                    ) {
                         return Err(MemoryReadPortError::NotFound);
                     }
 
