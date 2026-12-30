@@ -24,9 +24,7 @@ use memory_domain::conversation::{
 use memory_domain::{Memory, MemoryLifecycle, MemoryVersion, OpaqueId};
 use memory_storage::{CommitRequest, MemoryStorage, StorageError};
 use memory_storage_sqlite::authority::SqliteDAuthority;
-use memory_storage_sqlite::fts5::{
-    upsert_fts5_entry_in_tx, Fts5ConsistencyMode, Fts5SearchRequest,
-};
+use memory_storage_sqlite::fts5::upsert_fts5_entry_in_tx;
 use memory_storage_sqlite::{RecoveryProfile, SqliteMemoryStorage};
 
 mod calibration;
@@ -360,9 +358,7 @@ fn long_read_transaction_wal_once() -> Result<Duration, String> {
                     .read_current(&reader_post_id, std::slice::from_ref(&reader_scope))
                     .map_err(|error| format!("snapshot isolation read failed: {error:?}"))?;
                 if leaked.is_some() {
-                    return Err(
-                        "post-snapshot write leaked into held read snapshot".to_owned()
-                    );
+                    return Err("post-snapshot write leaked into held read snapshot".to_owned());
                 }
                 Ok(())
             })
@@ -489,9 +485,7 @@ fn t2_physical_cleanup_once() -> Result<Duration, String> {
     let elapsed = started.elapsed();
 
     if outcome.cleanup_state != "done" {
-        return Err(format!(
-            "forget_t2 did not reach done state: {outcome:?}"
-        ));
+        return Err(format!("forget_t2 did not reach done state: {outcome:?}"));
     }
     if outcome.canary_hits != 0 {
         return Err(format!(
@@ -837,9 +831,7 @@ fn bench_od03_cache_policy_significance(c: &mut Criterion) {
         if outcome.policy != CachePolicy::HighCache
             || outcome.action != ConversationLayoutAction::TailRotationOnly
         {
-            return Err(format!(
-                "unexpected HighCache policy outcome: {outcome:?}"
-            ));
+            return Err(format!("unexpected HighCache policy outcome: {outcome:?}"));
         }
         black_box(outcome);
         Ok(())
@@ -885,52 +877,10 @@ fn bench_od03_cache_policy_significance(c: &mut Criterion) {
 
     c.bench_function("od03/cache_policy_balanced", |b| {
         b.iter(|| {
-            let outcome =
-                apply_cache_policy_turns(CachePolicy::Balanced, turns.clone(), &limits);
+            let outcome = apply_cache_policy_turns(CachePolicy::Balanced, turns.clone(), &limits);
             black_box(outcome)
         })
     });
-}
-
-// -----------------------------------------------------------------------------
-// Additional FTS5 strict-consistency measurement
-// -----------------------------------------------------------------------------
-
-#[allow(dead_code)]
-fn strict_fts5_search_smoke() -> Result<(), String> {
-    let database = TemporaryDatabase::new("fts5-strict");
-    let scope = benchmark_scope();
-
-    let mut store = database.open_store()?;
-
-    let memory_id = write_fixture(&mut store, &next_id("fts5"), &scope)?;
-
-    let mut storage = store.into_storage();
-
-    storage
-        .upsert_fts5_entry(
-            memory_id.as_str(),
-            &format!("version-{}", memory_id.as_str()),
-            "offline calibration search document",
-            std::slice::from_ref(&scope),
-        )
-        .map_err(|error| format!("FTS5 indexing failed: {error:?}"))?;
-
-    let request = Fts5SearchRequest {
-        partition_id: "benchmark-partition".to_owned(),
-        query: "calibration".to_owned(),
-        limit: 10,
-        consistency: Fts5ConsistencyMode::Strict,
-    };
-
-    let result = storage.search_fts5(&request, std::slice::from_ref(&scope));
-
-    match result {
-        Ok(_) => Ok(()),
-        Err(error) => Err(format!(
-            "strict search did not admit the unwatermarked index: {error:?}"
-        )),
-    }
 }
 
 // -----------------------------------------------------------------------------

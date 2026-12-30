@@ -339,6 +339,7 @@ impl<T> core::convert::From<T> for agent_integration::applied_attestation::Deliv
 pub fn agent_integration::applied_attestation::DeliveryIdentity::from(T) -> T
 impl<T> typenum::type_operators::Same for agent_integration::applied_attestation::DeliveryIdentity
 pub type agent_integration::applied_attestation::DeliveryIdentity::Output = T
+pub const agent_integration::applied_attestation::MANAGED_REGION_DIGEST_ALG: &str
 pub fn agent_integration::applied_attestation::managed_region_digest(&[u8]) -> alloc::string::String
 pub fn agent_integration::applied_attestation::verify_managed_region_digest(&str, &[u8]) -> core::result::Result<(), agent_integration::applied_attestation::AttestationError>
 pub mod agent_integration::capability
@@ -394,6 +395,13 @@ pub fn agent_integration::capability::CapabilitySetError::from(T) -> T
 impl<T> typenum::type_operators::Same for agent_integration::capability::CapabilitySetError
 pub type agent_integration::capability::CapabilitySetError::Output = T
 pub enum agent_integration::capability::NegotiationError
+pub agent_integration::capability::NegotiationError::CyclicDowngrade
+pub agent_integration::capability::NegotiationError::CyclicDowngrade::capability: agent_integration::capability::Capability
+pub agent_integration::capability::NegotiationError::CyclicDowngrade::provider: alloc::string::String
+pub agent_integration::capability::NegotiationError::ForbiddenSecurityDowngrade
+pub agent_integration::capability::NegotiationError::ForbiddenSecurityDowngrade::capability: agent_integration::capability::Capability
+pub agent_integration::capability::NegotiationError::ForbiddenSecurityDowngrade::provider: alloc::string::String
+pub agent_integration::capability::NegotiationError::ForbiddenSecurityDowngrade::target: agent_integration::capability::Capability
 pub agent_integration::capability::NegotiationError::UnknownProvider
 pub agent_integration::capability::NegotiationError::UnknownProvider::provider: alloc::string::String
 pub agent_integration::capability::NegotiationError::UnsupportedCapability
@@ -760,7 +768,12 @@ impl<T> core::convert::From<T> for agent_integration::capability::NegotiationRes
 pub fn agent_integration::capability::NegotiationResult::from(T) -> T
 impl<T> typenum::type_operators::Same for agent_integration::capability::NegotiationResult
 pub type agent_integration::capability::NegotiationResult::Output = T
+pub const agent_integration::capability::MAX_CAPABILITIES: usize
+pub const agent_integration::capability::MAX_CAPABILITY_NAME_LEN: usize
+pub const agent_integration::capability::MAX_DOWNGRADES: usize
+pub const agent_integration::capability::NON_DOWNGRADEABLE_PREFIXES: [&str; 4]
 pub const agent_integration::capability::VERSION: u16
+pub fn agent_integration::capability::is_non_downgradeable_capability(&str) -> bool
 pub mod agent_integration::currentness
 pub enum agent_integration::currentness::CurrentnessVerdict
 pub agent_integration::currentness::CurrentnessVerdict::Current
@@ -1416,6 +1429,7 @@ pub struct agent_integration::negotiation::NegotiationRequest
 impl agent_integration::negotiation::NegotiationRequest
 pub fn agent_integration::negotiation::NegotiationRequest::adapter_id(&self) -> &str
 pub fn agent_integration::negotiation::NegotiationRequest::claimed_tier(&self) -> agent_integration::CapabilityTier
+pub fn agent_integration::negotiation::NegotiationRequest::declaration_fingerprint(&self) -> [u8; 32]
 pub fn agent_integration::negotiation::NegotiationRequest::idempotency(&self) -> &agent_integration::negotiation::IdempotencyNamespace
 pub fn agent_integration::negotiation::NegotiationRequest::message_id(&self) -> &agent_integration::negotiation::MessageId
 pub fn agent_integration::negotiation::NegotiationRequest::new(agent_integration::negotiation::MessageId, agent_integration::negotiation::IdempotencyNamespace, impl core::convert::Into<alloc::string::String>, agent_integration::CapabilityTier, alloc::vec::Vec<agent_integration::AdapterOperation>, agent_integration::negotiation::NegotiationSchemaVersion) -> core::result::Result<Self, agent_integration::AdapterError>
@@ -1695,9 +1709,13 @@ pub agent_integration::AdapterError::Persistence::reason: alloc::string::String
 pub agent_integration::AdapterError::ProtectedRegionLeak
 pub agent_integration::AdapterError::ProtectedRegionLeak::marker: &'static str
 pub agent_integration::AdapterError::ProtectedRegionMutation(agent_integration::ContextRegion)
+pub agent_integration::AdapterError::ReplayDeclarationMismatch
+pub agent_integration::AdapterError::ReplayDeclarationMismatch::message_id: alloc::string::String
 pub agent_integration::AdapterError::RequestAlreadyFrozen
 pub agent_integration::AdapterError::SessionDisconnected
 pub agent_integration::AdapterError::SessionDisconnected::session_id: alloc::string::String
+pub agent_integration::AdapterError::TaintedToolAuthorizationDenied
+pub agent_integration::AdapterError::TaintedToolAuthorizationDenied::tool_name: alloc::string::String
 pub agent_integration::AdapterError::TierInsufficient
 pub agent_integration::AdapterError::TierInsufficient::actual: agent_integration::CapabilityTier
 pub agent_integration::AdapterError::TierInsufficient::required: agent_integration::CapabilityTier
@@ -3123,6 +3141,7 @@ pub fn agent_integration::InferenceRequestId::from(T) -> T
 impl<T> typenum::type_operators::Same for agent_integration::InferenceRequestId
 pub type agent_integration::InferenceRequestId::Output = T
 pub struct agent_integration::ManagedRegion
+pub agent_integration::ManagedRegion::aggregate_taint: memory_domain::trust::TaintSet
 pub agent_integration::ManagedRegion::context_id: agent_integration::ContextId
 pub agent_integration::ManagedRegion::context_version: u64
 pub agent_integration::ManagedRegion::digest: agent_integration::RegionDigest
@@ -3222,8 +3241,6 @@ pub fn agent_integration::RequestAssembler::freeze(self) -> core::result::Result
 pub fn agent_integration::RequestAssembler::new(agent_integration::BoundaryId, agent_integration::InferenceRequestId) -> Self
 pub fn agent_integration::RequestAssembler::stage(&mut self, &agent_integration::ManagedRegion) -> core::result::Result<(), agent_integration::AdapterError>
 pub fn agent_integration::RequestAssembler::state(&self) -> &agent_integration::AssemblyState
-impl core::clone::Clone for agent_integration::RequestAssembler
-pub fn agent_integration::RequestAssembler::clone(&self) -> Self
 impl core::fmt::Debug for agent_integration::RequestAssembler
 pub fn agent_integration::RequestAssembler::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Forget for agent_integration::RequestAssembler
@@ -3243,22 +3260,93 @@ pub fn agent_integration::RequestAssembler::try_from(U) -> core::result::Result<
 impl<T, U> core::convert::TryInto<U> for agent_integration::RequestAssembler where U: core::convert::TryFrom<T>
 pub type agent_integration::RequestAssembler::Error = <U as core::convert::TryFrom<T>>::Error
 pub fn agent_integration::RequestAssembler::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
-impl<T> alloc::borrow::ToOwned for agent_integration::RequestAssembler where T: core::clone::Clone
-pub type agent_integration::RequestAssembler::Owned = T
-pub fn agent_integration::RequestAssembler::clone_into(&self, &mut T)
-pub fn agent_integration::RequestAssembler::to_owned(&self) -> T
 impl<T> core::any::Any for agent_integration::RequestAssembler where T: 'static + ?core::marker::Sized
 pub fn agent_integration::RequestAssembler::type_id(&self) -> core::any::TypeId
 impl<T> core::borrow::Borrow<T> for agent_integration::RequestAssembler where T: ?core::marker::Sized
 pub fn agent_integration::RequestAssembler::borrow(&self) -> &T
 impl<T> core::borrow::BorrowMut<T> for agent_integration::RequestAssembler where T: ?core::marker::Sized
 pub fn agent_integration::RequestAssembler::borrow_mut(&mut self) -> &mut T
-impl<T> core::clone::CloneToUninit for agent_integration::RequestAssembler where T: core::clone::Clone
-pub unsafe fn agent_integration::RequestAssembler::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for agent_integration::RequestAssembler
 pub fn agent_integration::RequestAssembler::from(T) -> T
 impl<T> typenum::type_operators::Same for agent_integration::RequestAssembler
 pub type agent_integration::RequestAssembler::Output = T
+pub struct agent_integration::ToolAuthorizationGate
+impl agent_integration::ToolAuthorizationGate
+pub fn agent_integration::ToolAuthorizationGate::authorize_tool_call(&agent_integration::ManagedRegion, &str, bool, core::option::Option<&agent_integration::UserGrant>) -> core::result::Result<(), agent_integration::AdapterError>
+impl core::marker::Forget for agent_integration::ToolAuthorizationGate
+impl core::marker::Freeze for agent_integration::ToolAuthorizationGate
+impl core::marker::Move for agent_integration::ToolAuthorizationGate
+impl core::marker::Send for agent_integration::ToolAuthorizationGate
+impl core::marker::Sync for agent_integration::ToolAuthorizationGate
+impl core::marker::Unpin for agent_integration::ToolAuthorizationGate
+impl core::marker::UnsafeUnpin for agent_integration::ToolAuthorizationGate
+impl core::panic::unwind_safe::RefUnwindSafe for agent_integration::ToolAuthorizationGate
+impl core::panic::unwind_safe::UnwindSafe for agent_integration::ToolAuthorizationGate
+impl<T, U> core::convert::Into<U> for agent_integration::ToolAuthorizationGate where U: core::convert::From<T>
+pub fn agent_integration::ToolAuthorizationGate::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for agent_integration::ToolAuthorizationGate where U: core::convert::Into<T>
+pub type agent_integration::ToolAuthorizationGate::Error = never
+pub fn agent_integration::ToolAuthorizationGate::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for agent_integration::ToolAuthorizationGate where U: core::convert::TryFrom<T>
+pub type agent_integration::ToolAuthorizationGate::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn agent_integration::ToolAuthorizationGate::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for agent_integration::ToolAuthorizationGate where T: 'static + ?core::marker::Sized
+pub fn agent_integration::ToolAuthorizationGate::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for agent_integration::ToolAuthorizationGate where T: ?core::marker::Sized
+pub fn agent_integration::ToolAuthorizationGate::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for agent_integration::ToolAuthorizationGate where T: ?core::marker::Sized
+pub fn agent_integration::ToolAuthorizationGate::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for agent_integration::ToolAuthorizationGate
+pub fn agent_integration::ToolAuthorizationGate::from(T) -> T
+impl<T> typenum::type_operators::Same for agent_integration::ToolAuthorizationGate
+pub type agent_integration::ToolAuthorizationGate::Output = T
+pub struct agent_integration::UserGrant
+impl agent_integration::UserGrant
+pub fn agent_integration::UserGrant::grant_id(&self) -> &str
+pub fn agent_integration::UserGrant::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, agent_integration::AdapterError>
+pub fn agent_integration::UserGrant::tool_name(&self) -> &str
+impl core::clone::Clone for agent_integration::UserGrant
+pub fn agent_integration::UserGrant::clone(&self) -> Self
+impl core::cmp::Eq for agent_integration::UserGrant
+impl core::cmp::PartialEq for agent_integration::UserGrant
+pub fn agent_integration::UserGrant::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent_integration::UserGrant
+pub fn agent_integration::UserGrant::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent_integration::UserGrant
+impl core::marker::Forget for agent_integration::UserGrant
+impl core::marker::Freeze for agent_integration::UserGrant
+impl core::marker::Move for agent_integration::UserGrant
+impl core::marker::Send for agent_integration::UserGrant
+impl core::marker::Sync for agent_integration::UserGrant
+impl core::marker::Unpin for agent_integration::UserGrant
+impl core::marker::UnsafeUnpin for agent_integration::UserGrant
+impl core::panic::unwind_safe::RefUnwindSafe for agent_integration::UserGrant
+impl core::panic::unwind_safe::UnwindSafe for agent_integration::UserGrant
+impl<T, U> core::convert::Into<U> for agent_integration::UserGrant where U: core::convert::From<T>
+pub fn agent_integration::UserGrant::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for agent_integration::UserGrant where U: core::convert::Into<T>
+pub type agent_integration::UserGrant::Error = never
+pub fn agent_integration::UserGrant::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for agent_integration::UserGrant where U: core::convert::TryFrom<T>
+pub type agent_integration::UserGrant::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn agent_integration::UserGrant::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for agent_integration::UserGrant where T: core::clone::Clone
+pub type agent_integration::UserGrant::Owned = T
+pub fn agent_integration::UserGrant::clone_into(&self, &mut T)
+pub fn agent_integration::UserGrant::to_owned(&self) -> T
+impl<T> core::any::Any for agent_integration::UserGrant where T: 'static + ?core::marker::Sized
+pub fn agent_integration::UserGrant::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for agent_integration::UserGrant where T: ?core::marker::Sized
+pub fn agent_integration::UserGrant::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for agent_integration::UserGrant where T: ?core::marker::Sized
+pub fn agent_integration::UserGrant::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for agent_integration::UserGrant where T: core::clone::Clone
+pub unsafe fn agent_integration::UserGrant::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for agent_integration::UserGrant
+pub fn agent_integration::UserGrant::from(T) -> T
+impl<T> typenum::type_operators::Same for agent_integration::UserGrant
+pub type agent_integration::UserGrant::Output = T
+pub const agent_integration::MANAGED_REGION_DIGEST_ALG: &str
 pub trait agent_integration::ContextDeliveryAdapter
 pub fn agent_integration::ContextDeliveryAdapter::applied_snapshot(&self, &str) -> core::option::Option<&agent_integration::DeliveryPayload>
 pub fn agent_integration::ContextDeliveryAdapter::apply(&mut self, &str, agent_integration::DeliveryPayload) -> core::result::Result<agent_integration::ApplyOutcome, agent_integration::AdapterError>

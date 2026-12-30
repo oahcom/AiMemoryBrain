@@ -530,7 +530,8 @@ where
     let mut observations = Vec::with_capacity(SIGNIFICANCE_SAMPLE_COUNT);
     for sample_index in 0..SIGNIFICANCE_SAMPLE_COUNT {
         let started = Instant::now();
-        operation().map_err(|error| format!("significance sample {sample_index} failed: {error}"))?;
+        operation()
+            .map_err(|error| format!("significance sample {sample_index} failed: {error}"))?;
         observations.push(started.elapsed());
     }
     Ok(observations)
