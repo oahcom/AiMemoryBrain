@@ -1,0 +1,149 @@
+{
+  "schema_version": 3,
+  "repo": "oahcom/AiMemoryBrain",
+  "chief_owner": "A",
+  "owners": {
+    "A": {
+      "role": "Principal Integration Architect (Chief Release Owner)",
+      "is_chief_owner": true,
+      "cross_cutting": false,
+      "path_prefixes": [
+        ".ai/",
+        "AiMemoryBrain/",
+        "crates/brain-cli/",
+        "spec-lock/"
+      ],
+      "root_files": [
+        ".gitignore",
+        "Cargo.lock",
+        "Cargo.toml"
+      ],
+      "prompt_path": ".ai/owners/a.md"
+    },
+    "B": {
+      "role": "Domain Model Architect",
+      "is_chief_owner": false,
+      "cross_cutting": false,
+      "path_prefixes": [
+        "crates/memory-domain/"
+      ],
+      "root_files": [],
+      "prompt_path": ".ai/owners/b.md"
+    },
+    "C": {
+      "role": "Agent Integration Architect",
+      "is_chief_owner": false,
+      "cross_cutting": false,
+      "path_prefixes": [
+        "crates/agent-integration/"
+      ],
+      "root_files": [],
+      "prompt_path": ".ai/owners/c.md"
+    },
+    "D": {
+      "role": "Memory Brain & Storage Architect",
+      "is_chief_owner": false,
+      "cross_cutting": false,
+      "path_prefixes": [
+        "crates/memory-store/",
+        "crates/memory-storage/",
+        "crates/memory-storage-sqlite/",
+        "crates/memory-event-store/",
+        "crates/memory-event-store-sqlite/"
+      ],
+      "root_files": [],
+      "prompt_path": ".ai/owners/d.md"
+    },
+    "E": {
+      "role": "Memory Compiler Architect",
+      "is_chief_owner": false,
+      "cross_cutting": false,
+      "path_prefixes": [
+        "crates/memory-compiler/"
+      ],
+      "root_files": [],
+      "prompt_path": ".ai/owners/e.md"
+    },
+    "F": {
+      "role": "Memory Runtime Architect",
+      "is_chief_owner": false,
+      "cross_cutting": false,
+      "path_prefixes": [
+        "crates/memory-runtime/"
+      ],
+      "root_files": [],
+      "prompt_path": ".ai/owners/f.md"
+    },
+    "G": {
+      "role": "Memory Context Architect",
+      "is_chief_owner": false,
+      "cross_cutting": false,
+      "path_prefixes": [
+        "crates/memory-context/"
+      ],
+      "root_files": [],
+      "prompt_path": ".ai/owners/g.md"
+    },
+    "H": {
+      "role": "BMCP Protocol Architect",
+      "is_chief_owner": false,
+      "cross_cutting": false,
+      "path_prefixes": [
+        "crates/bmcp-protocol/",
+        "crates/bmcp-server/",
+        "08-bmcp-protocol/"
+      ],
+      "root_files": [],
+      "prompt_path": ".ai/owners/h.md"
+    },
+    "I": {
+      "role": "Security & Governance Architect",
+      "is_chief_owner": false,
+      "cross_cutting": false,
+      "path_prefixes": [
+        "crates/memory-authorization/"
+      ],
+      "root_files": [],
+      "bilateral_path_keywords": [
+        "forget",
+        "fence",
+        "authorization",
+        "security",
+        "retention",
+        "legal_hold"
+      ],
+      "prompt_path": ".ai/owners/i.md"
+    },
+    "J": {
+      "role": "CI, Testing, Autodev & Benchmarks Architect",
+      "is_chief_owner": false,
+      "cross_cutting": false,
+      "path_prefixes": [
+        ".github/",
+        "scripts/",
+        "autodev/",
+        "benchmarks/"
+      ],
+      "root_files": [],
+      "prompt_path": ".ai/owners/j.md"
+    },
+    "K": {
+      "role": "Anti-Over-Engineering & Simplicity Architect",
+      "is_chief_owner": false,
+      "cross_cutting": true,
+      "blocks_on_style_nits": false,
+      "path_prefixes": [],
+      "root_files": [],
+      "trigger_extensions": [
+        ".rs",
+        ".py",
+        ".sh",
+        ".yml",
+        ".yaml",
+        ".toml",
+        ".json"
+      ],
+      "prompt_path": ".ai/owners/k.md"
+    }
+  }
+}
