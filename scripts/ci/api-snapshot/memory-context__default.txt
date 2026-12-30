@@ -1,5 +1,14 @@
 # public-api-snapshot generator=0.53.0 rustc=rustc 1.102.0-nightly (2be539647 2026-11-29) target=x86_64-unknown-linux-gnu features=default
 pub mod memory_context
+pub mod memory_context::canonical_hash
+pub const memory_context::canonical_hash::CHANGESET_V1_DOMAIN: &str
+pub const memory_context::canonical_hash::EVAL_SNAPSHOT_JCS_DOMAIN: &str
+pub const memory_context::canonical_hash::SNAPSHOT_V1_DOMAIN: &str
+pub fn memory_context::canonical_hash::canonicalize_json_value(&serde_json::value::Value) -> core::result::Result<alloc::vec::Vec<u8>, memory_context::ContextError>
+pub fn memory_context::canonical_hash::change_set_payload_hash_v1<T: serde_core::ser::Serialize>(&T) -> core::result::Result<alloc::string::String, memory_context::ContextError>
+pub fn memory_context::canonical_hash::eval_snapshot_hash_jcs_v1<T: serde_core::ser::Serialize>(&T) -> core::result::Result<alloc::string::String, memory_context::ContextError>
+pub fn memory_context::canonical_hash::snapshot_hash_v1(&[memory_context::ContextEntryVersion]) -> core::result::Result<alloc::string::String, memory_context::ContextError>
+pub fn memory_context::canonical_hash::to_jcs_bytes<T: serde_core::ser::Serialize>(&T) -> core::result::Result<alloc::vec::Vec<u8>, memory_context::ContextError>
 pub mod memory_context::conversation
 pub mod memory_context::conversation::rotation
 pub struct memory_context::conversation::rotation::RotationLimits
@@ -43,6 +52,8 @@ impl<T> core::clone::CloneToUninit for memory_context::conversation::rotation::R
 pub unsafe fn memory_context::conversation::rotation::RotationLimits::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::conversation::rotation::RotationLimits
 pub fn memory_context::conversation::rotation::RotationLimits::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::conversation::rotation::RotationLimits
+pub type memory_context::conversation::rotation::RotationLimits::Output = T
 pub struct memory_context::conversation::rotation::RotationOutcome
 pub memory_context::conversation::rotation::RotationOutcome::dropped: alloc::vec::Vec<memory_domain::conversation::turn::ConversationTurn>
 pub memory_context::conversation::rotation::RotationOutcome::kept: alloc::vec::Vec<memory_domain::conversation::turn::ConversationTurn>
@@ -85,6 +96,8 @@ impl<T> core::clone::CloneToUninit for memory_context::conversation::rotation::R
 pub unsafe fn memory_context::conversation::rotation::RotationOutcome::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::conversation::rotation::RotationOutcome
 pub fn memory_context::conversation::rotation::RotationOutcome::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::conversation::rotation::RotationOutcome
+pub type memory_context::conversation::rotation::RotationOutcome::Output = T
 pub fn memory_context::conversation::rotation::rotate_high_cache_tail(alloc::vec::Vec<memory_domain::conversation::turn::ConversationTurn>, &memory_context::conversation::rotation::RotationLimits) -> memory_context::conversation::rotation::RotationOutcome
 pub struct memory_context::conversation::RotationLimits
 pub memory_context::conversation::RotationLimits::max_turns: usize
@@ -127,6 +140,8 @@ impl<T> core::clone::CloneToUninit for memory_context::conversation::rotation::R
 pub unsafe fn memory_context::conversation::rotation::RotationLimits::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::conversation::rotation::RotationLimits
 pub fn memory_context::conversation::rotation::RotationLimits::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::conversation::rotation::RotationLimits
+pub type memory_context::conversation::rotation::RotationLimits::Output = T
 pub struct memory_context::conversation::RotationOutcome
 pub memory_context::conversation::RotationOutcome::dropped: alloc::vec::Vec<memory_domain::conversation::turn::ConversationTurn>
 pub memory_context::conversation::RotationOutcome::kept: alloc::vec::Vec<memory_domain::conversation::turn::ConversationTurn>
@@ -169,6 +184,8 @@ impl<T> core::clone::CloneToUninit for memory_context::conversation::rotation::R
 pub unsafe fn memory_context::conversation::rotation::RotationOutcome::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::conversation::rotation::RotationOutcome
 pub fn memory_context::conversation::rotation::RotationOutcome::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::conversation::rotation::RotationOutcome
+pub type memory_context::conversation::rotation::RotationOutcome::Output = T
 pub fn memory_context::conversation::rotate_high_cache_tail(alloc::vec::Vec<memory_domain::conversation::turn::ConversationTurn>, &memory_context::conversation::rotation::RotationLimits) -> memory_context::conversation::rotation::RotationOutcome
 pub mod memory_context::delivery_ledger
 pub enum memory_context::delivery_ledger::AckDisposition
@@ -216,6 +233,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_ledger::AckDispo
 pub unsafe fn memory_context::delivery_ledger::AckDisposition::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_ledger::AckDisposition
 pub fn memory_context::delivery_ledger::AckDisposition::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_ledger::AckDisposition
+pub type memory_context::delivery_ledger::AckDisposition::Output = T
 pub struct memory_context::delivery_ledger::DeliveryAck
 impl memory_context::delivery_ledger::DeliveryAck
 pub fn memory_context::delivery_ledger::DeliveryAck::acknowledged_attempt_id(&self) -> &memory_context::delivery_ledger::DeliveryAttemptId
@@ -260,6 +279,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_ledger::Delivery
 pub unsafe fn memory_context::delivery_ledger::DeliveryAck::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_ledger::DeliveryAck
 pub fn memory_context::delivery_ledger::DeliveryAck::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_ledger::DeliveryAck
+pub type memory_context::delivery_ledger::DeliveryAck::Output = T
 pub struct memory_context::delivery_ledger::DeliveryAttempt
 impl memory_context::delivery_ledger::DeliveryAttempt
 pub fn memory_context::delivery_ledger::DeliveryAttempt::attempt_id(&self) -> &memory_context::delivery_ledger::DeliveryAttemptId
@@ -307,6 +328,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_ledger::Delivery
 pub unsafe fn memory_context::delivery_ledger::DeliveryAttempt::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_ledger::DeliveryAttempt
 pub fn memory_context::delivery_ledger::DeliveryAttempt::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_ledger::DeliveryAttempt
+pub type memory_context::delivery_ledger::DeliveryAttempt::Output = T
 pub struct memory_context::delivery_ledger::DeliveryAttemptId(_)
 impl memory_context::delivery_ledger::DeliveryAttemptId
 pub fn memory_context::delivery_ledger::DeliveryAttemptId::as_str(&self) -> &str
@@ -352,6 +375,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_ledger::Delivery
 pub unsafe fn memory_context::delivery_ledger::DeliveryAttemptId::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_ledger::DeliveryAttemptId
 pub fn memory_context::delivery_ledger::DeliveryAttemptId::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_ledger::DeliveryAttemptId
+pub type memory_context::delivery_ledger::DeliveryAttemptId::Output = T
 pub struct memory_context::delivery_ledger::DeliveryId(_)
 impl memory_context::delivery_ledger::DeliveryId
 pub fn memory_context::delivery_ledger::DeliveryId::as_str(&self) -> &str
@@ -397,6 +422,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_ledger::Delivery
 pub unsafe fn memory_context::delivery_ledger::DeliveryId::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_ledger::DeliveryId
 pub fn memory_context::delivery_ledger::DeliveryId::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_ledger::DeliveryId
+pub type memory_context::delivery_ledger::DeliveryId::Output = T
 pub struct memory_context::delivery_ledger::DeliveryLedger
 impl memory_context::delivery_ledger::DeliveryLedger
 pub fn memory_context::delivery_ledger::DeliveryLedger::attempt_count(&self, &memory_context::delivery_ledger::DeliveryId) -> usize
@@ -444,6 +471,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_ledger::Delivery
 pub unsafe fn memory_context::delivery_ledger::DeliveryLedger::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_ledger::DeliveryLedger
 pub fn memory_context::delivery_ledger::DeliveryLedger::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_ledger::DeliveryLedger
+pub type memory_context::delivery_ledger::DeliveryLedger::Output = T
 pub mod memory_context::delivery_lifecycle
 pub enum memory_context::delivery_lifecycle::AckOutcome
 pub memory_context::delivery_lifecycle::AckOutcome::Accepted
@@ -491,6 +520,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_lifecycle::AckOu
 pub unsafe fn memory_context::delivery_lifecycle::AckOutcome::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_lifecycle::AckOutcome
 pub fn memory_context::delivery_lifecycle::AckOutcome::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_lifecycle::AckOutcome
+pub type memory_context::delivery_lifecycle::AckOutcome::Output = T
 pub enum memory_context::delivery_lifecycle::DeliveryState
 pub memory_context::delivery_lifecycle::DeliveryState::Abandoned
 pub memory_context::delivery_lifecycle::DeliveryState::Acknowledged
@@ -539,6 +570,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_lifecycle::Deliv
 pub unsafe fn memory_context::delivery_lifecycle::DeliveryState::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_lifecycle::DeliveryState
 pub fn memory_context::delivery_lifecycle::DeliveryState::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_lifecycle::DeliveryState
+pub type memory_context::delivery_lifecycle::DeliveryState::Output = T
 pub struct memory_context::delivery_lifecycle::DeliveryLifecycle
 impl memory_context::delivery_lifecycle::DeliveryLifecycle
 pub fn memory_context::delivery_lifecycle::DeliveryLifecycle::can_retry(&self, &memory_context::delivery_ledger::DeliveryId) -> bool
@@ -589,6 +622,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_lifecycle::Deliv
 pub unsafe fn memory_context::delivery_lifecycle::DeliveryLifecycle::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_lifecycle::DeliveryLifecycle
 pub fn memory_context::delivery_lifecycle::DeliveryLifecycle::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_lifecycle::DeliveryLifecycle
+pub type memory_context::delivery_lifecycle::DeliveryLifecycle::Output = T
 pub struct memory_context::delivery_lifecycle::DeliveryRecord
 impl memory_context::delivery_lifecycle::DeliveryRecord
 pub fn memory_context::delivery_lifecycle::DeliveryRecord::ack_count(&self) -> u64
@@ -632,6 +667,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_lifecycle::Deliv
 pub unsafe fn memory_context::delivery_lifecycle::DeliveryRecord::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_lifecycle::DeliveryRecord
 pub fn memory_context::delivery_lifecycle::DeliveryRecord::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_lifecycle::DeliveryRecord
+pub type memory_context::delivery_lifecycle::DeliveryRecord::Output = T
 pub mod memory_context::observability
 pub enum memory_context::observability::SufficiencyOutcomeKind
 pub memory_context::observability::SufficiencyOutcomeKind::Conditional
@@ -682,6 +719,8 @@ impl<T> core::clone::CloneToUninit for memory_context::observability::Sufficienc
 pub unsafe fn memory_context::observability::SufficiencyOutcomeKind::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::observability::SufficiencyOutcomeKind
 pub fn memory_context::observability::SufficiencyOutcomeKind::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::observability::SufficiencyOutcomeKind
+pub type memory_context::observability::SufficiencyOutcomeKind::Output = T
 pub struct memory_context::observability::BudgetSufficiencyReport
 pub memory_context::observability::BudgetSufficiencyReport::blocked: memory_context::sufficiency_report::BlockedRefs
 pub memory_context::observability::BudgetSufficiencyReport::budget: core::option::Option<memory_context::BudgetVector>
@@ -745,6 +784,8 @@ impl<T> core::clone::CloneToUninit for memory_context::observability::BudgetSuff
 pub unsafe fn memory_context::observability::BudgetSufficiencyReport::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::observability::BudgetSufficiencyReport
 pub fn memory_context::observability::BudgetSufficiencyReport::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::observability::BudgetSufficiencyReport
+pub type memory_context::observability::BudgetSufficiencyReport::Output = T
 pub struct memory_context::observability::BudgetUtilization
 pub memory_context::observability::BudgetUtilization::entries_limit: usize
 pub memory_context::observability::BudgetUtilization::entries_used: usize
@@ -789,6 +830,8 @@ impl<T> core::clone::CloneToUninit for memory_context::observability::BudgetUtil
 pub unsafe fn memory_context::observability::BudgetUtilization::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::observability::BudgetUtilization
 pub fn memory_context::observability::BudgetUtilization::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::observability::BudgetUtilization
+pub type memory_context::observability::BudgetUtilization::Output = T
 pub struct memory_context::observability::DeliveryLifecycleReport
 pub memory_context::observability::DeliveryLifecycleReport::abandoned: usize
 pub memory_context::observability::DeliveryLifecycleReport::acknowledged: usize
@@ -836,6 +879,8 @@ impl<T> core::clone::CloneToUninit for memory_context::observability::DeliveryLi
 pub unsafe fn memory_context::observability::DeliveryLifecycleReport::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::observability::DeliveryLifecycleReport
 pub fn memory_context::observability::DeliveryLifecycleReport::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::observability::DeliveryLifecycleReport
+pub type memory_context::observability::DeliveryLifecycleReport::Output = T
 pub struct memory_context::observability::DimensionOmission
 pub memory_context::observability::DimensionOmission::count: usize
 pub memory_context::observability::DimensionOmission::dimension: alloc::string::String
@@ -879,6 +924,8 @@ impl<T> core::clone::CloneToUninit for memory_context::observability::DimensionO
 pub unsafe fn memory_context::observability::DimensionOmission::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::observability::DimensionOmission
 pub fn memory_context::observability::DimensionOmission::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::observability::DimensionOmission
+pub type memory_context::observability::DimensionOmission::Output = T
 pub struct memory_context::observability::ExclusionCount
 pub memory_context::observability::ExclusionCount::constraint: &'static str
 pub memory_context::observability::ExclusionCount::count: usize
@@ -921,6 +968,8 @@ impl<T> core::clone::CloneToUninit for memory_context::observability::ExclusionC
 pub unsafe fn memory_context::observability::ExclusionCount::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::observability::ExclusionCount
 pub fn memory_context::observability::ExclusionCount::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::observability::ExclusionCount
+pub type memory_context::observability::ExclusionCount::Output = T
 pub fn memory_context::observability::build_budget_sufficiency_report(&memory_context::sufficiency_report::SufficiencyReport, &memory_context::ContextBudget, &memory_context::SelectionBudgetUsage, &[(&memory_context::ContextCandidate, &'static str)], &memory_context::SufficiencyAssessment, &[memory_context::CanonicalWatermark]) -> memory_context::observability::BudgetSufficiencyReport
 pub fn memory_context::observability::summarize_delivery_lifecycle(&memory_context::delivery_lifecycle::DeliveryLifecycle, &[memory_context::delivery_ledger::DeliveryId]) -> memory_context::observability::DeliveryLifecycleReport
 pub mod memory_context::orthogonal
@@ -978,6 +1027,8 @@ pub unsafe fn memory_context::orthogonal::cache_policy::CachePolicy::clone_to_un
 impl<T> core::convert::From<T> for memory_context::orthogonal::cache_policy::CachePolicy
 pub fn memory_context::orthogonal::cache_policy::CachePolicy::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::cache_policy::CachePolicy where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::cache_policy::CachePolicy
+pub type memory_context::orthogonal::cache_policy::CachePolicy::Output = T
 pub enum memory_context::orthogonal::cache_policy::ConversationLayoutAction
 pub memory_context::orthogonal::cache_policy::ConversationLayoutAction::FullContextWindow
 pub memory_context::orthogonal::cache_policy::ConversationLayoutAction::PrefixPreservingWindow
@@ -1022,6 +1073,8 @@ impl<T> core::clone::CloneToUninit for memory_context::orthogonal::cache_policy:
 pub unsafe fn memory_context::orthogonal::cache_policy::ConversationLayoutAction::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::orthogonal::cache_policy::ConversationLayoutAction
 pub fn memory_context::orthogonal::cache_policy::ConversationLayoutAction::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::cache_policy::ConversationLayoutAction
+pub type memory_context::orthogonal::cache_policy::ConversationLayoutAction::Output = T
 pub enum memory_context::orthogonal::cache_policy::ReorderAllowance
 pub memory_context::orthogonal::cache_policy::ReorderAllowance::Finite
 pub memory_context::orthogonal::cache_policy::ReorderAllowance::None
@@ -1071,6 +1124,8 @@ pub unsafe fn memory_context::orthogonal::cache_policy::ReorderAllowance::clone_
 impl<T> core::convert::From<T> for memory_context::orthogonal::cache_policy::ReorderAllowance
 pub fn memory_context::orthogonal::cache_policy::ReorderAllowance::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::cache_policy::ReorderAllowance where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::cache_policy::ReorderAllowance
+pub type memory_context::orthogonal::cache_policy::ReorderAllowance::Output = T
 pub enum memory_context::orthogonal::cache_policy::ToolLoopPolicy
 pub memory_context::orthogonal::cache_policy::ToolLoopPolicy::Enabled
 pub memory_context::orthogonal::cache_policy::ToolLoopPolicy::Enabled::cooldown_steps: u32
@@ -1122,6 +1177,8 @@ pub unsafe fn memory_context::orthogonal::cache_policy::ToolLoopPolicy::clone_to
 impl<T> core::convert::From<T> for memory_context::orthogonal::cache_policy::ToolLoopPolicy
 pub fn memory_context::orthogonal::cache_policy::ToolLoopPolicy::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::cache_policy::ToolLoopPolicy where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::cache_policy::ToolLoopPolicy
+pub type memory_context::orthogonal::cache_policy::ToolLoopPolicy::Output = T
 pub enum memory_context::orthogonal::cache_policy::ToolLoopTrigger
 pub memory_context::orthogonal::cache_policy::ToolLoopTrigger::ConsecutiveErrorBlock
 pub memory_context::orthogonal::cache_policy::ToolLoopTrigger::NewEntityOrSymbolJump
@@ -1172,6 +1229,8 @@ pub unsafe fn memory_context::orthogonal::cache_policy::ToolLoopTrigger::clone_t
 impl<T> core::convert::From<T> for memory_context::orthogonal::cache_policy::ToolLoopTrigger
 pub fn memory_context::orthogonal::cache_policy::ToolLoopTrigger::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::cache_policy::ToolLoopTrigger where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::cache_policy::ToolLoopTrigger
+pub type memory_context::orthogonal::cache_policy::ToolLoopTrigger::Output = T
 pub struct memory_context::orthogonal::cache_policy::CacheLayout
 pub memory_context::orthogonal::cache_policy::CacheLayout::post_breakpoint_reordering: memory_context::orthogonal::cache_policy::ReorderAllowance
 pub memory_context::orthogonal::cache_policy::CacheLayout::post_breakpoint_simplification: bool
@@ -1222,6 +1281,8 @@ pub unsafe fn memory_context::orthogonal::cache_policy::CacheLayout::clone_to_un
 impl<T> core::convert::From<T> for memory_context::orthogonal::cache_policy::CacheLayout
 pub fn memory_context::orthogonal::cache_policy::CacheLayout::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::cache_policy::CacheLayout where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::cache_policy::CacheLayout
+pub type memory_context::orthogonal::cache_policy::CacheLayout::Output = T
 pub struct memory_context::orthogonal::cache_policy::CachePolicySelectionOutcome
 pub memory_context::orthogonal::cache_policy::CachePolicySelectionOutcome::layout: memory_context::orthogonal::cache_policy::CacheLayout
 pub memory_context::orthogonal::cache_policy::CachePolicySelectionOutcome::policy: memory_context::orthogonal::cache_policy::CachePolicy
@@ -1253,6 +1314,8 @@ impl<T> core::borrow::BorrowMut<T> for memory_context::orthogonal::cache_policy:
 pub fn memory_context::orthogonal::cache_policy::CachePolicySelectionOutcome::borrow_mut(&mut self) -> &mut T
 impl<T> core::convert::From<T> for memory_context::orthogonal::cache_policy::CachePolicySelectionOutcome
 pub fn memory_context::orthogonal::cache_policy::CachePolicySelectionOutcome::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::cache_policy::CachePolicySelectionOutcome
+pub type memory_context::orthogonal::cache_policy::CachePolicySelectionOutcome::Output = T
 pub struct memory_context::orthogonal::cache_policy::CachePolicyTurnOutcome
 pub memory_context::orthogonal::cache_policy::CachePolicyTurnOutcome::action: memory_context::orthogonal::cache_policy::ConversationLayoutAction
 pub memory_context::orthogonal::cache_policy::CachePolicyTurnOutcome::dropped: alloc::vec::Vec<memory_domain::conversation::turn::ConversationTurn>
@@ -1286,6 +1349,8 @@ impl<T> core::borrow::BorrowMut<T> for memory_context::orthogonal::cache_policy:
 pub fn memory_context::orthogonal::cache_policy::CachePolicyTurnOutcome::borrow_mut(&mut self) -> &mut T
 impl<T> core::convert::From<T> for memory_context::orthogonal::cache_policy::CachePolicyTurnOutcome
 pub fn memory_context::orthogonal::cache_policy::CachePolicyTurnOutcome::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::cache_policy::CachePolicyTurnOutcome
+pub type memory_context::orthogonal::cache_policy::CachePolicyTurnOutcome::Output = T
 pub struct memory_context::orthogonal::cache_policy::OrthogonalConfig
 pub memory_context::orthogonal::cache_policy::OrthogonalConfig::cache_policy: memory_context::orthogonal::cache_policy::CachePolicy
 pub memory_context::orthogonal::cache_policy::OrthogonalConfig::cooldown_steps: u32
@@ -1338,6 +1403,8 @@ pub unsafe fn memory_context::orthogonal::cache_policy::OrthogonalConfig::clone_
 impl<T> core::convert::From<T> for memory_context::orthogonal::cache_policy::OrthogonalConfig
 pub fn memory_context::orthogonal::cache_policy::OrthogonalConfig::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::cache_policy::OrthogonalConfig where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::cache_policy::OrthogonalConfig
+pub type memory_context::orthogonal::cache_policy::OrthogonalConfig::Output = T
 pub fn memory_context::orthogonal::cache_policy::apply_cache_policy_selection(memory_context::orthogonal::cache_policy::CachePolicy, &memory_context::ContextIdentity, &memory_context::ContextBudget, alloc::vec::Vec<memory_context::ContextCandidate>) -> core::result::Result<memory_context::orthogonal::cache_policy::CachePolicySelectionOutcome, memory_context::ContextError>
 pub fn memory_context::orthogonal::cache_policy::apply_cache_policy_turns(memory_context::orthogonal::cache_policy::CachePolicy, alloc::vec::Vec<memory_domain::conversation::turn::ConversationTurn>, &memory_context::conversation::rotation::RotationLimits) -> memory_context::orthogonal::cache_policy::CachePolicyTurnOutcome
 pub mod memory_context::orthogonal::forget_currentness
@@ -1391,6 +1458,8 @@ pub unsafe fn memory_context::orthogonal::forget_currentness::AuthorizationState
 impl<T> core::convert::From<T> for memory_context::orthogonal::forget_currentness::AuthorizationState
 pub fn memory_context::orthogonal::forget_currentness::AuthorizationState::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::forget_currentness::AuthorizationState where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::forget_currentness::AuthorizationState
+pub type memory_context::orthogonal::forget_currentness::AuthorizationState::Output = T
 pub enum memory_context::orthogonal::forget_currentness::ForgetState
 pub memory_context::orthogonal::forget_currentness::ForgetState::Clear
 pub memory_context::orthogonal::forget_currentness::ForgetState::Completed
@@ -1441,6 +1510,8 @@ pub unsafe fn memory_context::orthogonal::forget_currentness::ForgetState::clone
 impl<T> core::convert::From<T> for memory_context::orthogonal::forget_currentness::ForgetState
 pub fn memory_context::orthogonal::forget_currentness::ForgetState::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::forget_currentness::ForgetState where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::forget_currentness::ForgetState
+pub type memory_context::orthogonal::forget_currentness::ForgetState::Output = T
 pub struct memory_context::orthogonal::forget_currentness::CurrentnessSnapshot
 pub memory_context::orthogonal::forget_currentness::CurrentnessSnapshot::authorization: memory_context::orthogonal::forget_currentness::AuthorizationState
 pub memory_context::orthogonal::forget_currentness::CurrentnessSnapshot::forget: memory_context::orthogonal::forget_currentness::ForgetState
@@ -1491,6 +1562,8 @@ pub unsafe fn memory_context::orthogonal::forget_currentness::CurrentnessSnapsho
 impl<T> core::convert::From<T> for memory_context::orthogonal::forget_currentness::CurrentnessSnapshot
 pub fn memory_context::orthogonal::forget_currentness::CurrentnessSnapshot::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::forget_currentness::CurrentnessSnapshot where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::forget_currentness::CurrentnessSnapshot
+pub type memory_context::orthogonal::forget_currentness::CurrentnessSnapshot::Output = T
 pub mod memory_context::orthogonal::memory_projection
 pub enum memory_context::orthogonal::memory_projection::ProjectionStage
 pub memory_context::orthogonal::memory_projection::ProjectionStage::Stage0Full
@@ -1547,6 +1620,8 @@ pub unsafe fn memory_context::orthogonal::memory_projection::ProjectionStage::cl
 impl<T> core::convert::From<T> for memory_context::orthogonal::memory_projection::ProjectionStage
 pub fn memory_context::orthogonal::memory_projection::ProjectionStage::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::memory_projection::ProjectionStage where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::memory_projection::ProjectionStage
+pub type memory_context::orthogonal::memory_projection::ProjectionStage::Output = T
 pub struct memory_context::orthogonal::memory_projection::ProjectionInputs
 pub memory_context::orthogonal::memory_projection::ProjectionInputs::consecutive_same_direction_steps: u32
 pub memory_context::orthogonal::memory_projection::ProjectionInputs::current_stage: memory_context::orthogonal::memory_projection::ProjectionStage
@@ -1592,6 +1667,8 @@ impl<T> core::clone::CloneToUninit for memory_context::orthogonal::memory_projec
 pub unsafe fn memory_context::orthogonal::memory_projection::ProjectionInputs::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::orthogonal::memory_projection::ProjectionInputs
 pub fn memory_context::orthogonal::memory_projection::ProjectionInputs::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::memory_projection::ProjectionInputs
+pub type memory_context::orthogonal::memory_projection::ProjectionInputs::Output = T
 pub struct memory_context::orthogonal::memory_projection::ProjectionThresholds
 pub memory_context::orthogonal::memory_projection::ProjectionThresholds::demote_at_disagreements: u32
 pub memory_context::orthogonal::memory_projection::ProjectionThresholds::promote_after_steps: u32
@@ -1640,6 +1717,8 @@ pub unsafe fn memory_context::orthogonal::memory_projection::ProjectionThreshold
 impl<T> core::convert::From<T> for memory_context::orthogonal::memory_projection::ProjectionThresholds
 pub fn memory_context::orthogonal::memory_projection::ProjectionThresholds::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::memory_projection::ProjectionThresholds where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::memory_projection::ProjectionThresholds
+pub type memory_context::orthogonal::memory_projection::ProjectionThresholds::Output = T
 pub struct memory_context::orthogonal::memory_projection::RegionProjection<R>
 pub memory_context::orthogonal::memory_projection::RegionProjection::region: R
 pub memory_context::orthogonal::memory_projection::RegionProjection::stage: memory_context::orthogonal::memory_projection::ProjectionStage
@@ -1682,6 +1761,8 @@ impl<T> core::clone::CloneToUninit for memory_context::orthogonal::memory_projec
 pub unsafe fn memory_context::orthogonal::memory_projection::RegionProjection<R>::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::orthogonal::memory_projection::RegionProjection<R>
 pub fn memory_context::orthogonal::memory_projection::RegionProjection<R>::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::memory_projection::RegionProjection<R>
+pub type memory_context::orthogonal::memory_projection::RegionProjection<R>::Output = T
 pub fn memory_context::orthogonal::memory_projection::classify(memory_context::orthogonal::memory_projection::ProjectionInputs, memory_context::orthogonal::memory_projection::ProjectionThresholds) -> memory_context::orthogonal::memory_projection::ProjectionStage
 pub fn memory_context::orthogonal::memory_projection::classify_region<R>(memory_context::orthogonal::memory_projection::RegionProjection<R>, memory_context::orthogonal::memory_projection::ProjectionInputs, memory_context::orthogonal::memory_projection::ProjectionThresholds) -> memory_context::orthogonal::memory_projection::RegionProjection<R>
 pub fn memory_context::orthogonal::memory_projection::global_stage<R>(&[memory_context::orthogonal::memory_projection::RegionProjection<R>]) -> core::option::Option<memory_context::orthogonal::memory_projection::ProjectionStage>
@@ -1700,6 +1781,10 @@ impl core::fmt::Debug for memory_context::orthogonal::thinking_view::BodyState
 pub fn memory_context::orthogonal::thinking_view::BodyState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for memory_context::orthogonal::thinking_view::BodyState
 impl core::marker::StructuralPartialEq for memory_context::orthogonal::thinking_view::BodyState
+impl serde_core::ser::Serialize for memory_context::orthogonal::thinking_view::BodyState
+pub fn memory_context::orthogonal::thinking_view::BodyState::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_context::orthogonal::thinking_view::BodyState
+pub fn memory_context::orthogonal::thinking_view::BodyState::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 impl core::marker::Forget for memory_context::orthogonal::thinking_view::BodyState
 impl core::marker::Freeze for memory_context::orthogonal::thinking_view::BodyState
 impl core::marker::Move for memory_context::orthogonal::thinking_view::BodyState
@@ -1731,6 +1816,9 @@ impl<T> core::clone::CloneToUninit for memory_context::orthogonal::thinking_view
 pub unsafe fn memory_context::orthogonal::thinking_view::BodyState::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::orthogonal::thinking_view::BodyState
 pub fn memory_context::orthogonal::thinking_view::BodyState::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::thinking_view::BodyState where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::thinking_view::BodyState
+pub type memory_context::orthogonal::thinking_view::BodyState::Output = T
 pub enum memory_context::orthogonal::thinking_view::ReadbackVisibility
 pub memory_context::orthogonal::thinking_view::ReadbackVisibility::Hidden
 pub memory_context::orthogonal::thinking_view::ReadbackVisibility::Redacted
@@ -1775,6 +1863,8 @@ impl<T> core::clone::CloneToUninit for memory_context::orthogonal::thinking_view
 pub unsafe fn memory_context::orthogonal::thinking_view::ReadbackVisibility::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::orthogonal::thinking_view::ReadbackVisibility
 pub fn memory_context::orthogonal::thinking_view::ReadbackVisibility::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::thinking_view::ReadbackVisibility
+pub type memory_context::orthogonal::thinking_view::ReadbackVisibility::Output = T
 pub enum memory_context::orthogonal::thinking_view::RecoverableRef
 pub memory_context::orthogonal::thinking_view::RecoverableRef::BodyAlias
 pub memory_context::orthogonal::thinking_view::RecoverableRef::BodyAlias::alias: alloc::string::String
@@ -1828,6 +1918,8 @@ pub unsafe fn memory_context::orthogonal::thinking_view::RecoverableRef::clone_t
 impl<T> core::convert::From<T> for memory_context::orthogonal::thinking_view::RecoverableRef
 pub fn memory_context::orthogonal::thinking_view::RecoverableRef::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::thinking_view::RecoverableRef where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::thinking_view::RecoverableRef
+pub type memory_context::orthogonal::thinking_view::RecoverableRef::Output = T
 pub enum memory_context::orthogonal::thinking_view::RetentionPolicy
 pub memory_context::orthogonal::thinking_view::RetentionPolicy::RetainSteps(u32)
 pub memory_context::orthogonal::thinking_view::RetentionPolicy::RetainUntilUnix(i64)
@@ -1878,6 +1970,8 @@ pub unsafe fn memory_context::orthogonal::thinking_view::RetentionPolicy::clone_
 impl<T> core::convert::From<T> for memory_context::orthogonal::thinking_view::RetentionPolicy
 pub fn memory_context::orthogonal::thinking_view::RetentionPolicy::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::thinking_view::RetentionPolicy where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::thinking_view::RetentionPolicy
+pub type memory_context::orthogonal::thinking_view::RetentionPolicy::Output = T
 pub enum memory_context::orthogonal::thinking_view::ThinkingViewError
 pub memory_context::orthogonal::thinking_view::ThinkingViewError::DigestOnlyNotRecoverable
 pub memory_context::orthogonal::thinking_view::ThinkingViewError::EmptyRecoverableReference
@@ -1926,6 +2020,8 @@ impl<T> core::clone::CloneToUninit for memory_context::orthogonal::thinking_view
 pub unsafe fn memory_context::orthogonal::thinking_view::ThinkingViewError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::orthogonal::thinking_view::ThinkingViewError
 pub fn memory_context::orthogonal::thinking_view::ThinkingViewError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::thinking_view::ThinkingViewError
+pub type memory_context::orthogonal::thinking_view::ThinkingViewError::Output = T
 pub enum memory_context::orthogonal::thinking_view::ViewError
 pub memory_context::orthogonal::thinking_view::ViewError::Archived
 pub memory_context::orthogonal::thinking_view::ViewError::BodyForgotten
@@ -1977,6 +2073,8 @@ impl<T> core::clone::CloneToUninit for memory_context::orthogonal::thinking_view
 pub unsafe fn memory_context::orthogonal::thinking_view::ViewError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::orthogonal::thinking_view::ViewError
 pub fn memory_context::orthogonal::thinking_view::ViewError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::thinking_view::ViewError
+pub type memory_context::orthogonal::thinking_view::ViewError::Output = T
 pub enum memory_context::orthogonal::thinking_view::ViewLifecycle
 pub memory_context::orthogonal::thinking_view::ViewLifecycle::Active
 pub memory_context::orthogonal::thinking_view::ViewLifecycle::Archived
@@ -1990,6 +2088,10 @@ impl core::fmt::Debug for memory_context::orthogonal::thinking_view::ViewLifecyc
 pub fn memory_context::orthogonal::thinking_view::ViewLifecycle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for memory_context::orthogonal::thinking_view::ViewLifecycle
 impl core::marker::StructuralPartialEq for memory_context::orthogonal::thinking_view::ViewLifecycle
+impl serde_core::ser::Serialize for memory_context::orthogonal::thinking_view::ViewLifecycle
+pub fn memory_context::orthogonal::thinking_view::ViewLifecycle::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for memory_context::orthogonal::thinking_view::ViewLifecycle
+pub fn memory_context::orthogonal::thinking_view::ViewLifecycle::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 impl core::marker::Forget for memory_context::orthogonal::thinking_view::ViewLifecycle
 impl core::marker::Freeze for memory_context::orthogonal::thinking_view::ViewLifecycle
 impl core::marker::Move for memory_context::orthogonal::thinking_view::ViewLifecycle
@@ -2021,11 +2123,14 @@ impl<T> core::clone::CloneToUninit for memory_context::orthogonal::thinking_view
 pub unsafe fn memory_context::orthogonal::thinking_view::ViewLifecycle::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::orthogonal::thinking_view::ViewLifecycle
 pub fn memory_context::orthogonal::thinking_view::ViewLifecycle::from(T) -> T
+impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::thinking_view::ViewLifecycle where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::thinking_view::ViewLifecycle
+pub type memory_context::orthogonal::thinking_view::ViewLifecycle::Output = T
 pub struct memory_context::orthogonal::thinking_view::HostStateReadback
-pub memory_context::orthogonal::thinking_view::HostStateReadback::body: alloc::string::String
 pub memory_context::orthogonal::thinking_view::HostStateReadback::turn_index: usize
 pub memory_context::orthogonal::thinking_view::HostStateReadback::visibility: memory_context::orthogonal::thinking_view::ReadbackVisibility
 impl memory_context::orthogonal::thinking_view::HostStateReadback
+pub fn memory_context::orthogonal::thinking_view::HostStateReadback::new(usize, memory_context::orthogonal::thinking_view::ReadbackVisibility, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn memory_context::orthogonal::thinking_view::HostStateReadback::text(&self) -> &str
 impl core::clone::Clone for memory_context::orthogonal::thinking_view::HostStateReadback
 pub fn memory_context::orthogonal::thinking_view::HostStateReadback::clone(&self) -> Self
@@ -2066,6 +2171,8 @@ impl<T> core::clone::CloneToUninit for memory_context::orthogonal::thinking_view
 pub unsafe fn memory_context::orthogonal::thinking_view::HostStateReadback::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::orthogonal::thinking_view::HostStateReadback
 pub fn memory_context::orthogonal::thinking_view::HostStateReadback::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::thinking_view::HostStateReadback
+pub type memory_context::orthogonal::thinking_view::HostStateReadback::Output = T
 pub struct memory_context::orthogonal::thinking_view::ResolveContext
 pub memory_context::orthogonal::thinking_view::ResolveContext::body: alloc::string::String
 pub memory_context::orthogonal::thinking_view::ResolveContext::epoch: u64
@@ -2109,6 +2216,8 @@ impl<T> core::clone::CloneToUninit for memory_context::orthogonal::thinking_view
 pub unsafe fn memory_context::orthogonal::thinking_view::ResolveContext::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::orthogonal::thinking_view::ResolveContext
 pub fn memory_context::orthogonal::thinking_view::ResolveContext::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::thinking_view::ResolveContext
+pub type memory_context::orthogonal::thinking_view::ResolveContext::Output = T
 pub struct memory_context::orthogonal::thinking_view::ThinkingView
 impl memory_context::orthogonal::thinking_view::ThinkingView
 pub fn memory_context::orthogonal::thinking_view::ThinkingView::bind(alloc::string::String, memory_context::orthogonal::thinking_view::RecoverableRef, memory_context::orthogonal::thinking_view::RetentionPolicy, &str, u64, u64) -> core::result::Result<Self, memory_context::orthogonal::thinking_view::ViewError>
@@ -2164,6 +2273,8 @@ pub unsafe fn memory_context::orthogonal::thinking_view::ThinkingView::clone_to_
 impl<T> core::convert::From<T> for memory_context::orthogonal::thinking_view::ThinkingView
 pub fn memory_context::orthogonal::thinking_view::ThinkingView::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::thinking_view::ThinkingView where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::thinking_view::ThinkingView
+pub type memory_context::orthogonal::thinking_view::ThinkingView::Output = T
 pub struct memory_context::orthogonal::thinking_view::ThinkingWindow
 pub memory_context::orthogonal::thinking_view::ThinkingWindow::k: usize
 pub memory_context::orthogonal::thinking_view::ThinkingWindow::views: alloc::vec::Vec<memory_context::orthogonal::thinking_view::ThinkingView>
@@ -2214,6 +2325,8 @@ pub unsafe fn memory_context::orthogonal::thinking_view::ThinkingWindow::clone_t
 impl<T> core::convert::From<T> for memory_context::orthogonal::thinking_view::ThinkingWindow
 pub fn memory_context::orthogonal::thinking_view::ThinkingWindow::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::orthogonal::thinking_view::ThinkingWindow where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::thinking_view::ThinkingWindow
+pub type memory_context::orthogonal::thinking_view::ThinkingWindow::Output = T
 pub struct memory_context::orthogonal::thinking_view::ViewId(_)
 impl memory_context::orthogonal::thinking_view::ViewId
 pub fn memory_context::orthogonal::thinking_view::ViewId::as_str(&self) -> &str
@@ -2259,6 +2372,8 @@ impl<T> core::clone::CloneToUninit for memory_context::orthogonal::thinking_view
 pub unsafe fn memory_context::orthogonal::thinking_view::ViewId::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::orthogonal::thinking_view::ViewId
 pub fn memory_context::orthogonal::thinking_view::ViewId::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::thinking_view::ViewId
+pub type memory_context::orthogonal::thinking_view::ViewId::Output = T
 pub struct memory_context::orthogonal::thinking_view::ViewRef
 pub memory_context::orthogonal::thinking_view::ViewRef::id: memory_context::orthogonal::thinking_view::ViewId
 pub memory_context::orthogonal::thinking_view::ViewRef::lifecycle: memory_context::orthogonal::thinking_view::ViewLifecycle
@@ -2301,6 +2416,8 @@ impl<T> core::clone::CloneToUninit for memory_context::orthogonal::thinking_view
 pub unsafe fn memory_context::orthogonal::thinking_view::ViewRef::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::orthogonal::thinking_view::ViewRef
 pub fn memory_context::orthogonal::thinking_view::ViewRef::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::orthogonal::thinking_view::ViewRef
+pub type memory_context::orthogonal::thinking_view::ViewRef::Output = T
 pub mod memory_context::sufficiency_report
 pub enum memory_context::sufficiency_report::OmissionReason
 pub memory_context::sufficiency_report::OmissionReason::ExplicitlyExcluded
@@ -2347,6 +2464,8 @@ impl<T> core::clone::CloneToUninit for memory_context::sufficiency_report::Omiss
 pub unsafe fn memory_context::sufficiency_report::OmissionReason::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::sufficiency_report::OmissionReason
 pub fn memory_context::sufficiency_report::OmissionReason::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::sufficiency_report::OmissionReason
+pub type memory_context::sufficiency_report::OmissionReason::Output = T
 pub enum memory_context::sufficiency_report::PartitionCompleteness
 pub memory_context::sufficiency_report::PartitionCompleteness::Complete
 pub memory_context::sufficiency_report::PartitionCompleteness::Partial
@@ -2392,6 +2511,8 @@ impl<T> core::clone::CloneToUninit for memory_context::sufficiency_report::Parti
 pub unsafe fn memory_context::sufficiency_report::PartitionCompleteness::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::sufficiency_report::PartitionCompleteness
 pub fn memory_context::sufficiency_report::PartitionCompleteness::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::sufficiency_report::PartitionCompleteness
+pub type memory_context::sufficiency_report::PartitionCompleteness::Output = T
 pub struct memory_context::sufficiency_report::BlockedRefs
 impl memory_context::sufficiency_report::BlockedRefs
 pub fn memory_context::sufficiency_report::BlockedRefs::disclosed_count(&self) -> core::option::Option<usize>
@@ -2442,6 +2563,8 @@ impl<T> core::clone::CloneToUninit for memory_context::sufficiency_report::Block
 pub unsafe fn memory_context::sufficiency_report::BlockedRefs::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::sufficiency_report::BlockedRefs
 pub fn memory_context::sufficiency_report::BlockedRefs::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::sufficiency_report::BlockedRefs
+pub type memory_context::sufficiency_report::BlockedRefs::Output = T
 pub struct memory_context::sufficiency_report::DimensionCoverage
 pub memory_context::sufficiency_report::DimensionCoverage::covered: usize
 pub memory_context::sufficiency_report::DimensionCoverage::dimension: memory_context::SufficiencyDimension
@@ -2486,6 +2609,8 @@ impl<T> core::clone::CloneToUninit for memory_context::sufficiency_report::Dimen
 pub unsafe fn memory_context::sufficiency_report::DimensionCoverage::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::sufficiency_report::DimensionCoverage
 pub fn memory_context::sufficiency_report::DimensionCoverage::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::sufficiency_report::DimensionCoverage
+pub type memory_context::sufficiency_report::DimensionCoverage::Output = T
 pub struct memory_context::sufficiency_report::PartitionState
 pub memory_context::sufficiency_report::PartitionState::completeness: memory_context::sufficiency_report::PartitionCompleteness
 pub memory_context::sufficiency_report::PartitionState::watermark: memory_context::CanonicalWatermark
@@ -2528,6 +2653,8 @@ impl<T> core::clone::CloneToUninit for memory_context::sufficiency_report::Parti
 pub unsafe fn memory_context::sufficiency_report::PartitionState::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::sufficiency_report::PartitionState
 pub fn memory_context::sufficiency_report::PartitionState::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::sufficiency_report::PartitionState
+pub type memory_context::sufficiency_report::PartitionState::Output = T
 pub struct memory_context::sufficiency_report::SafeOmission
 impl memory_context::sufficiency_report::SafeOmission
 pub fn memory_context::sufficiency_report::SafeOmission::dimension(&self) -> &memory_context::SufficiencyDimension
@@ -2575,6 +2702,8 @@ impl<T> core::clone::CloneToUninit for memory_context::sufficiency_report::SafeO
 pub unsafe fn memory_context::sufficiency_report::SafeOmission::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::sufficiency_report::SafeOmission
 pub fn memory_context::sufficiency_report::SafeOmission::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::sufficiency_report::SafeOmission
+pub type memory_context::sufficiency_report::SafeOmission::Output = T
 pub struct memory_context::sufficiency_report::SafeOmissions
 impl memory_context::sufficiency_report::SafeOmissions
 pub fn memory_context::sufficiency_report::SafeOmissions::all(&self) -> &[memory_context::sufficiency_report::SafeOmission]
@@ -2623,6 +2752,8 @@ impl<T> core::clone::CloneToUninit for memory_context::sufficiency_report::SafeO
 pub unsafe fn memory_context::sufficiency_report::SafeOmissions::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::sufficiency_report::SafeOmissions
 pub fn memory_context::sufficiency_report::SafeOmissions::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::sufficiency_report::SafeOmissions
+pub type memory_context::sufficiency_report::SafeOmissions::Output = T
 pub struct memory_context::sufficiency_report::SufficiencyReport
 pub memory_context::sufficiency_report::SufficiencyReport::blocked: memory_context::sufficiency_report::BlockedRefs
 pub memory_context::sufficiency_report::SufficiencyReport::budget: core::option::Option<memory_context::BudgetVector>
@@ -2692,6 +2823,8 @@ impl<T> core::clone::CloneToUninit for memory_context::sufficiency_report::Suffi
 pub unsafe fn memory_context::sufficiency_report::SufficiencyReport::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::sufficiency_report::SufficiencyReport
 pub fn memory_context::sufficiency_report::SufficiencyReport::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::sufficiency_report::SufficiencyReport
+pub type memory_context::sufficiency_report::SufficiencyReport::Output = T
 pub enum memory_context::AckDisposition
 pub memory_context::AckDisposition::Current
 pub memory_context::AckDisposition::Late
@@ -2737,6 +2870,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_ledger::AckDispo
 pub unsafe fn memory_context::delivery_ledger::AckDisposition::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_ledger::AckDisposition
 pub fn memory_context::delivery_ledger::AckDisposition::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_ledger::AckDisposition
+pub type memory_context::delivery_ledger::AckDisposition::Output = T
 pub enum memory_context::AckOutcome
 pub memory_context::AckOutcome::Accepted
 pub memory_context::AckOutcome::Duplicate
@@ -2783,6 +2918,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_lifecycle::AckOu
 pub unsafe fn memory_context::delivery_lifecycle::AckOutcome::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_lifecycle::AckOutcome
 pub fn memory_context::delivery_lifecycle::AckOutcome::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_lifecycle::AckOutcome
+pub type memory_context::delivery_lifecycle::AckOutcome::Output = T
 pub enum memory_context::BudgetVectorError
 pub memory_context::BudgetVectorError::CpuBudgetExceeded
 pub memory_context::BudgetVectorError::CpuBudgetExceeded::actual: u64
@@ -2846,6 +2983,8 @@ impl<T> core::clone::CloneToUninit for memory_context::BudgetVectorError where T
 pub unsafe fn memory_context::BudgetVectorError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::BudgetVectorError
 pub fn memory_context::BudgetVectorError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::BudgetVectorError
+pub type memory_context::BudgetVectorError::Output = T
 pub enum memory_context::ChangeSetOperation
 pub memory_context::ChangeSetOperation::Expire
 pub memory_context::ChangeSetOperation::Expire::entry_id: memory_domain::OpaqueId
@@ -2918,6 +3057,8 @@ pub unsafe fn memory_context::ChangeSetOperation::clone_to_uninit(&self, *mut u8
 impl<T> core::convert::From<T> for memory_context::ChangeSetOperation
 pub fn memory_context::ChangeSetOperation::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ChangeSetOperation where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ChangeSetOperation
+pub type memory_context::ChangeSetOperation::Output = T
 pub enum memory_context::ChangeSetStatus
 pub memory_context::ChangeSetStatus::Abandoned
 pub memory_context::ChangeSetStatus::Committed
@@ -2968,6 +3109,8 @@ pub unsafe fn memory_context::ChangeSetStatus::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ChangeSetStatus
 pub fn memory_context::ChangeSetStatus::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ChangeSetStatus where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ChangeSetStatus
+pub type memory_context::ChangeSetStatus::Output = T
 pub enum memory_context::CommitOutcome
 pub memory_context::CommitOutcome::Committed
 pub memory_context::CommitOutcome::Committed::entries: alloc::vec::Vec<memory_context::ContextEntryVersion>
@@ -3014,6 +3157,8 @@ impl<T> core::clone::CloneToUninit for memory_context::CommitOutcome where T: co
 pub unsafe fn memory_context::CommitOutcome::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::CommitOutcome
 pub fn memory_context::CommitOutcome::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::CommitOutcome
+pub type memory_context::CommitOutcome::Output = T
 pub enum memory_context::ContextError
 pub memory_context::ContextError::AcknowledgementVersionOutOfRange
 pub memory_context::ContextError::AcknowledgementVersionOutOfRange::current: u64
@@ -3139,6 +3284,8 @@ impl<T> core::clone::CloneToUninit for memory_context::ContextError where T: cor
 pub unsafe fn memory_context::ContextError::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ContextError
 pub fn memory_context::ContextError::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::ContextError
+pub type memory_context::ContextError::Output = T
 pub enum memory_context::ContextOperation
 pub memory_context::ContextOperation::AddEntry
 pub memory_context::ContextOperation::AddEntry::entry: memory_context::ContextEntryVersion
@@ -3200,6 +3347,8 @@ pub unsafe fn memory_context::ContextOperation::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ContextOperation
 pub fn memory_context::ContextOperation::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextOperation where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextOperation
+pub type memory_context::ContextOperation::Output = T
 pub enum memory_context::ContextOperationKind
 pub memory_context::ContextOperationKind::Expire
 pub memory_context::ContextOperationKind::Reconcile
@@ -3252,6 +3401,8 @@ pub unsafe fn memory_context::ContextOperationKind::clone_to_uninit(&self, *mut 
 impl<T> core::convert::From<T> for memory_context::ContextOperationKind
 pub fn memory_context::ContextOperationKind::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextOperationKind where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextOperationKind
+pub type memory_context::ContextOperationKind::Output = T
 pub enum memory_context::ContextTier
 pub memory_context::ContextTier::P0
 pub memory_context::ContextTier::P1
@@ -3306,6 +3457,8 @@ pub unsafe fn memory_context::ContextTier::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ContextTier
 pub fn memory_context::ContextTier::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextTier where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextTier
+pub type memory_context::ContextTier::Output = T
 pub enum memory_context::DeliveryState
 pub memory_context::DeliveryState::Abandoned
 pub memory_context::DeliveryState::Acknowledged
@@ -3354,6 +3507,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_lifecycle::Deliv
 pub unsafe fn memory_context::delivery_lifecycle::DeliveryState::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_lifecycle::DeliveryState
 pub fn memory_context::delivery_lifecycle::DeliveryState::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_lifecycle::DeliveryState
+pub type memory_context::delivery_lifecycle::DeliveryState::Output = T
 pub enum memory_context::DeliveryVisibility
 pub memory_context::DeliveryVisibility::PrivatePendingPublicationGate
 impl core::clone::Clone for memory_context::DeliveryVisibility
@@ -3400,6 +3555,8 @@ pub unsafe fn memory_context::DeliveryVisibility::clone_to_uninit(&self, *mut u8
 impl<T> core::convert::From<T> for memory_context::DeliveryVisibility
 pub fn memory_context::DeliveryVisibility::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::DeliveryVisibility where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::DeliveryVisibility
+pub type memory_context::DeliveryVisibility::Output = T
 pub enum memory_context::EntryState
 pub memory_context::EntryState::Active
 pub memory_context::EntryState::Expired
@@ -3449,6 +3606,8 @@ pub unsafe fn memory_context::EntryState::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::EntryState
 pub fn memory_context::EntryState::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::EntryState where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::EntryState
+pub type memory_context::EntryState::Output = T
 pub enum memory_context::OmissionReason
 pub memory_context::OmissionReason::ExplicitlyExcluded
 pub memory_context::OmissionReason::HardConstraintFailed
@@ -3494,6 +3653,8 @@ impl<T> core::clone::CloneToUninit for memory_context::sufficiency_report::Omiss
 pub unsafe fn memory_context::sufficiency_report::OmissionReason::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::sufficiency_report::OmissionReason
 pub fn memory_context::sufficiency_report::OmissionReason::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::sufficiency_report::OmissionReason
+pub type memory_context::sufficiency_report::OmissionReason::Output = T
 pub enum memory_context::PartitionCompleteness
 pub memory_context::PartitionCompleteness::Complete
 pub memory_context::PartitionCompleteness::Partial
@@ -3539,6 +3700,8 @@ impl<T> core::clone::CloneToUninit for memory_context::sufficiency_report::Parti
 pub unsafe fn memory_context::sufficiency_report::PartitionCompleteness::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::sufficiency_report::PartitionCompleteness
 pub fn memory_context::sufficiency_report::PartitionCompleteness::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::sufficiency_report::PartitionCompleteness
+pub type memory_context::sufficiency_report::PartitionCompleteness::Output = T
 pub enum memory_context::SelectionDropReason
 pub memory_context::SelectionDropReason::BudgetInsufficient
 pub memory_context::SelectionDropReason::ZeroMarginalGain
@@ -3587,6 +3750,8 @@ pub unsafe fn memory_context::SelectionDropReason::clone_to_uninit(&self, *mut u
 impl<T> core::convert::From<T> for memory_context::SelectionDropReason
 pub fn memory_context::SelectionDropReason::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::SelectionDropReason where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::SelectionDropReason
+pub type memory_context::SelectionDropReason::Output = T
 pub enum memory_context::SufficiencyDimension
 pub memory_context::SufficiencyDimension::EntityCoverage
 pub memory_context::SufficiencyDimension::EnvironmentCoverage
@@ -3643,6 +3808,8 @@ pub unsafe fn memory_context::SufficiencyDimension::clone_to_uninit(&self, *mut 
 impl<T> core::convert::From<T> for memory_context::SufficiencyDimension
 pub fn memory_context::SufficiencyDimension::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::SufficiencyDimension where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::SufficiencyDimension
+pub type memory_context::SufficiencyDimension::Output = T
 pub enum memory_context::SufficiencyOutcome
 pub memory_context::SufficiencyOutcome::Conditional
 pub memory_context::SufficiencyOutcome::Conditional::unmet_advisory: alloc::vec::Vec<memory_context::SufficiencyRequirement>
@@ -3697,6 +3864,8 @@ pub unsafe fn memory_context::SufficiencyOutcome::clone_to_uninit(&self, *mut u8
 impl<T> core::convert::From<T> for memory_context::SufficiencyOutcome
 pub fn memory_context::SufficiencyOutcome::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::SufficiencyOutcome where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::SufficiencyOutcome
+pub type memory_context::SufficiencyOutcome::Output = T
 pub enum memory_context::SufficiencyOutcomeKind
 pub memory_context::SufficiencyOutcomeKind::Conditional
 pub memory_context::SufficiencyOutcomeKind::Insufficient
@@ -3746,6 +3915,8 @@ impl<T> core::clone::CloneToUninit for memory_context::observability::Sufficienc
 pub unsafe fn memory_context::observability::SufficiencyOutcomeKind::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::observability::SufficiencyOutcomeKind
 pub fn memory_context::observability::SufficiencyOutcomeKind::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::observability::SufficiencyOutcomeKind
+pub type memory_context::observability::SufficiencyOutcomeKind::Output = T
 pub enum memory_context::TombstoneKind
 pub memory_context::TombstoneKind::Expired
 pub memory_context::TombstoneKind::Removed
@@ -3795,6 +3966,8 @@ pub unsafe fn memory_context::TombstoneKind::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::TombstoneKind
 pub fn memory_context::TombstoneKind::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::TombstoneKind where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::TombstoneKind
+pub type memory_context::TombstoneKind::Output = T
 pub struct memory_context::BlockedRefs
 impl memory_context::sufficiency_report::BlockedRefs
 pub fn memory_context::sufficiency_report::BlockedRefs::disclosed_count(&self) -> core::option::Option<usize>
@@ -3845,6 +4018,8 @@ impl<T> core::clone::CloneToUninit for memory_context::sufficiency_report::Block
 pub unsafe fn memory_context::sufficiency_report::BlockedRefs::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::sufficiency_report::BlockedRefs
 pub fn memory_context::sufficiency_report::BlockedRefs::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::sufficiency_report::BlockedRefs
+pub type memory_context::sufficiency_report::BlockedRefs::Output = T
 pub struct memory_context::BudgetSufficiencyReport
 pub memory_context::BudgetSufficiencyReport::blocked: memory_context::sufficiency_report::BlockedRefs
 pub memory_context::BudgetSufficiencyReport::budget: core::option::Option<memory_context::BudgetVector>
@@ -3908,6 +4083,8 @@ impl<T> core::clone::CloneToUninit for memory_context::observability::BudgetSuff
 pub unsafe fn memory_context::observability::BudgetSufficiencyReport::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::observability::BudgetSufficiencyReport
 pub fn memory_context::observability::BudgetSufficiencyReport::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::observability::BudgetSufficiencyReport
+pub type memory_context::observability::BudgetSufficiencyReport::Output = T
 pub struct memory_context::BudgetUsage
 pub memory_context::BudgetUsage::cpu_micros: u64
 pub memory_context::BudgetUsage::latency_micros: u64
@@ -3956,6 +4133,8 @@ impl<T> core::clone::CloneToUninit for memory_context::BudgetUsage where T: core
 pub unsafe fn memory_context::BudgetUsage::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::BudgetUsage
 pub fn memory_context::BudgetUsage::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::BudgetUsage
+pub type memory_context::BudgetUsage::Output = T
 pub struct memory_context::BudgetUtilization
 pub memory_context::BudgetUtilization::entries_limit: usize
 pub memory_context::BudgetUtilization::entries_used: usize
@@ -4000,6 +4179,8 @@ impl<T> core::clone::CloneToUninit for memory_context::observability::BudgetUtil
 pub unsafe fn memory_context::observability::BudgetUtilization::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::observability::BudgetUtilization
 pub fn memory_context::observability::BudgetUtilization::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::observability::BudgetUtilization
+pub type memory_context::observability::BudgetUtilization::Output = T
 pub struct memory_context::BudgetVector
 pub memory_context::BudgetVector::cpu_micros: core::option::Option<u64>
 pub memory_context::BudgetVector::latency_micros: core::option::Option<u64>
@@ -4056,6 +4237,8 @@ pub unsafe fn memory_context::BudgetVector::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::BudgetVector
 pub fn memory_context::BudgetVector::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::BudgetVector where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::BudgetVector
+pub type memory_context::BudgetVector::Output = T
 pub struct memory_context::CanonicalWatermark
 pub memory_context::CanonicalWatermark::partition: alloc::string::String
 pub memory_context::CanonicalWatermark::revision: u64
@@ -4104,6 +4287,8 @@ pub unsafe fn memory_context::CanonicalWatermark::clone_to_uninit(&self, *mut u8
 impl<T> core::convert::From<T> for memory_context::CanonicalWatermark
 pub fn memory_context::CanonicalWatermark::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::CanonicalWatermark where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::CanonicalWatermark
+pub type memory_context::CanonicalWatermark::Output = T
 pub struct memory_context::ChangeSet
 pub memory_context::ChangeSet::base_version: u64
 pub memory_context::ChangeSet::operations: alloc::vec::Vec<memory_context::ChangeSetOperation>
@@ -4153,6 +4338,8 @@ pub unsafe fn memory_context::ChangeSet::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ChangeSet
 pub fn memory_context::ChangeSet::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ChangeSet where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ChangeSet
+pub type memory_context::ChangeSet::Output = T
 pub struct memory_context::ChangeSetDelta
 pub memory_context::ChangeSetDelta::added: alloc::vec::Vec<memory_domain::OpaqueId>
 pub memory_context::ChangeSetDelta::from_version: u64
@@ -4203,6 +4390,8 @@ pub unsafe fn memory_context::ChangeSetDelta::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ChangeSetDelta
 pub fn memory_context::ChangeSetDelta::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ChangeSetDelta where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ChangeSetDelta
+pub type memory_context::ChangeSetDelta::Output = T
 pub struct memory_context::ChangeSetId(_)
 impl memory_context::ChangeSetId
 pub fn memory_context::ChangeSetId::as_str(&self) -> &str
@@ -4257,6 +4446,8 @@ pub unsafe fn memory_context::ChangeSetId::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ChangeSetId
 pub fn memory_context::ChangeSetId::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ChangeSetId where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ChangeSetId
+pub type memory_context::ChangeSetId::Output = T
 pub struct memory_context::ContextAcknowledgements
 pub memory_context::ContextAcknowledgements::acknowledged_versions: alloc::vec::Vec<u64>
 impl memory_context::ContextAcknowledgements
@@ -4307,6 +4498,8 @@ pub unsafe fn memory_context::ContextAcknowledgements::clone_to_uninit(&self, *m
 impl<T> core::convert::From<T> for memory_context::ContextAcknowledgements
 pub fn memory_context::ContextAcknowledgements::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextAcknowledgements where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextAcknowledgements
+pub type memory_context::ContextAcknowledgements::Output = T
 pub struct memory_context::ContextBudget
 pub memory_context::ContextBudget::max_entries: usize
 pub memory_context::ContextBudget::max_rendered_bytes: usize
@@ -4356,6 +4549,8 @@ pub unsafe fn memory_context::ContextBudget::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ContextBudget
 pub fn memory_context::ContextBudget::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextBudget where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextBudget
+pub type memory_context::ContextBudget::Output = T
 pub struct memory_context::ContextBudgetSummary
 pub memory_context::ContextBudgetSummary::entry_count: usize
 pub memory_context::ContextBudgetSummary::rendered_bytes: usize
@@ -4403,6 +4598,8 @@ pub unsafe fn memory_context::ContextBudgetSummary::clone_to_uninit(&self, *mut 
 impl<T> core::convert::From<T> for memory_context::ContextBudgetSummary
 pub fn memory_context::ContextBudgetSummary::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextBudgetSummary where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextBudgetSummary
+pub type memory_context::ContextBudgetSummary::Output = T
 pub struct memory_context::ContextBuildOutcome
 pub memory_context::ContextBuildOutcome::budget_usage: memory_context::SelectionBudgetUsage
 pub memory_context::ContextBuildOutcome::coverage: memory_context::SelectionCoverage
@@ -4453,6 +4650,8 @@ pub unsafe fn memory_context::ContextBuildOutcome::clone_to_uninit(&self, *mut u
 impl<T> core::convert::From<T> for memory_context::ContextBuildOutcome
 pub fn memory_context::ContextBuildOutcome::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextBuildOutcome where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextBuildOutcome
+pub type memory_context::ContextBuildOutcome::Output = T
 pub struct memory_context::ContextCandidate
 pub memory_context::ContextCandidate::activation_reason: alloc::string::String
 pub memory_context::ContextCandidate::content_hash: alloc::string::String
@@ -4514,6 +4713,8 @@ pub unsafe fn memory_context::ContextCandidate::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ContextCandidate
 pub fn memory_context::ContextCandidate::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextCandidate where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextCandidate
+pub type memory_context::ContextCandidate::Output = T
 pub struct memory_context::ContextChangeSet
 pub memory_context::ContextChangeSet::actor_ref: memory_domain::ActorRef
 pub memory_context::ContextChangeSet::base_version: core::option::Option<memory_context::ContextVersionId>
@@ -4577,6 +4778,8 @@ pub unsafe fn memory_context::ContextChangeSet::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ContextChangeSet
 pub fn memory_context::ContextChangeSet::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextChangeSet where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextChangeSet
+pub type memory_context::ContextChangeSet::Output = T
 pub struct memory_context::ContextEntry
 pub memory_context::ContextEntry::activation_reason: alloc::string::String
 pub memory_context::ContextEntry::content_hash: alloc::string::String
@@ -4635,6 +4838,8 @@ pub unsafe fn memory_context::ContextEntry::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ContextEntry
 pub fn memory_context::ContextEntry::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextEntry where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextEntry
+pub type memory_context::ContextEntry::Output = T
 pub struct memory_context::ContextEntryVersion
 pub memory_context::ContextEntryVersion::activation_reason: alloc::string::String
 pub memory_context::ContextEntryVersion::content_hash: alloc::string::String
@@ -4698,6 +4903,8 @@ pub unsafe fn memory_context::ContextEntryVersion::clone_to_uninit(&self, *mut u
 impl<T> core::convert::From<T> for memory_context::ContextEntryVersion
 pub fn memory_context::ContextEntryVersion::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextEntryVersion where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextEntryVersion
+pub type memory_context::ContextEntryVersion::Output = T
 pub struct memory_context::ContextHead
 pub memory_context::ContextHead::context_id: memory_domain::OpaqueId
 pub memory_context::ContextHead::sequence: u64
@@ -4748,6 +4955,8 @@ pub unsafe fn memory_context::ContextHead::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ContextHead
 pub fn memory_context::ContextHead::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextHead where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextHead
+pub type memory_context::ContextHead::Output = T
 pub struct memory_context::ContextIdentity
 pub memory_context::ContextIdentity::agent_id: memory_domain::OpaqueId
 pub memory_context::ContextIdentity::agent_instance_id: memory_domain::OpaqueId
@@ -4804,6 +5013,8 @@ pub unsafe fn memory_context::ContextIdentity::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ContextIdentity
 pub fn memory_context::ContextIdentity::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextIdentity where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextIdentity
+pub type memory_context::ContextIdentity::Output = T
 pub struct memory_context::ContextOmission
 pub memory_context::ContextOmission::available_bytes: usize
 pub memory_context::ContextOmission::available_entries: usize
@@ -4857,6 +5068,8 @@ pub unsafe fn memory_context::ContextOmission::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ContextOmission
 pub fn memory_context::ContextOmission::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextOmission where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextOmission
+pub type memory_context::ContextOmission::Output = T
 pub struct memory_context::ContextOperationRecord
 pub memory_context::ContextOperationRecord::kind: memory_context::ContextOperationKind
 pub memory_context::ContextOperationRecord::operation_id: alloc::string::String
@@ -4905,6 +5118,8 @@ pub unsafe fn memory_context::ContextOperationRecord::clone_to_uninit(&self, *mu
 impl<T> core::convert::From<T> for memory_context::ContextOperationRecord
 pub fn memory_context::ContextOperationRecord::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextOperationRecord where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextOperationRecord
+pub type memory_context::ContextOperationRecord::Output = T
 pub struct memory_context::ContextSnapshot
 pub memory_context::ContextSnapshot::context_version: u64
 pub memory_context::ContextSnapshot::entries: alloc::vec::Vec<memory_context::ContextEntry>
@@ -4963,6 +5178,8 @@ pub unsafe fn memory_context::ContextSnapshot::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ContextSnapshot
 pub fn memory_context::ContextSnapshot::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextSnapshot where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextSnapshot
+pub type memory_context::ContextSnapshot::Output = T
 pub struct memory_context::ContextTombstone
 pub memory_context::ContextTombstone::entry_id: memory_domain::OpaqueId
 pub memory_context::ContextTombstone::kind: memory_context::TombstoneKind
@@ -5014,6 +5231,8 @@ pub unsafe fn memory_context::ContextTombstone::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ContextTombstone
 pub fn memory_context::ContextTombstone::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextTombstone where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextTombstone
+pub type memory_context::ContextTombstone::Output = T
 pub struct memory_context::ContextVersion
 pub memory_context::ContextVersion::actor_ref: memory_domain::ActorRef
 pub memory_context::ContextVersion::budget_summary: memory_context::ContextBudgetSummary
@@ -5077,6 +5296,8 @@ pub unsafe fn memory_context::ContextVersion::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ContextVersion
 pub fn memory_context::ContextVersion::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextVersion where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextVersion
+pub type memory_context::ContextVersion::Output = T
 pub struct memory_context::ContextVersionId(_)
 impl memory_context::ContextVersionId
 pub fn memory_context::ContextVersionId::as_str(&self) -> &str
@@ -5131,6 +5352,8 @@ pub unsafe fn memory_context::ContextVersionId::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ContextVersionId
 pub fn memory_context::ContextVersionId::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ContextVersionId where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ContextVersionId
+pub type memory_context::ContextVersionId::Output = T
 pub struct memory_context::DeliveryAck
 impl memory_context::delivery_ledger::DeliveryAck
 pub fn memory_context::delivery_ledger::DeliveryAck::acknowledged_attempt_id(&self) -> &memory_context::delivery_ledger::DeliveryAttemptId
@@ -5175,6 +5398,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_ledger::Delivery
 pub unsafe fn memory_context::delivery_ledger::DeliveryAck::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_ledger::DeliveryAck
 pub fn memory_context::delivery_ledger::DeliveryAck::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_ledger::DeliveryAck
+pub type memory_context::delivery_ledger::DeliveryAck::Output = T
 pub struct memory_context::DeliveryAttempt
 impl memory_context::delivery_ledger::DeliveryAttempt
 pub fn memory_context::delivery_ledger::DeliveryAttempt::attempt_id(&self) -> &memory_context::delivery_ledger::DeliveryAttemptId
@@ -5222,6 +5447,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_ledger::Delivery
 pub unsafe fn memory_context::delivery_ledger::DeliveryAttempt::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_ledger::DeliveryAttempt
 pub fn memory_context::delivery_ledger::DeliveryAttempt::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_ledger::DeliveryAttempt
+pub type memory_context::delivery_ledger::DeliveryAttempt::Output = T
 pub struct memory_context::DeliveryAttemptId(_)
 impl memory_context::delivery_ledger::DeliveryAttemptId
 pub fn memory_context::delivery_ledger::DeliveryAttemptId::as_str(&self) -> &str
@@ -5267,6 +5494,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_ledger::Delivery
 pub unsafe fn memory_context::delivery_ledger::DeliveryAttemptId::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_ledger::DeliveryAttemptId
 pub fn memory_context::delivery_ledger::DeliveryAttemptId::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_ledger::DeliveryAttemptId
+pub type memory_context::delivery_ledger::DeliveryAttemptId::Output = T
 pub struct memory_context::DeliveryId(_)
 impl memory_context::delivery_ledger::DeliveryId
 pub fn memory_context::delivery_ledger::DeliveryId::as_str(&self) -> &str
@@ -5312,6 +5541,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_ledger::Delivery
 pub unsafe fn memory_context::delivery_ledger::DeliveryId::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_ledger::DeliveryId
 pub fn memory_context::delivery_ledger::DeliveryId::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_ledger::DeliveryId
+pub type memory_context::delivery_ledger::DeliveryId::Output = T
 pub struct memory_context::DeliveryIntent
 pub memory_context::DeliveryIntent::context_id: memory_domain::OpaqueId
 pub memory_context::DeliveryIntent::delivery_id: memory_domain::OpaqueId
@@ -5362,6 +5593,8 @@ pub unsafe fn memory_context::DeliveryIntent::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::DeliveryIntent
 pub fn memory_context::DeliveryIntent::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::DeliveryIntent where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::DeliveryIntent
+pub type memory_context::DeliveryIntent::Output = T
 pub struct memory_context::DeliveryLedger
 impl memory_context::delivery_ledger::DeliveryLedger
 pub fn memory_context::delivery_ledger::DeliveryLedger::attempt_count(&self, &memory_context::delivery_ledger::DeliveryId) -> usize
@@ -5409,6 +5642,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_ledger::Delivery
 pub unsafe fn memory_context::delivery_ledger::DeliveryLedger::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_ledger::DeliveryLedger
 pub fn memory_context::delivery_ledger::DeliveryLedger::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_ledger::DeliveryLedger
+pub type memory_context::delivery_ledger::DeliveryLedger::Output = T
 pub struct memory_context::DeliveryLifecycle
 impl memory_context::delivery_lifecycle::DeliveryLifecycle
 pub fn memory_context::delivery_lifecycle::DeliveryLifecycle::can_retry(&self, &memory_context::delivery_ledger::DeliveryId) -> bool
@@ -5459,6 +5694,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_lifecycle::Deliv
 pub unsafe fn memory_context::delivery_lifecycle::DeliveryLifecycle::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_lifecycle::DeliveryLifecycle
 pub fn memory_context::delivery_lifecycle::DeliveryLifecycle::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_lifecycle::DeliveryLifecycle
+pub type memory_context::delivery_lifecycle::DeliveryLifecycle::Output = T
 pub struct memory_context::DeliveryLifecycleReport
 pub memory_context::DeliveryLifecycleReport::abandoned: usize
 pub memory_context::DeliveryLifecycleReport::acknowledged: usize
@@ -5506,6 +5743,8 @@ impl<T> core::clone::CloneToUninit for memory_context::observability::DeliveryLi
 pub unsafe fn memory_context::observability::DeliveryLifecycleReport::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::observability::DeliveryLifecycleReport
 pub fn memory_context::observability::DeliveryLifecycleReport::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::observability::DeliveryLifecycleReport
+pub type memory_context::observability::DeliveryLifecycleReport::Output = T
 pub struct memory_context::DeliveryRecord
 impl memory_context::delivery_lifecycle::DeliveryRecord
 pub fn memory_context::delivery_lifecycle::DeliveryRecord::ack_count(&self) -> u64
@@ -5549,6 +5788,8 @@ impl<T> core::clone::CloneToUninit for memory_context::delivery_lifecycle::Deliv
 pub unsafe fn memory_context::delivery_lifecycle::DeliveryRecord::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::delivery_lifecycle::DeliveryRecord
 pub fn memory_context::delivery_lifecycle::DeliveryRecord::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::delivery_lifecycle::DeliveryRecord
+pub type memory_context::delivery_lifecycle::DeliveryRecord::Output = T
 pub struct memory_context::DimensionCoverage
 pub memory_context::DimensionCoverage::covered: usize
 pub memory_context::DimensionCoverage::dimension: memory_context::SufficiencyDimension
@@ -5593,6 +5834,8 @@ impl<T> core::clone::CloneToUninit for memory_context::sufficiency_report::Dimen
 pub unsafe fn memory_context::sufficiency_report::DimensionCoverage::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::sufficiency_report::DimensionCoverage
 pub fn memory_context::sufficiency_report::DimensionCoverage::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::sufficiency_report::DimensionCoverage
+pub type memory_context::sufficiency_report::DimensionCoverage::Output = T
 pub struct memory_context::DimensionOmission
 pub memory_context::DimensionOmission::count: usize
 pub memory_context::DimensionOmission::dimension: alloc::string::String
@@ -5636,6 +5879,8 @@ impl<T> core::clone::CloneToUninit for memory_context::observability::DimensionO
 pub unsafe fn memory_context::observability::DimensionOmission::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::observability::DimensionOmission
 pub fn memory_context::observability::DimensionOmission::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::observability::DimensionOmission
+pub type memory_context::observability::DimensionOmission::Output = T
 pub struct memory_context::DroppedCandidate
 pub memory_context::DroppedCandidate::candidate: memory_context::ContextCandidate
 pub memory_context::DroppedCandidate::reason: memory_context::SelectionDropReason
@@ -5683,6 +5928,8 @@ pub unsafe fn memory_context::DroppedCandidate::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::DroppedCandidate
 pub fn memory_context::DroppedCandidate::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::DroppedCandidate where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::DroppedCandidate
+pub type memory_context::DroppedCandidate::Output = T
 pub struct memory_context::EntryExpiry
 pub memory_context::EntryExpiry::entry_id: memory_domain::OpaqueId
 pub memory_context::EntryExpiry::expires_at_unix: i64
@@ -5730,6 +5977,8 @@ pub unsafe fn memory_context::EntryExpiry::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::EntryExpiry
 pub fn memory_context::EntryExpiry::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::EntryExpiry where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::EntryExpiry
+pub type memory_context::EntryExpiry::Output = T
 pub struct memory_context::ExclusionCount
 pub memory_context::ExclusionCount::constraint: &'static str
 pub memory_context::ExclusionCount::count: usize
@@ -5772,6 +6021,8 @@ impl<T> core::clone::CloneToUninit for memory_context::observability::ExclusionC
 pub unsafe fn memory_context::observability::ExclusionCount::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::observability::ExclusionCount
 pub fn memory_context::observability::ExclusionCount::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::observability::ExclusionCount
+pub type memory_context::observability::ExclusionCount::Output = T
 pub struct memory_context::ExpiryPolicy
 pub memory_context::ExpiryPolicy::entries: alloc::vec::Vec<memory_context::EntryExpiry>
 impl core::clone::Clone for memory_context::ExpiryPolicy
@@ -5820,6 +6071,8 @@ pub unsafe fn memory_context::ExpiryPolicy::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::ExpiryPolicy
 pub fn memory_context::ExpiryPolicy::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::ExpiryPolicy where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::ExpiryPolicy
+pub type memory_context::ExpiryPolicy::Output = T
 pub struct memory_context::IdempotencyLog
 impl memory_context::IdempotencyLog
 pub fn memory_context::IdempotencyLog::is_empty(&self) -> bool
@@ -5861,6 +6114,8 @@ impl<T> core::clone::CloneToUninit for memory_context::IdempotencyLog where T: c
 pub unsafe fn memory_context::IdempotencyLog::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::IdempotencyLog
 pub fn memory_context::IdempotencyLog::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::IdempotencyLog
+pub type memory_context::IdempotencyLog::Output = T
 pub struct memory_context::PartitionState
 pub memory_context::PartitionState::completeness: memory_context::sufficiency_report::PartitionCompleteness
 pub memory_context::PartitionState::watermark: memory_context::CanonicalWatermark
@@ -5903,6 +6158,8 @@ impl<T> core::clone::CloneToUninit for memory_context::sufficiency_report::Parti
 pub unsafe fn memory_context::sufficiency_report::PartitionState::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::sufficiency_report::PartitionState
 pub fn memory_context::sufficiency_report::PartitionState::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::sufficiency_report::PartitionState
+pub type memory_context::sufficiency_report::PartitionState::Output = T
 pub struct memory_context::RollbackPlanRequest
 pub memory_context::RollbackPlanRequest::actor: memory_domain::ActorRef
 pub memory_context::RollbackPlanRequest::change_set_id: memory_context::ChangeSetId
@@ -5951,6 +6208,8 @@ impl<T> core::clone::CloneToUninit for memory_context::RollbackPlanRequest where
 pub unsafe fn memory_context::RollbackPlanRequest::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::RollbackPlanRequest
 pub fn memory_context::RollbackPlanRequest::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::RollbackPlanRequest
+pub type memory_context::RollbackPlanRequest::Output = T
 pub struct memory_context::SafeOmission
 impl memory_context::sufficiency_report::SafeOmission
 pub fn memory_context::sufficiency_report::SafeOmission::dimension(&self) -> &memory_context::SufficiencyDimension
@@ -5998,6 +6257,8 @@ impl<T> core::clone::CloneToUninit for memory_context::sufficiency_report::SafeO
 pub unsafe fn memory_context::sufficiency_report::SafeOmission::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::sufficiency_report::SafeOmission
 pub fn memory_context::sufficiency_report::SafeOmission::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::sufficiency_report::SafeOmission
+pub type memory_context::sufficiency_report::SafeOmission::Output = T
 pub struct memory_context::SafeOmissions
 impl memory_context::sufficiency_report::SafeOmissions
 pub fn memory_context::sufficiency_report::SafeOmissions::all(&self) -> &[memory_context::sufficiency_report::SafeOmission]
@@ -6046,6 +6307,8 @@ impl<T> core::clone::CloneToUninit for memory_context::sufficiency_report::SafeO
 pub unsafe fn memory_context::sufficiency_report::SafeOmissions::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::sufficiency_report::SafeOmissions
 pub fn memory_context::sufficiency_report::SafeOmissions::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::sufficiency_report::SafeOmissions
+pub type memory_context::sufficiency_report::SafeOmissions::Output = T
 pub struct memory_context::SelectionBudgetUsage
 pub memory_context::SelectionBudgetUsage::entries: usize
 pub memory_context::SelectionBudgetUsage::rendered_bytes: usize
@@ -6093,6 +6356,8 @@ pub unsafe fn memory_context::SelectionBudgetUsage::clone_to_uninit(&self, *mut 
 impl<T> core::convert::From<T> for memory_context::SelectionBudgetUsage
 pub fn memory_context::SelectionBudgetUsage::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::SelectionBudgetUsage where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::SelectionBudgetUsage
+pub type memory_context::SelectionBudgetUsage::Output = T
 pub struct memory_context::SelectionCoverage
 pub memory_context::SelectionCoverage::covered_units: usize
 pub memory_context::SelectionCoverage::total_units: usize
@@ -6141,6 +6406,8 @@ pub unsafe fn memory_context::SelectionCoverage::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::SelectionCoverage
 pub fn memory_context::SelectionCoverage::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::SelectionCoverage where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::SelectionCoverage
+pub type memory_context::SelectionCoverage::Output = T
 pub struct memory_context::SelectionOutcome
 pub memory_context::SelectionOutcome::budget_usage: memory_context::SelectionBudgetUsage
 pub memory_context::SelectionOutcome::coverage: memory_context::SelectionCoverage
@@ -6190,6 +6457,8 @@ pub unsafe fn memory_context::SelectionOutcome::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::SelectionOutcome
 pub fn memory_context::SelectionOutcome::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::SelectionOutcome where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::SelectionOutcome
+pub type memory_context::SelectionOutcome::Output = T
 pub struct memory_context::SufficiencyAssessment
 pub memory_context::SufficiencyAssessment::evaluated_requirements: usize
 pub memory_context::SufficiencyAssessment::outcome: memory_context::SufficiencyOutcome
@@ -6237,6 +6506,8 @@ pub unsafe fn memory_context::SufficiencyAssessment::clone_to_uninit(&self, *mut
 impl<T> core::convert::From<T> for memory_context::SufficiencyAssessment
 pub fn memory_context::SufficiencyAssessment::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::SufficiencyAssessment where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::SufficiencyAssessment
+pub type memory_context::SufficiencyAssessment::Output = T
 pub struct memory_context::SufficiencyReport
 pub memory_context::SufficiencyReport::blocked: memory_context::sufficiency_report::BlockedRefs
 pub memory_context::SufficiencyReport::budget: core::option::Option<memory_context::BudgetVector>
@@ -6306,6 +6577,8 @@ impl<T> core::clone::CloneToUninit for memory_context::sufficiency_report::Suffi
 pub unsafe fn memory_context::sufficiency_report::SufficiencyReport::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::sufficiency_report::SufficiencyReport
 pub fn memory_context::sufficiency_report::SufficiencyReport::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::sufficiency_report::SufficiencyReport
+pub type memory_context::sufficiency_report::SufficiencyReport::Output = T
 pub struct memory_context::SufficiencyRequirement
 pub memory_context::SufficiencyRequirement::dimension: memory_context::SufficiencyDimension
 pub memory_context::SufficiencyRequirement::mandatory: bool
@@ -6355,6 +6628,8 @@ pub unsafe fn memory_context::SufficiencyRequirement::clone_to_uninit(&self, *mu
 impl<T> core::convert::From<T> for memory_context::SufficiencyRequirement
 pub fn memory_context::SufficiencyRequirement::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_context::SufficiencyRequirement where T: for<'de> serde_core::de::Deserialize<'de>
+impl<T> typenum::type_operators::Same for memory_context::SufficiencyRequirement
+pub type memory_context::SufficiencyRequirement::Output = T
 pub struct memory_context::SupersedeOutcome
 pub memory_context::SupersedeOutcome::previous: memory_context::ContextVersion
 pub memory_context::SupersedeOutcome::replacement: memory_context::ContextVersion
@@ -6397,6 +6672,8 @@ impl<T> core::clone::CloneToUninit for memory_context::SupersedeOutcome where T:
 pub unsafe fn memory_context::SupersedeOutcome::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::SupersedeOutcome
 pub fn memory_context::SupersedeOutcome::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::SupersedeOutcome
+pub type memory_context::SupersedeOutcome::Output = T
 pub struct memory_context::VersionMetadata
 pub memory_context::VersionMetadata::actor_ref: memory_domain::ActorRef
 pub memory_context::VersionMetadata::budget_summary: memory_context::ContextBudgetSummary
@@ -6448,18 +6725,27 @@ impl<T> core::clone::CloneToUninit for memory_context::VersionMetadata where T: 
 pub unsafe fn memory_context::VersionMetadata::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for memory_context::VersionMetadata
 pub fn memory_context::VersionMetadata::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_context::VersionMetadata
+pub type memory_context::VersionMetadata::Output = T
+pub const memory_context::CHANGESET_V1_DOMAIN: &str
+pub const memory_context::EVAL_SNAPSHOT_JCS_DOMAIN: &str
+pub const memory_context::SNAPSHOT_V1_DOMAIN: &str
 pub fn memory_context::apply_change_set(&memory_context::ContextSnapshot, &memory_context::ChangeSet, &memory_context::ContextBudget) -> core::result::Result<memory_context::ContextSnapshot, memory_context::ContextError>
 pub fn memory_context::assess_sufficiency(&memory_context::ContextSnapshot, &[memory_context::SufficiencyRequirement]) -> memory_context::SufficiencyAssessment
 pub fn memory_context::build_budget_sufficiency_report(&memory_context::sufficiency_report::SufficiencyReport, &memory_context::ContextBudget, &memory_context::SelectionBudgetUsage, &[(&memory_context::ContextCandidate, &'static str)], &memory_context::SufficiencyAssessment, &[memory_context::CanonicalWatermark]) -> memory_context::observability::BudgetSufficiencyReport
 pub fn memory_context::build_context(memory_context::ContextIdentity, u64, memory_context::ContextBudget, alloc::vec::Vec<memory_context::ContextCandidate>) -> core::result::Result<memory_context::ContextSnapshot, memory_context::ContextError>
 pub fn memory_context::build_context_with_selection(memory_context::ContextIdentity, u64, memory_context::ContextBudget, alloc::vec::Vec<memory_context::ContextCandidate>) -> core::result::Result<memory_context::ContextBuildOutcome, memory_context::ContextError>
+pub fn memory_context::change_set_payload_hash_v1<T: serde_core::ser::Serialize>(&T) -> core::result::Result<alloc::string::String, memory_context::ContextError>
 pub fn memory_context::commit_change_set(&memory_context::ContextHead, memory_context::ContextChangeSet, &[memory_context::ContextEntryVersion], &mut memory_context::IdempotencyLog, u64, memory_context::VersionMetadata) -> core::result::Result<memory_context::CommitOutcome, memory_context::ContextError>
 pub fn memory_context::content_hash_for(&str) -> alloc::string::String
 pub fn memory_context::delta(&memory_context::ContextSnapshot, &memory_context::ContextSnapshot) -> core::result::Result<memory_context::ChangeSetDelta, memory_context::ContextError>
+pub fn memory_context::eval_snapshot_hash_jcs_v1<T: serde_core::ser::Serialize>(&T) -> core::result::Result<alloc::string::String, memory_context::ContextError>
 pub fn memory_context::plan_rollback(&memory_context::ContextHead, memory_context::RollbackPlanRequest) -> core::result::Result<memory_context::ContextChangeSet, memory_context::ContextError>
 pub fn memory_context::prepare_delivery_intent(memory_domain::OpaqueId, &memory_context::ContextSnapshot) -> core::result::Result<memory_context::DeliveryIntent, memory_context::ContextError>
 pub fn memory_context::select_within_budget(&memory_context::ContextIdentity, &memory_context::ContextBudget, alloc::vec::Vec<memory_context::ContextCandidate>) -> core::result::Result<memory_context::SelectionOutcome, memory_context::ContextError>
 pub fn memory_context::snapshot_hash(&[memory_context::ContextEntryVersion]) -> core::result::Result<alloc::string::String, memory_context::ContextError>
+pub fn memory_context::snapshot_hash_v1(&[memory_context::ContextEntryVersion]) -> core::result::Result<alloc::string::String, memory_context::ContextError>
 pub fn memory_context::summarize_delivery_lifecycle(&memory_context::delivery_lifecycle::DeliveryLifecycle, &[memory_context::delivery_ledger::DeliveryId]) -> memory_context::observability::DeliveryLifecycleReport
 pub fn memory_context::supersede_version(&memory_context::ContextVersion, memory_context::ContextVersionId, alloc::string::String, alloc::string::String) -> core::result::Result<memory_context::ContextVersion, memory_context::ContextError>
+pub fn memory_context::to_jcs_bytes<T: serde_core::ser::Serialize>(&T) -> core::result::Result<alloc::vec::Vec<u8>, memory_context::ContextError>
 pub fn memory_context::validate_snapshot(&memory_context::ContextSnapshot) -> core::result::Result<(), memory_context::ContextError>

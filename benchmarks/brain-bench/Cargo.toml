@@ -6,16 +6,13 @@ license = "UNLICENSED"
 publish = false
 
 [dependencies]
-memory-context = { path = "../../crates/memory-context" }
-memory-domain = { path = "../../crates/memory-domain" }
-memory-storage-sqlite = { path = "../../crates/memory-storage-sqlite" }
-memory-store = { path = "../../crates/memory-store" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [dev-dependencies]
 bmcp-server = { path = "../../crates/bmcp-server" }
 memory-compiler = { path = "../../crates/memory-compiler" }
+memory-context = { path = "../../crates/memory-context" }
 memory-domain = { path = "../../crates/memory-domain" }
 memory-storage = { path = "../../crates/memory-storage" }
 memory-storage-sqlite = { path = "../../crates/memory-storage-sqlite" }

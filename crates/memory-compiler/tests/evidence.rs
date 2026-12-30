@@ -36,13 +36,13 @@ fn entry(
     scopes: Vec<ScopeRef>,
 ) -> EvidenceEntry {
     EvidenceEntry {
-        evidence: Evidence {
-            evidence_id: oid(id),
-            source_ref: oid(&format!("source-{id}")),
-            recorded_at: "2026-01-01T00:00:00Z".into(),
-            scope_refs: scopes,
+        evidence: Evidence::with_legacy_role(
+            oid(id),
+            oid(&format!("source-{id}")),
+            "2026-01-01T00:00:00Z",
+            scopes,
             role,
-        },
+        ),
         extension: EvidenceExtension {
             evidence_ref: EvidenceRef::new(id).expect("valid evidence ref"),
             kind: EvidenceKind::Document,
@@ -607,8 +607,12 @@ fn same_identity_with_a_different_role_is_a_conflict() {
         RegistrationOutcome::Registered
     );
 
-    let mut conflicting = available("ev-1");
-    conflicting.evidence.role = EvidenceRole::Refutes;
+    let conflicting = entry(
+        "ev-1",
+        EvidenceRole::Refutes,
+        EvidenceAvailability::Available,
+        vec![scope("user-1")],
+    );
 
     assert_eq!(
         register(&mut registry, conflicting),
@@ -620,7 +624,7 @@ fn same_identity_with_a_different_role_is_a_conflict() {
 
     let stored = registry.get_evidence(&oid("ev-1")).unwrap();
     assert_eq!(
-        stored.evidence.role,
+        stored.evidence.legacy_role(),
         EvidenceRole::Supports,
         "the original role must survive"
     );

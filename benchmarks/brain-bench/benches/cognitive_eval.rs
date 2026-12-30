@@ -1,4 +1,6 @@
-use brain_bench::cognitive_eval::{
+mod cognitive_eval_harness;
+
+use cognitive_eval_harness::{
     bm25_retrieve, default_corpus, default_queries, run_cognitive_eval_suite,
 };
 use criterion::{black_box, criterion_group, criterion_main, Criterion};

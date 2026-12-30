@@ -1,15 +1,236 @@
 # public-api-snapshot generator=0.53.0 rustc=rustc 1.102.0-nightly (2be539647 2026-11-29) target=x86_64-unknown-linux-gnu features=default
 pub mod bmcp_protocol
+pub mod bmcp_protocol::auth
+pub enum bmcp_protocol::auth::AuthVerificationError
+pub bmcp_protocol::auth::AuthVerificationError::CanonicalizationFailed(alloc::string::String)
+pub bmcp_protocol::auth::AuthVerificationError::EmptySignature
+pub bmcp_protocol::auth::AuthVerificationError::InvalidSignature
+pub bmcp_protocol::auth::AuthVerificationError::IssuerAuthorityRevoked(alloc::string::String)
+pub bmcp_protocol::auth::AuthVerificationError::IssuerAuthorityUnknown(alloc::string::String)
+pub bmcp_protocol::auth::AuthVerificationError::IssuerKeyRevoked(alloc::string::String)
+pub bmcp_protocol::auth::AuthVerificationError::IssuerKeyUnknown(alloc::string::String)
+pub bmcp_protocol::auth::AuthVerificationError::MalformedSignatureEncoding
+pub bmcp_protocol::auth::AuthVerificationError::PayloadDigestMismatch
+pub bmcp_protocol::auth::AuthVerificationError::PayloadDigestMismatch::declared: alloc::string::String
+pub bmcp_protocol::auth::AuthVerificationError::PayloadDigestMismatch::recomputed: alloc::string::String
+pub bmcp_protocol::auth::AuthVerificationError::PlaceholderSignature
+impl core::clone::Clone for bmcp_protocol::auth::AuthVerificationError
+pub fn bmcp_protocol::auth::AuthVerificationError::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::auth::AuthVerificationError
+impl core::cmp::PartialEq for bmcp_protocol::auth::AuthVerificationError
+pub fn bmcp_protocol::auth::AuthVerificationError::eq(&self, &Self) -> bool
+impl core::error::Error for bmcp_protocol::auth::AuthVerificationError
+impl core::fmt::Debug for bmcp_protocol::auth::AuthVerificationError
+pub fn bmcp_protocol::auth::AuthVerificationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for bmcp_protocol::auth::AuthVerificationError
+pub fn bmcp_protocol::auth::AuthVerificationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::auth::AuthVerificationError
+impl core::marker::Forget for bmcp_protocol::auth::AuthVerificationError
+impl core::marker::Freeze for bmcp_protocol::auth::AuthVerificationError
+impl core::marker::Move for bmcp_protocol::auth::AuthVerificationError
+impl core::marker::Send for bmcp_protocol::auth::AuthVerificationError
+impl core::marker::Sync for bmcp_protocol::auth::AuthVerificationError
+impl core::marker::Unpin for bmcp_protocol::auth::AuthVerificationError
+impl core::marker::UnsafeUnpin for bmcp_protocol::auth::AuthVerificationError
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::auth::AuthVerificationError
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::auth::AuthVerificationError
+impl<T, U> core::convert::Into<U> for bmcp_protocol::auth::AuthVerificationError where U: core::convert::From<T>
+pub fn bmcp_protocol::auth::AuthVerificationError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::auth::AuthVerificationError where U: core::convert::Into<T>
+pub type bmcp_protocol::auth::AuthVerificationError::Error = never
+pub fn bmcp_protocol::auth::AuthVerificationError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::auth::AuthVerificationError where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::auth::AuthVerificationError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::auth::AuthVerificationError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::auth::AuthVerificationError where T: core::clone::Clone
+pub type bmcp_protocol::auth::AuthVerificationError::Owned = T
+pub fn bmcp_protocol::auth::AuthVerificationError::clone_into(&self, &mut T)
+pub fn bmcp_protocol::auth::AuthVerificationError::to_owned(&self) -> T
+impl<T> alloc::string::ToString for bmcp_protocol::auth::AuthVerificationError where T: core::fmt::Display + ?core::marker::Sized
+pub fn bmcp_protocol::auth::AuthVerificationError::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for bmcp_protocol::auth::AuthVerificationError where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::auth::AuthVerificationError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::auth::AuthVerificationError where T: ?core::marker::Sized
+pub fn bmcp_protocol::auth::AuthVerificationError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::auth::AuthVerificationError where T: ?core::marker::Sized
+pub fn bmcp_protocol::auth::AuthVerificationError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::auth::AuthVerificationError where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::auth::AuthVerificationError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::auth::AuthVerificationError
+pub fn bmcp_protocol::auth::AuthVerificationError::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::auth::AuthVerificationError
+pub type bmcp_protocol::auth::AuthVerificationError::Output = T
+pub enum bmcp_protocol::auth::GateDecision
+pub bmcp_protocol::auth::GateDecision::Invalid
+pub bmcp_protocol::auth::GateDecision::Unknown
+pub bmcp_protocol::auth::GateDecision::Valid
+impl core::clone::Clone for bmcp_protocol::auth::GateDecision
+pub fn bmcp_protocol::auth::GateDecision::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::auth::GateDecision
+impl core::cmp::PartialEq for bmcp_protocol::auth::GateDecision
+pub fn bmcp_protocol::auth::GateDecision::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::auth::GateDecision
+pub fn bmcp_protocol::auth::GateDecision::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::auth::GateDecision
+impl core::marker::StructuralPartialEq for bmcp_protocol::auth::GateDecision
+impl core::marker::Forget for bmcp_protocol::auth::GateDecision
+impl core::marker::Freeze for bmcp_protocol::auth::GateDecision
+impl core::marker::Move for bmcp_protocol::auth::GateDecision
+impl core::marker::Send for bmcp_protocol::auth::GateDecision
+impl core::marker::Sync for bmcp_protocol::auth::GateDecision
+impl core::marker::Unpin for bmcp_protocol::auth::GateDecision
+impl core::marker::UnsafeUnpin for bmcp_protocol::auth::GateDecision
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::auth::GateDecision
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::auth::GateDecision
+impl<T, U> core::convert::Into<U> for bmcp_protocol::auth::GateDecision where U: core::convert::From<T>
+pub fn bmcp_protocol::auth::GateDecision::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::auth::GateDecision where U: core::convert::Into<T>
+pub type bmcp_protocol::auth::GateDecision::Error = never
+pub fn bmcp_protocol::auth::GateDecision::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::auth::GateDecision where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::auth::GateDecision::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::auth::GateDecision::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::auth::GateDecision where T: core::clone::Clone
+pub type bmcp_protocol::auth::GateDecision::Owned = T
+pub fn bmcp_protocol::auth::GateDecision::clone_into(&self, &mut T)
+pub fn bmcp_protocol::auth::GateDecision::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::auth::GateDecision where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::auth::GateDecision::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::auth::GateDecision where T: ?core::marker::Sized
+pub fn bmcp_protocol::auth::GateDecision::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::auth::GateDecision where T: ?core::marker::Sized
+pub fn bmcp_protocol::auth::GateDecision::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::auth::GateDecision where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::auth::GateDecision::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::auth::GateDecision
+pub fn bmcp_protocol::auth::GateDecision::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::auth::GateDecision
+pub type bmcp_protocol::auth::GateDecision::Output = T
+pub enum bmcp_protocol::auth::RevocationStatus
+pub bmcp_protocol::auth::RevocationStatus::Active
+pub bmcp_protocol::auth::RevocationStatus::Revoked
+pub bmcp_protocol::auth::RevocationStatus::Unknown
+impl core::clone::Clone for bmcp_protocol::auth::RevocationStatus
+pub fn bmcp_protocol::auth::RevocationStatus::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::auth::RevocationStatus
+impl core::cmp::PartialEq for bmcp_protocol::auth::RevocationStatus
+pub fn bmcp_protocol::auth::RevocationStatus::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::auth::RevocationStatus
+pub fn bmcp_protocol::auth::RevocationStatus::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::auth::RevocationStatus
+impl core::marker::StructuralPartialEq for bmcp_protocol::auth::RevocationStatus
+impl core::marker::Forget for bmcp_protocol::auth::RevocationStatus
+impl core::marker::Freeze for bmcp_protocol::auth::RevocationStatus
+impl core::marker::Move for bmcp_protocol::auth::RevocationStatus
+impl core::marker::Send for bmcp_protocol::auth::RevocationStatus
+impl core::marker::Sync for bmcp_protocol::auth::RevocationStatus
+impl core::marker::Unpin for bmcp_protocol::auth::RevocationStatus
+impl core::marker::UnsafeUnpin for bmcp_protocol::auth::RevocationStatus
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::auth::RevocationStatus
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::auth::RevocationStatus
+impl<T, U> core::convert::Into<U> for bmcp_protocol::auth::RevocationStatus where U: core::convert::From<T>
+pub fn bmcp_protocol::auth::RevocationStatus::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::auth::RevocationStatus where U: core::convert::Into<T>
+pub type bmcp_protocol::auth::RevocationStatus::Error = never
+pub fn bmcp_protocol::auth::RevocationStatus::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::auth::RevocationStatus where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::auth::RevocationStatus::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::auth::RevocationStatus::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::auth::RevocationStatus where T: core::clone::Clone
+pub type bmcp_protocol::auth::RevocationStatus::Owned = T
+pub fn bmcp_protocol::auth::RevocationStatus::clone_into(&self, &mut T)
+pub fn bmcp_protocol::auth::RevocationStatus::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::auth::RevocationStatus where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::auth::RevocationStatus::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::auth::RevocationStatus where T: ?core::marker::Sized
+pub fn bmcp_protocol::auth::RevocationStatus::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::auth::RevocationStatus where T: ?core::marker::Sized
+pub fn bmcp_protocol::auth::RevocationStatus::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::auth::RevocationStatus where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::auth::RevocationStatus::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::auth::RevocationStatus
+pub fn bmcp_protocol::auth::RevocationStatus::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::auth::RevocationStatus
+pub type bmcp_protocol::auth::RevocationStatus::Output = T
+pub struct bmcp_protocol::auth::SignatureVerificationInput<'a>
+pub bmcp_protocol::auth::SignatureVerificationInput::canonical_payload_bytes: &'a [u8]
+pub bmcp_protocol::auth::SignatureVerificationInput::declared_payload_digest: &'a str
+pub bmcp_protocol::auth::SignatureVerificationInput::issuer_authority_id: &'a str
+pub bmcp_protocol::auth::SignatureVerificationInput::issuer_key_id: &'a str
+pub bmcp_protocol::auth::SignatureVerificationInput::recomputed_payload_digest: &'a str
+pub bmcp_protocol::auth::SignatureVerificationInput::signature: &'a str
+impl<'a> core::clone::Clone for bmcp_protocol::auth::SignatureVerificationInput<'a>
+pub fn bmcp_protocol::auth::SignatureVerificationInput<'a>::clone(&self) -> Self
+impl<'a> core::cmp::Eq for bmcp_protocol::auth::SignatureVerificationInput<'a>
+impl<'a> core::cmp::PartialEq for bmcp_protocol::auth::SignatureVerificationInput<'a>
+pub fn bmcp_protocol::auth::SignatureVerificationInput<'a>::eq(&self, &Self) -> bool
+impl<'a> core::fmt::Debug for bmcp_protocol::auth::SignatureVerificationInput<'a>
+pub fn bmcp_protocol::auth::SignatureVerificationInput<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::StructuralPartialEq for bmcp_protocol::auth::SignatureVerificationInput<'a>
+impl<'a> core::marker::Forget for bmcp_protocol::auth::SignatureVerificationInput<'a>
+impl<'a> core::marker::Freeze for bmcp_protocol::auth::SignatureVerificationInput<'a>
+impl<'a> core::marker::Move for bmcp_protocol::auth::SignatureVerificationInput<'a>
+impl<'a> core::marker::Send for bmcp_protocol::auth::SignatureVerificationInput<'a>
+impl<'a> core::marker::Sync for bmcp_protocol::auth::SignatureVerificationInput<'a>
+impl<'a> core::marker::Unpin for bmcp_protocol::auth::SignatureVerificationInput<'a>
+impl<'a> core::marker::UnsafeUnpin for bmcp_protocol::auth::SignatureVerificationInput<'a>
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::auth::SignatureVerificationInput<'a>
+impl<'a> core::panic::unwind_safe::UnwindSafe for bmcp_protocol::auth::SignatureVerificationInput<'a>
+impl<T, U> core::convert::Into<U> for bmcp_protocol::auth::SignatureVerificationInput<'a> where U: core::convert::From<T>
+pub fn bmcp_protocol::auth::SignatureVerificationInput<'a>::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::auth::SignatureVerificationInput<'a> where U: core::convert::Into<T>
+pub type bmcp_protocol::auth::SignatureVerificationInput<'a>::Error = never
+pub fn bmcp_protocol::auth::SignatureVerificationInput<'a>::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::auth::SignatureVerificationInput<'a> where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::auth::SignatureVerificationInput<'a>::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::auth::SignatureVerificationInput<'a>::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::auth::SignatureVerificationInput<'a> where T: core::clone::Clone
+pub type bmcp_protocol::auth::SignatureVerificationInput<'a>::Owned = T
+pub fn bmcp_protocol::auth::SignatureVerificationInput<'a>::clone_into(&self, &mut T)
+pub fn bmcp_protocol::auth::SignatureVerificationInput<'a>::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::auth::SignatureVerificationInput<'a> where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::auth::SignatureVerificationInput<'a>::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::auth::SignatureVerificationInput<'a> where T: ?core::marker::Sized
+pub fn bmcp_protocol::auth::SignatureVerificationInput<'a>::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::auth::SignatureVerificationInput<'a> where T: ?core::marker::Sized
+pub fn bmcp_protocol::auth::SignatureVerificationInput<'a>::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::auth::SignatureVerificationInput<'a> where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::auth::SignatureVerificationInput<'a>::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::auth::SignatureVerificationInput<'a>
+pub fn bmcp_protocol::auth::SignatureVerificationInput<'a>::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::auth::SignatureVerificationInput<'a>
+pub type bmcp_protocol::auth::SignatureVerificationInput<'a>::Output = T
+pub trait bmcp_protocol::auth::EnvelopeSignatureVerifier
+pub fn bmcp_protocol::auth::EnvelopeSignatureVerifier::check_authority_revocation(&self, &str) -> bmcp_protocol::auth::RevocationStatus
+pub fn bmcp_protocol::auth::EnvelopeSignatureVerifier::check_key_revocation(&self, &str) -> bmcp_protocol::auth::RevocationStatus
+pub fn bmcp_protocol::auth::EnvelopeSignatureVerifier::verify_envelope(&self, &bmcp_protocol::auth::SignatureVerificationInput<'_>) -> core::result::Result<(), bmcp_protocol::auth::AuthVerificationError>
+pub fn bmcp_protocol::auth::EnvelopeSignatureVerifier::verify_signature_bytes(&self, &str, &str, &[u8], &str) -> core::result::Result<(), bmcp_protocol::auth::AuthVerificationError>
+pub trait bmcp_protocol::auth::ReplayDisclosureGate
+pub fn bmcp_protocol::auth::ReplayDisclosureGate::check_d_forget_fence(&self, &str, u64) -> bmcp_protocol::auth::GateDecision
+pub fn bmcp_protocol::auth::ReplayDisclosureGate::check_i_permission(&self, &str, &str) -> bmcp_protocol::auth::GateDecision
+pub fn bmcp_protocol::auth::ReplayDisclosureGate::disclose_original_result_ref<'a>(&self, &str, &str, &str, u64, &'a str) -> core::option::Option<&'a str>
+pub fn bmcp_protocol::auth::validate_signature_shape(&str) -> core::result::Result<(), bmcp_protocol::auth::AuthVerificationError>
+pub fn bmcp_protocol::auth::verify_applied_delivery_evidence(&bmcp_protocol::evidence::AppliedDeliveryEvidence, &dyn bmcp_protocol::auth::EnvelopeSignatureVerifier) -> core::result::Result<(), bmcp_protocol::auth::AuthVerificationError>
+pub fn bmcp_protocol::auth::verify_storage_receipt(&bmcp_protocol::storage_receipt::PreparedParticipantReceipt, &dyn bmcp_protocol::auth::EnvelopeSignatureVerifier) -> core::result::Result<(), bmcp_protocol::auth::AuthVerificationError>
 pub mod bmcp_protocol::digest
 pub fn bmcp_protocol::digest::p0_digest(&bmcp_protocol::evidence::AppliedDeliveryEvidence) -> core::result::Result<alloc::string::String, bmcp_protocol::validate::EvidenceError>
 pub fn bmcp_protocol::digest::p0_digest_of_value(&serde_json::value::Value) -> core::result::Result<alloc::string::String, bmcp_protocol::validate::EvidenceError>
 pub mod bmcp_protocol::engineering_memory
 pub enum bmcp_protocol::engineering_memory::EngineeringMemoryError
+pub bmcp_protocol::engineering_memory::EngineeringMemoryError::DepthExceeded
 pub bmcp_protocol::engineering_memory::EngineeringMemoryError::DuplicateKey(alloc::string::String)
+pub bmcp_protocol::engineering_memory::EngineeringMemoryError::EmbeddingTooLong
+pub bmcp_protocol::engineering_memory::EngineeringMemoryError::EmbeddingTooLong::len: usize
+pub bmcp_protocol::engineering_memory::EngineeringMemoryError::EmbeddingTooLong::max: usize
+pub bmcp_protocol::engineering_memory::EngineeringMemoryError::ForbiddenUnicodeControl(&'static str)
 pub bmcp_protocol::engineering_memory::EngineeringMemoryError::InvalidAccessCount
 pub bmcp_protocol::engineering_memory::EngineeringMemoryError::InvalidEmbedding
 pub bmcp_protocol::engineering_memory::EngineeringMemoryError::InvalidField(&'static str)
 pub bmcp_protocol::engineering_memory::EngineeringMemoryError::InvalidJson(alloc::string::String)
+pub bmcp_protocol::engineering_memory::EngineeringMemoryError::PayloadTooLarge
+pub bmcp_protocol::engineering_memory::EngineeringMemoryError::TimestampOrderViolation
+pub bmcp_protocol::engineering_memory::EngineeringMemoryError::TimestampOrderViolation::created_at: alloc::string::String
+pub bmcp_protocol::engineering_memory::EngineeringMemoryError::TimestampOrderViolation::last_accessed: alloc::string::String
 pub bmcp_protocol::engineering_memory::EngineeringMemoryError::UnknownField(alloc::string::String)
 impl core::clone::Clone for bmcp_protocol::engineering_memory::EngineeringMemoryError
 pub fn bmcp_protocol::engineering_memory::EngineeringMemoryError::clone(&self) -> Self
@@ -57,20 +278,72 @@ impl<T> core::convert::From<T> for bmcp_protocol::engineering_memory::Engineerin
 pub fn bmcp_protocol::engineering_memory::EngineeringMemoryError::from(T) -> T
 impl<T> typenum::type_operators::Same for bmcp_protocol::engineering_memory::EngineeringMemoryError
 pub type bmcp_protocol::engineering_memory::EngineeringMemoryError::Output = T
+pub enum bmcp_protocol::engineering_memory::TaintTag
+pub bmcp_protocol::engineering_memory::TaintTag::ExternalMemoryContent
+pub bmcp_protocol::engineering_memory::TaintTag::ExternalMetadata
+pub bmcp_protocol::engineering_memory::TaintTag::UntrustedWireInput
+impl core::clone::Clone for bmcp_protocol::engineering_memory::TaintTag
+pub fn bmcp_protocol::engineering_memory::TaintTag::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::engineering_memory::TaintTag
+impl core::cmp::PartialEq for bmcp_protocol::engineering_memory::TaintTag
+pub fn bmcp_protocol::engineering_memory::TaintTag::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::engineering_memory::TaintTag
+pub fn bmcp_protocol::engineering_memory::TaintTag::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for bmcp_protocol::engineering_memory::TaintTag
+pub fn bmcp_protocol::engineering_memory::TaintTag::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for bmcp_protocol::engineering_memory::TaintTag
+impl core::marker::StructuralPartialEq for bmcp_protocol::engineering_memory::TaintTag
+impl serde_core::ser::Serialize for bmcp_protocol::engineering_memory::TaintTag
+pub fn bmcp_protocol::engineering_memory::TaintTag::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Forget for bmcp_protocol::engineering_memory::TaintTag
+impl core::marker::Freeze for bmcp_protocol::engineering_memory::TaintTag
+impl core::marker::Move for bmcp_protocol::engineering_memory::TaintTag
+impl core::marker::Send for bmcp_protocol::engineering_memory::TaintTag
+impl core::marker::Sync for bmcp_protocol::engineering_memory::TaintTag
+impl core::marker::Unpin for bmcp_protocol::engineering_memory::TaintTag
+impl core::marker::UnsafeUnpin for bmcp_protocol::engineering_memory::TaintTag
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::engineering_memory::TaintTag
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::engineering_memory::TaintTag
+impl<T, U> core::convert::Into<U> for bmcp_protocol::engineering_memory::TaintTag where U: core::convert::From<T>
+pub fn bmcp_protocol::engineering_memory::TaintTag::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::engineering_memory::TaintTag where U: core::convert::Into<T>
+pub type bmcp_protocol::engineering_memory::TaintTag::Error = never
+pub fn bmcp_protocol::engineering_memory::TaintTag::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::engineering_memory::TaintTag where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::engineering_memory::TaintTag::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::engineering_memory::TaintTag::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::engineering_memory::TaintTag where T: core::clone::Clone
+pub type bmcp_protocol::engineering_memory::TaintTag::Owned = T
+pub fn bmcp_protocol::engineering_memory::TaintTag::clone_into(&self, &mut T)
+pub fn bmcp_protocol::engineering_memory::TaintTag::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::engineering_memory::TaintTag where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::engineering_memory::TaintTag::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::engineering_memory::TaintTag where T: ?core::marker::Sized
+pub fn bmcp_protocol::engineering_memory::TaintTag::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::engineering_memory::TaintTag where T: ?core::marker::Sized
+pub fn bmcp_protocol::engineering_memory::TaintTag::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::engineering_memory::TaintTag where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::engineering_memory::TaintTag::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::engineering_memory::TaintTag
+pub fn bmcp_protocol::engineering_memory::TaintTag::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::engineering_memory::TaintTag
+pub type bmcp_protocol::engineering_memory::TaintTag::Output = T
 pub struct bmcp_protocol::engineering_memory::EngineeringMemory
-pub bmcp_protocol::engineering_memory::EngineeringMemory::access_count: i32
-pub bmcp_protocol::engineering_memory::EngineeringMemory::content: alloc::string::String
-pub bmcp_protocol::engineering_memory::EngineeringMemory::created_at: alloc::string::String
-pub bmcp_protocol::engineering_memory::EngineeringMemory::embedding: core::option::Option<alloc::vec::Vec<f32>>
-pub bmcp_protocol::engineering_memory::EngineeringMemory::id: alloc::string::String
-pub bmcp_protocol::engineering_memory::EngineeringMemory::last_accessed: alloc::string::String
-pub bmcp_protocol::engineering_memory::EngineeringMemory::metadata: serde_json::value::Value
-pub bmcp_protocol::engineering_memory::EngineeringMemory::session_id: alloc::string::String
-pub bmcp_protocol::engineering_memory::EngineeringMemory::work_item_id: core::option::Option<alloc::string::String>
 impl bmcp_protocol::engineering_memory::EngineeringMemory
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::access_count(&self) -> i32
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::content(&self) -> &str
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::created_at(&self) -> &str
 pub fn bmcp_protocol::engineering_memory::EngineeringMemory::digest(&self) -> core::result::Result<alloc::string::String, bmcp_protocol::engineering_memory::EngineeringMemoryError>
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::embedding(&self) -> core::option::Option<&[f32]>
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::id(&self) -> &str
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::last_accessed(&self) -> &str
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::metadata(&self) -> &serde_json::value::Value
 pub fn bmcp_protocol::engineering_memory::EngineeringMemory::parse_strict(&[u8]) -> core::result::Result<Self, bmcp_protocol::engineering_memory::EngineeringMemoryError>
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::session_id(&self) -> &str
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::taint(&self) -> &bmcp_protocol::engineering_memory::TaintSet
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::tainted_payload(&self) -> bmcp_protocol::engineering_memory::TaintedPayload
 pub fn bmcp_protocol::engineering_memory::EngineeringMemory::validate(&self) -> core::result::Result<(), bmcp_protocol::engineering_memory::EngineeringMemoryError>
+pub fn bmcp_protocol::engineering_memory::EngineeringMemory::work_item_id(&self) -> core::option::Option<&str>
 impl core::clone::Clone for bmcp_protocol::engineering_memory::EngineeringMemory
 pub fn bmcp_protocol::engineering_memory::EngineeringMemory::clone(&self) -> Self
 impl core::cmp::PartialEq for bmcp_protocol::engineering_memory::EngineeringMemory
@@ -80,8 +353,6 @@ pub fn bmcp_protocol::engineering_memory::EngineeringMemory::fmt(&self, &mut cor
 impl core::marker::StructuralPartialEq for bmcp_protocol::engineering_memory::EngineeringMemory
 impl serde_core::ser::Serialize for bmcp_protocol::engineering_memory::EngineeringMemory
 pub fn bmcp_protocol::engineering_memory::EngineeringMemory::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for bmcp_protocol::engineering_memory::EngineeringMemory
-pub fn bmcp_protocol::engineering_memory::EngineeringMemory::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 impl core::marker::Forget for bmcp_protocol::engineering_memory::EngineeringMemory
 impl core::marker::Freeze for bmcp_protocol::engineering_memory::EngineeringMemory
 impl core::marker::Move for bmcp_protocol::engineering_memory::EngineeringMemory
@@ -113,9 +384,105 @@ impl<T> core::clone::CloneToUninit for bmcp_protocol::engineering_memory::Engine
 pub unsafe fn bmcp_protocol::engineering_memory::EngineeringMemory::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for bmcp_protocol::engineering_memory::EngineeringMemory
 pub fn bmcp_protocol::engineering_memory::EngineeringMemory::from(T) -> T
-impl<T> serde_core::de::DeserializeOwned for bmcp_protocol::engineering_memory::EngineeringMemory where T: for<'de> serde_core::de::Deserialize<'de>
 impl<T> typenum::type_operators::Same for bmcp_protocol::engineering_memory::EngineeringMemory
 pub type bmcp_protocol::engineering_memory::EngineeringMemory::Output = T
+pub struct bmcp_protocol::engineering_memory::TaintSet
+impl bmcp_protocol::engineering_memory::TaintSet
+pub fn bmcp_protocol::engineering_memory::TaintSet::is_tainted(&self) -> bool
+pub fn bmcp_protocol::engineering_memory::TaintSet::subject_binding(&self) -> core::option::Option<&str>
+pub fn bmcp_protocol::engineering_memory::TaintSet::tags(&self) -> &[bmcp_protocol::engineering_memory::TaintTag]
+pub fn bmcp_protocol::engineering_memory::TaintSet::tenant_binding(&self) -> core::option::Option<&str>
+impl core::clone::Clone for bmcp_protocol::engineering_memory::TaintSet
+pub fn bmcp_protocol::engineering_memory::TaintSet::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::engineering_memory::TaintSet
+impl core::cmp::PartialEq for bmcp_protocol::engineering_memory::TaintSet
+pub fn bmcp_protocol::engineering_memory::TaintSet::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::engineering_memory::TaintSet
+pub fn bmcp_protocol::engineering_memory::TaintSet::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::engineering_memory::TaintSet
+impl serde_core::ser::Serialize for bmcp_protocol::engineering_memory::TaintSet
+pub fn bmcp_protocol::engineering_memory::TaintSet::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Forget for bmcp_protocol::engineering_memory::TaintSet
+impl core::marker::Freeze for bmcp_protocol::engineering_memory::TaintSet
+impl core::marker::Move for bmcp_protocol::engineering_memory::TaintSet
+impl core::marker::Send for bmcp_protocol::engineering_memory::TaintSet
+impl core::marker::Sync for bmcp_protocol::engineering_memory::TaintSet
+impl core::marker::Unpin for bmcp_protocol::engineering_memory::TaintSet
+impl core::marker::UnsafeUnpin for bmcp_protocol::engineering_memory::TaintSet
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::engineering_memory::TaintSet
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::engineering_memory::TaintSet
+impl<T, U> core::convert::Into<U> for bmcp_protocol::engineering_memory::TaintSet where U: core::convert::From<T>
+pub fn bmcp_protocol::engineering_memory::TaintSet::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::engineering_memory::TaintSet where U: core::convert::Into<T>
+pub type bmcp_protocol::engineering_memory::TaintSet::Error = never
+pub fn bmcp_protocol::engineering_memory::TaintSet::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::engineering_memory::TaintSet where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::engineering_memory::TaintSet::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::engineering_memory::TaintSet::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::engineering_memory::TaintSet where T: core::clone::Clone
+pub type bmcp_protocol::engineering_memory::TaintSet::Owned = T
+pub fn bmcp_protocol::engineering_memory::TaintSet::clone_into(&self, &mut T)
+pub fn bmcp_protocol::engineering_memory::TaintSet::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::engineering_memory::TaintSet where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::engineering_memory::TaintSet::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::engineering_memory::TaintSet where T: ?core::marker::Sized
+pub fn bmcp_protocol::engineering_memory::TaintSet::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::engineering_memory::TaintSet where T: ?core::marker::Sized
+pub fn bmcp_protocol::engineering_memory::TaintSet::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::engineering_memory::TaintSet where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::engineering_memory::TaintSet::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::engineering_memory::TaintSet
+pub fn bmcp_protocol::engineering_memory::TaintSet::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::engineering_memory::TaintSet
+pub type bmcp_protocol::engineering_memory::TaintSet::Output = T
+pub struct bmcp_protocol::engineering_memory::TaintedPayload
+impl bmcp_protocol::engineering_memory::TaintedPayload
+pub fn bmcp_protocol::engineering_memory::TaintedPayload::content(&self) -> &str
+pub fn bmcp_protocol::engineering_memory::TaintedPayload::metadata(&self) -> &serde_json::value::Value
+pub fn bmcp_protocol::engineering_memory::TaintedPayload::taint(&self) -> &bmcp_protocol::engineering_memory::TaintSet
+pub fn bmcp_protocol::engineering_memory::TaintedPayload::with_principal_binding(self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
+impl core::clone::Clone for bmcp_protocol::engineering_memory::TaintedPayload
+pub fn bmcp_protocol::engineering_memory::TaintedPayload::clone(&self) -> Self
+impl core::cmp::PartialEq for bmcp_protocol::engineering_memory::TaintedPayload
+pub fn bmcp_protocol::engineering_memory::TaintedPayload::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::engineering_memory::TaintedPayload
+pub fn bmcp_protocol::engineering_memory::TaintedPayload::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::engineering_memory::TaintedPayload
+impl core::marker::Forget for bmcp_protocol::engineering_memory::TaintedPayload
+impl core::marker::Freeze for bmcp_protocol::engineering_memory::TaintedPayload
+impl core::marker::Move for bmcp_protocol::engineering_memory::TaintedPayload
+impl core::marker::Send for bmcp_protocol::engineering_memory::TaintedPayload
+impl core::marker::Sync for bmcp_protocol::engineering_memory::TaintedPayload
+impl core::marker::Unpin for bmcp_protocol::engineering_memory::TaintedPayload
+impl core::marker::UnsafeUnpin for bmcp_protocol::engineering_memory::TaintedPayload
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::engineering_memory::TaintedPayload
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::engineering_memory::TaintedPayload
+impl<T, U> core::convert::Into<U> for bmcp_protocol::engineering_memory::TaintedPayload where U: core::convert::From<T>
+pub fn bmcp_protocol::engineering_memory::TaintedPayload::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::engineering_memory::TaintedPayload where U: core::convert::Into<T>
+pub type bmcp_protocol::engineering_memory::TaintedPayload::Error = never
+pub fn bmcp_protocol::engineering_memory::TaintedPayload::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::engineering_memory::TaintedPayload where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::engineering_memory::TaintedPayload::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::engineering_memory::TaintedPayload::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::engineering_memory::TaintedPayload where T: core::clone::Clone
+pub type bmcp_protocol::engineering_memory::TaintedPayload::Owned = T
+pub fn bmcp_protocol::engineering_memory::TaintedPayload::clone_into(&self, &mut T)
+pub fn bmcp_protocol::engineering_memory::TaintedPayload::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::engineering_memory::TaintedPayload where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::engineering_memory::TaintedPayload::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::engineering_memory::TaintedPayload where T: ?core::marker::Sized
+pub fn bmcp_protocol::engineering_memory::TaintedPayload::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::engineering_memory::TaintedPayload where T: ?core::marker::Sized
+pub fn bmcp_protocol::engineering_memory::TaintedPayload::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::engineering_memory::TaintedPayload where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::engineering_memory::TaintedPayload::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::engineering_memory::TaintedPayload
+pub fn bmcp_protocol::engineering_memory::TaintedPayload::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::engineering_memory::TaintedPayload
+pub type bmcp_protocol::engineering_memory::TaintedPayload::Output = T
+pub const bmcp_protocol::engineering_memory::MAX_CONTENT_BYTES: usize
+pub const bmcp_protocol::engineering_memory::MAX_EMBEDDING_LEN: usize
 pub fn bmcp_protocol::engineering_memory::engineering_memory_digest(&bmcp_protocol::engineering_memory::EngineeringMemory) -> core::result::Result<alloc::string::String, bmcp_protocol::engineering_memory::EngineeringMemoryError>
 pub fn bmcp_protocol::engineering_memory::parse_engineering_memory(&[u8]) -> core::result::Result<bmcp_protocol::engineering_memory::EngineeringMemory, bmcp_protocol::engineering_memory::EngineeringMemoryError>
 pub mod bmcp_protocol::evidence
@@ -358,19 +725,501 @@ impl<T> core::convert::From<T> for bmcp_protocol::evidence::AppliedDeliveryEvide
 pub fn bmcp_protocol::evidence::AppliedDeliveryEvidence::from(T) -> T
 impl<T> typenum::type_operators::Same for bmcp_protocol::evidence::AppliedDeliveryEvidence
 pub type bmcp_protocol::evidence::AppliedDeliveryEvidence::Output = T
+pub mod bmcp_protocol::fence
+pub enum bmcp_protocol::fence::FenceError
+pub bmcp_protocol::fence::FenceError::AuthorityRevoked(alloc::string::String)
+pub bmcp_protocol::fence::FenceError::CounterExceedsI64Max(&'static str)
+pub bmcp_protocol::fence::FenceError::EmptyNamespace
+pub bmcp_protocol::fence::FenceError::ForbiddenControlOrBidi
+pub bmcp_protocol::fence::FenceError::ForbiddenFullwidthSolidus
+pub bmcp_protocol::fence::FenceError::ForbiddenPathTraversal
+pub bmcp_protocol::fence::FenceError::ForbiddenPercentEncodedSlash
+pub bmcp_protocol::fence::FenceError::InstalledGenerationMismatch
+pub bmcp_protocol::fence::FenceError::InstalledGenerationMismatch::expected: u64
+pub bmcp_protocol::fence::FenceError::InstalledGenerationMismatch::observed: u64
+pub bmcp_protocol::fence::FenceError::InvalidCanonicalCounter(&'static str)
+pub bmcp_protocol::fence::FenceError::KeyRevoked(alloc::string::String)
+pub bmcp_protocol::fence::FenceError::MissingRequiredBinding(&'static str)
+pub bmcp_protocol::fence::FenceError::NamespaceTooLong
+pub bmcp_protocol::fence::FenceError::StateVersionMismatch
+pub bmcp_protocol::fence::FenceError::StateVersionMismatch::expected: u64
+pub bmcp_protocol::fence::FenceError::StateVersionMismatch::observed: u64
+impl core::clone::Clone for bmcp_protocol::fence::FenceError
+pub fn bmcp_protocol::fence::FenceError::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::fence::FenceError
+impl core::cmp::PartialEq for bmcp_protocol::fence::FenceError
+pub fn bmcp_protocol::fence::FenceError::eq(&self, &Self) -> bool
+impl core::error::Error for bmcp_protocol::fence::FenceError
+impl core::fmt::Debug for bmcp_protocol::fence::FenceError
+pub fn bmcp_protocol::fence::FenceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for bmcp_protocol::fence::FenceError
+pub fn bmcp_protocol::fence::FenceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::fence::FenceError
+impl core::marker::Forget for bmcp_protocol::fence::FenceError
+impl core::marker::Freeze for bmcp_protocol::fence::FenceError
+impl core::marker::Move for bmcp_protocol::fence::FenceError
+impl core::marker::Send for bmcp_protocol::fence::FenceError
+impl core::marker::Sync for bmcp_protocol::fence::FenceError
+impl core::marker::Unpin for bmcp_protocol::fence::FenceError
+impl core::marker::UnsafeUnpin for bmcp_protocol::fence::FenceError
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::fence::FenceError
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::fence::FenceError
+impl<T, U> core::convert::Into<U> for bmcp_protocol::fence::FenceError where U: core::convert::From<T>
+pub fn bmcp_protocol::fence::FenceError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::fence::FenceError where U: core::convert::Into<T>
+pub type bmcp_protocol::fence::FenceError::Error = never
+pub fn bmcp_protocol::fence::FenceError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::fence::FenceError where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::fence::FenceError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::fence::FenceError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::fence::FenceError where T: core::clone::Clone
+pub type bmcp_protocol::fence::FenceError::Owned = T
+pub fn bmcp_protocol::fence::FenceError::clone_into(&self, &mut T)
+pub fn bmcp_protocol::fence::FenceError::to_owned(&self) -> T
+impl<T> alloc::string::ToString for bmcp_protocol::fence::FenceError where T: core::fmt::Display + ?core::marker::Sized
+pub fn bmcp_protocol::fence::FenceError::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for bmcp_protocol::fence::FenceError where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::fence::FenceError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::fence::FenceError where T: ?core::marker::Sized
+pub fn bmcp_protocol::fence::FenceError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::fence::FenceError where T: ?core::marker::Sized
+pub fn bmcp_protocol::fence::FenceError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::fence::FenceError where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::fence::FenceError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::fence::FenceError
+pub fn bmcp_protocol::fence::FenceError::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::fence::FenceError
+pub type bmcp_protocol::fence::FenceError::Output = T
+pub enum bmcp_protocol::fence::FenceStatus
+pub bmcp_protocol::fence::FenceStatus::Current
+pub bmcp_protocol::fence::FenceStatus::Invalid
+pub bmcp_protocol::fence::FenceStatus::Stale
+impl core::clone::Clone for bmcp_protocol::fence::FenceStatus
+pub fn bmcp_protocol::fence::FenceStatus::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::fence::FenceStatus
+impl core::cmp::PartialEq for bmcp_protocol::fence::FenceStatus
+pub fn bmcp_protocol::fence::FenceStatus::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::fence::FenceStatus
+pub fn bmcp_protocol::fence::FenceStatus::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::fence::FenceStatus
+impl core::marker::StructuralPartialEq for bmcp_protocol::fence::FenceStatus
+impl core::marker::Forget for bmcp_protocol::fence::FenceStatus
+impl core::marker::Freeze for bmcp_protocol::fence::FenceStatus
+impl core::marker::Move for bmcp_protocol::fence::FenceStatus
+impl core::marker::Send for bmcp_protocol::fence::FenceStatus
+impl core::marker::Sync for bmcp_protocol::fence::FenceStatus
+impl core::marker::Unpin for bmcp_protocol::fence::FenceStatus
+impl core::marker::UnsafeUnpin for bmcp_protocol::fence::FenceStatus
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::fence::FenceStatus
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::fence::FenceStatus
+impl<T, U> core::convert::Into<U> for bmcp_protocol::fence::FenceStatus where U: core::convert::From<T>
+pub fn bmcp_protocol::fence::FenceStatus::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::fence::FenceStatus where U: core::convert::Into<T>
+pub type bmcp_protocol::fence::FenceStatus::Error = never
+pub fn bmcp_protocol::fence::FenceStatus::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::fence::FenceStatus where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::fence::FenceStatus::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::fence::FenceStatus::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::fence::FenceStatus where T: core::clone::Clone
+pub type bmcp_protocol::fence::FenceStatus::Owned = T
+pub fn bmcp_protocol::fence::FenceStatus::clone_into(&self, &mut T)
+pub fn bmcp_protocol::fence::FenceStatus::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::fence::FenceStatus where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::fence::FenceStatus::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::fence::FenceStatus where T: ?core::marker::Sized
+pub fn bmcp_protocol::fence::FenceStatus::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::fence::FenceStatus where T: ?core::marker::Sized
+pub fn bmcp_protocol::fence::FenceStatus::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::fence::FenceStatus where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::fence::FenceStatus::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::fence::FenceStatus
+pub fn bmcp_protocol::fence::FenceStatus::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::fence::FenceStatus
+pub type bmcp_protocol::fence::FenceStatus::Output = T
+pub struct bmcp_protocol::fence::AtomicFenceStateSnapshot
+pub bmcp_protocol::fence::AtomicFenceStateSnapshot::fence_state_version: u64
+pub bmcp_protocol::fence::AtomicFenceStateSnapshot::installed_generation: u64
+pub bmcp_protocol::fence::AtomicFenceStateSnapshot::normalized_namespace: alloc::string::String
+impl core::clone::Clone for bmcp_protocol::fence::AtomicFenceStateSnapshot
+pub fn bmcp_protocol::fence::AtomicFenceStateSnapshot::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::fence::AtomicFenceStateSnapshot
+impl core::cmp::PartialEq for bmcp_protocol::fence::AtomicFenceStateSnapshot
+pub fn bmcp_protocol::fence::AtomicFenceStateSnapshot::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::fence::AtomicFenceStateSnapshot
+pub fn bmcp_protocol::fence::AtomicFenceStateSnapshot::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::fence::AtomicFenceStateSnapshot
+impl core::marker::Forget for bmcp_protocol::fence::AtomicFenceStateSnapshot
+impl core::marker::Freeze for bmcp_protocol::fence::AtomicFenceStateSnapshot
+impl core::marker::Move for bmcp_protocol::fence::AtomicFenceStateSnapshot
+impl core::marker::Send for bmcp_protocol::fence::AtomicFenceStateSnapshot
+impl core::marker::Sync for bmcp_protocol::fence::AtomicFenceStateSnapshot
+impl core::marker::Unpin for bmcp_protocol::fence::AtomicFenceStateSnapshot
+impl core::marker::UnsafeUnpin for bmcp_protocol::fence::AtomicFenceStateSnapshot
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::fence::AtomicFenceStateSnapshot
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::fence::AtomicFenceStateSnapshot
+impl<T, U> core::convert::Into<U> for bmcp_protocol::fence::AtomicFenceStateSnapshot where U: core::convert::From<T>
+pub fn bmcp_protocol::fence::AtomicFenceStateSnapshot::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::fence::AtomicFenceStateSnapshot where U: core::convert::Into<T>
+pub type bmcp_protocol::fence::AtomicFenceStateSnapshot::Error = never
+pub fn bmcp_protocol::fence::AtomicFenceStateSnapshot::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::fence::AtomicFenceStateSnapshot where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::fence::AtomicFenceStateSnapshot::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::fence::AtomicFenceStateSnapshot::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::fence::AtomicFenceStateSnapshot where T: core::clone::Clone
+pub type bmcp_protocol::fence::AtomicFenceStateSnapshot::Owned = T
+pub fn bmcp_protocol::fence::AtomicFenceStateSnapshot::clone_into(&self, &mut T)
+pub fn bmcp_protocol::fence::AtomicFenceStateSnapshot::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::fence::AtomicFenceStateSnapshot where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::fence::AtomicFenceStateSnapshot::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::fence::AtomicFenceStateSnapshot where T: ?core::marker::Sized
+pub fn bmcp_protocol::fence::AtomicFenceStateSnapshot::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::fence::AtomicFenceStateSnapshot where T: ?core::marker::Sized
+pub fn bmcp_protocol::fence::AtomicFenceStateSnapshot::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::fence::AtomicFenceStateSnapshot where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::fence::AtomicFenceStateSnapshot::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::fence::AtomicFenceStateSnapshot
+pub fn bmcp_protocol::fence::AtomicFenceStateSnapshot::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::fence::AtomicFenceStateSnapshot
+pub type bmcp_protocol::fence::AtomicFenceStateSnapshot::Output = T
+pub struct bmcp_protocol::fence::FenceCurrentnessGate
+impl bmcp_protocol::fence::FenceCurrentnessGate
+pub fn bmcp_protocol::fence::FenceCurrentnessGate::evaluate(&bmcp_protocol::fence::FenceCurrentnessInput<'_>, &bmcp_protocol::fence::AtomicFenceStateSnapshot, &dyn bmcp_protocol::auth::EnvelopeSignatureVerifier) -> core::result::Result<bmcp_protocol::fence::FenceStatus, bmcp_protocol::fence::FenceError>
+impl core::marker::Forget for bmcp_protocol::fence::FenceCurrentnessGate
+impl core::marker::Freeze for bmcp_protocol::fence::FenceCurrentnessGate
+impl core::marker::Move for bmcp_protocol::fence::FenceCurrentnessGate
+impl core::marker::Send for bmcp_protocol::fence::FenceCurrentnessGate
+impl core::marker::Sync for bmcp_protocol::fence::FenceCurrentnessGate
+impl core::marker::Unpin for bmcp_protocol::fence::FenceCurrentnessGate
+impl core::marker::UnsafeUnpin for bmcp_protocol::fence::FenceCurrentnessGate
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::fence::FenceCurrentnessGate
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::fence::FenceCurrentnessGate
+impl<T, U> core::convert::Into<U> for bmcp_protocol::fence::FenceCurrentnessGate where U: core::convert::From<T>
+pub fn bmcp_protocol::fence::FenceCurrentnessGate::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::fence::FenceCurrentnessGate where U: core::convert::Into<T>
+pub type bmcp_protocol::fence::FenceCurrentnessGate::Error = never
+pub fn bmcp_protocol::fence::FenceCurrentnessGate::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::fence::FenceCurrentnessGate where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::fence::FenceCurrentnessGate::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::fence::FenceCurrentnessGate::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for bmcp_protocol::fence::FenceCurrentnessGate where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::fence::FenceCurrentnessGate::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::fence::FenceCurrentnessGate where T: ?core::marker::Sized
+pub fn bmcp_protocol::fence::FenceCurrentnessGate::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::fence::FenceCurrentnessGate where T: ?core::marker::Sized
+pub fn bmcp_protocol::fence::FenceCurrentnessGate::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for bmcp_protocol::fence::FenceCurrentnessGate
+pub fn bmcp_protocol::fence::FenceCurrentnessGate::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::fence::FenceCurrentnessGate
+pub type bmcp_protocol::fence::FenceCurrentnessGate::Output = T
+pub struct bmcp_protocol::fence::FenceCurrentnessInput<'a>
+pub bmcp_protocol::fence::FenceCurrentnessInput::captured_generation: &'a str
+pub bmcp_protocol::fence::FenceCurrentnessInput::fence_state_version: &'a str
+pub bmcp_protocol::fence::FenceCurrentnessInput::installed_generation: &'a str
+pub bmcp_protocol::fence::FenceCurrentnessInput::issuer_authority_id: &'a str
+pub bmcp_protocol::fence::FenceCurrentnessInput::issuer_key_id: &'a str
+pub bmcp_protocol::fence::FenceCurrentnessInput::namespace: &'a str
+impl<'a> core::clone::Clone for bmcp_protocol::fence::FenceCurrentnessInput<'a>
+pub fn bmcp_protocol::fence::FenceCurrentnessInput<'a>::clone(&self) -> Self
+impl<'a> core::cmp::Eq for bmcp_protocol::fence::FenceCurrentnessInput<'a>
+impl<'a> core::cmp::PartialEq for bmcp_protocol::fence::FenceCurrentnessInput<'a>
+pub fn bmcp_protocol::fence::FenceCurrentnessInput<'a>::eq(&self, &Self) -> bool
+impl<'a> core::fmt::Debug for bmcp_protocol::fence::FenceCurrentnessInput<'a>
+pub fn bmcp_protocol::fence::FenceCurrentnessInput<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::StructuralPartialEq for bmcp_protocol::fence::FenceCurrentnessInput<'a>
+impl<'a> core::marker::Forget for bmcp_protocol::fence::FenceCurrentnessInput<'a>
+impl<'a> core::marker::Freeze for bmcp_protocol::fence::FenceCurrentnessInput<'a>
+impl<'a> core::marker::Move for bmcp_protocol::fence::FenceCurrentnessInput<'a>
+impl<'a> core::marker::Send for bmcp_protocol::fence::FenceCurrentnessInput<'a>
+impl<'a> core::marker::Sync for bmcp_protocol::fence::FenceCurrentnessInput<'a>
+impl<'a> core::marker::Unpin for bmcp_protocol::fence::FenceCurrentnessInput<'a>
+impl<'a> core::marker::UnsafeUnpin for bmcp_protocol::fence::FenceCurrentnessInput<'a>
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::fence::FenceCurrentnessInput<'a>
+impl<'a> core::panic::unwind_safe::UnwindSafe for bmcp_protocol::fence::FenceCurrentnessInput<'a>
+impl<T, U> core::convert::Into<U> for bmcp_protocol::fence::FenceCurrentnessInput<'a> where U: core::convert::From<T>
+pub fn bmcp_protocol::fence::FenceCurrentnessInput<'a>::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::fence::FenceCurrentnessInput<'a> where U: core::convert::Into<T>
+pub type bmcp_protocol::fence::FenceCurrentnessInput<'a>::Error = never
+pub fn bmcp_protocol::fence::FenceCurrentnessInput<'a>::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::fence::FenceCurrentnessInput<'a> where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::fence::FenceCurrentnessInput<'a>::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::fence::FenceCurrentnessInput<'a>::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::fence::FenceCurrentnessInput<'a> where T: core::clone::Clone
+pub type bmcp_protocol::fence::FenceCurrentnessInput<'a>::Owned = T
+pub fn bmcp_protocol::fence::FenceCurrentnessInput<'a>::clone_into(&self, &mut T)
+pub fn bmcp_protocol::fence::FenceCurrentnessInput<'a>::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::fence::FenceCurrentnessInput<'a> where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::fence::FenceCurrentnessInput<'a>::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::fence::FenceCurrentnessInput<'a> where T: ?core::marker::Sized
+pub fn bmcp_protocol::fence::FenceCurrentnessInput<'a>::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::fence::FenceCurrentnessInput<'a> where T: ?core::marker::Sized
+pub fn bmcp_protocol::fence::FenceCurrentnessInput<'a>::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::fence::FenceCurrentnessInput<'a> where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::fence::FenceCurrentnessInput<'a>::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::fence::FenceCurrentnessInput<'a>
+pub fn bmcp_protocol::fence::FenceCurrentnessInput<'a>::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::fence::FenceCurrentnessInput<'a>
+pub type bmcp_protocol::fence::FenceCurrentnessInput<'a>::Output = T
+pub const bmcp_protocol::fence::MAX_FENCE_GENERATION: u64
+pub fn bmcp_protocol::fence::is_forbidden_control_or_bidi(char) -> bool
+pub fn bmcp_protocol::fence::normalize_fence_namespace(&str) -> core::result::Result<alloc::string::String, bmcp_protocol::fence::FenceError>
+pub fn bmcp_protocol::fence::parse_canonical_fence_u64(&str, &'static str) -> core::result::Result<u64, bmcp_protocol::fence::FenceError>
+pub mod bmcp_protocol::idempotency
+pub enum bmcp_protocol::idempotency::IdempotencyError
+pub bmcp_protocol::idempotency::IdempotencyError::InvalidField(&'static str)
+pub bmcp_protocol::idempotency::IdempotencyError::InvalidIdempotencyKey
+pub bmcp_protocol::idempotency::IdempotencyError::InvalidJson(bmcp_protocol::strict_json::StrictJsonError)
+pub bmcp_protocol::idempotency::IdempotencyError::MissingField(&'static str)
+pub bmcp_protocol::idempotency::IdempotencyError::PayloadConflict
+pub bmcp_protocol::idempotency::IdempotencyError::PayloadConflict::actual_digest: alloc::string::String
+pub bmcp_protocol::idempotency::IdempotencyError::PayloadConflict::expected_digest: alloc::string::String
+pub bmcp_protocol::idempotency::IdempotencyError::SignatureVerificationFailed(bmcp_protocol::auth::AuthVerificationError)
+pub bmcp_protocol::idempotency::IdempotencyError::TombstoneExpired
+pub bmcp_protocol::idempotency::IdempotencyError::TombstoneExpired::expires_at_utc: alloc::string::String
+pub bmcp_protocol::idempotency::IdempotencyError::TombstoneExpired::now_utc: alloc::string::String
+pub bmcp_protocol::idempotency::IdempotencyError::UnknownField(alloc::string::String)
+impl core::clone::Clone for bmcp_protocol::idempotency::IdempotencyError
+pub fn bmcp_protocol::idempotency::IdempotencyError::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::idempotency::IdempotencyError
+impl core::cmp::PartialEq for bmcp_protocol::idempotency::IdempotencyError
+pub fn bmcp_protocol::idempotency::IdempotencyError::eq(&self, &Self) -> bool
+impl core::error::Error for bmcp_protocol::idempotency::IdempotencyError
+impl core::fmt::Debug for bmcp_protocol::idempotency::IdempotencyError
+pub fn bmcp_protocol::idempotency::IdempotencyError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for bmcp_protocol::idempotency::IdempotencyError
+pub fn bmcp_protocol::idempotency::IdempotencyError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::idempotency::IdempotencyError
+impl core::marker::Forget for bmcp_protocol::idempotency::IdempotencyError
+impl core::marker::Freeze for bmcp_protocol::idempotency::IdempotencyError
+impl core::marker::Move for bmcp_protocol::idempotency::IdempotencyError
+impl core::marker::Send for bmcp_protocol::idempotency::IdempotencyError
+impl core::marker::Sync for bmcp_protocol::idempotency::IdempotencyError
+impl core::marker::Unpin for bmcp_protocol::idempotency::IdempotencyError
+impl core::marker::UnsafeUnpin for bmcp_protocol::idempotency::IdempotencyError
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::idempotency::IdempotencyError
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::idempotency::IdempotencyError
+impl<T, U> core::convert::Into<U> for bmcp_protocol::idempotency::IdempotencyError where U: core::convert::From<T>
+pub fn bmcp_protocol::idempotency::IdempotencyError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::idempotency::IdempotencyError where U: core::convert::Into<T>
+pub type bmcp_protocol::idempotency::IdempotencyError::Error = never
+pub fn bmcp_protocol::idempotency::IdempotencyError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::idempotency::IdempotencyError where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::idempotency::IdempotencyError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::idempotency::IdempotencyError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::idempotency::IdempotencyError where T: core::clone::Clone
+pub type bmcp_protocol::idempotency::IdempotencyError::Owned = T
+pub fn bmcp_protocol::idempotency::IdempotencyError::clone_into(&self, &mut T)
+pub fn bmcp_protocol::idempotency::IdempotencyError::to_owned(&self) -> T
+impl<T> alloc::string::ToString for bmcp_protocol::idempotency::IdempotencyError where T: core::fmt::Display + ?core::marker::Sized
+pub fn bmcp_protocol::idempotency::IdempotencyError::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for bmcp_protocol::idempotency::IdempotencyError where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::idempotency::IdempotencyError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::idempotency::IdempotencyError where T: ?core::marker::Sized
+pub fn bmcp_protocol::idempotency::IdempotencyError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::idempotency::IdempotencyError where T: ?core::marker::Sized
+pub fn bmcp_protocol::idempotency::IdempotencyError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::idempotency::IdempotencyError where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::idempotency::IdempotencyError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::idempotency::IdempotencyError
+pub fn bmcp_protocol::idempotency::IdempotencyError::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::idempotency::IdempotencyError
+pub type bmcp_protocol::idempotency::IdempotencyError::Output = T
+pub struct bmcp_protocol::idempotency::HIdempotencyIdentity
+impl bmcp_protocol::idempotency::HIdempotencyIdentity
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::digest_hex(&self) -> &str
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::idempotency_key(&self) -> &str
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::namespace(&self) -> &str
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, u32) -> core::result::Result<Self, bmcp_protocol::idempotency::IdempotencyError>
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::operation_type(&self) -> &str
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::owner_id(&self) -> &str
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::schema_major(&self) -> u32
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::tenant_id(&self) -> &str
+impl core::clone::Clone for bmcp_protocol::idempotency::HIdempotencyIdentity
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::idempotency::HIdempotencyIdentity
+impl core::cmp::PartialEq for bmcp_protocol::idempotency::HIdempotencyIdentity
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::idempotency::HIdempotencyIdentity
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for bmcp_protocol::idempotency::HIdempotencyIdentity
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for bmcp_protocol::idempotency::HIdempotencyIdentity
+impl core::marker::Forget for bmcp_protocol::idempotency::HIdempotencyIdentity
+impl core::marker::Freeze for bmcp_protocol::idempotency::HIdempotencyIdentity
+impl core::marker::Move for bmcp_protocol::idempotency::HIdempotencyIdentity
+impl core::marker::Send for bmcp_protocol::idempotency::HIdempotencyIdentity
+impl core::marker::Sync for bmcp_protocol::idempotency::HIdempotencyIdentity
+impl core::marker::Unpin for bmcp_protocol::idempotency::HIdempotencyIdentity
+impl core::marker::UnsafeUnpin for bmcp_protocol::idempotency::HIdempotencyIdentity
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::idempotency::HIdempotencyIdentity
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::idempotency::HIdempotencyIdentity
+impl<T, U> core::convert::Into<U> for bmcp_protocol::idempotency::HIdempotencyIdentity where U: core::convert::From<T>
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::idempotency::HIdempotencyIdentity where U: core::convert::Into<T>
+pub type bmcp_protocol::idempotency::HIdempotencyIdentity::Error = never
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::idempotency::HIdempotencyIdentity where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::idempotency::HIdempotencyIdentity::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::idempotency::HIdempotencyIdentity where T: core::clone::Clone
+pub type bmcp_protocol::idempotency::HIdempotencyIdentity::Owned = T
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::clone_into(&self, &mut T)
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::idempotency::HIdempotencyIdentity where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::idempotency::HIdempotencyIdentity where T: ?core::marker::Sized
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::idempotency::HIdempotencyIdentity where T: ?core::marker::Sized
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::idempotency::HIdempotencyIdentity where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::idempotency::HIdempotencyIdentity::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::idempotency::HIdempotencyIdentity
+pub fn bmcp_protocol::idempotency::HIdempotencyIdentity::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::idempotency::HIdempotencyIdentity
+pub type bmcp_protocol::idempotency::HIdempotencyIdentity::Output = T
+pub struct bmcp_protocol::idempotency::HIdempotencyReceipt
+impl bmcp_protocol::idempotency::HIdempotencyReceipt
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::canonical_signing_bytes(&self) -> core::result::Result<alloc::vec::Vec<u8>, bmcp_protocol::idempotency::IdempotencyError>
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::check_replay_admission(&self, &str, &str) -> core::result::Result<(), bmcp_protocol::idempotency::IdempotencyError>
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::identity(&self) -> &bmcp_protocol::idempotency::HIdempotencyIdentity
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::issuer_authority_id(&self) -> &str
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::issuer_key_id(&self) -> &str
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::message_type(&self) -> &str
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::parse_strict(&[u8]) -> core::result::Result<Self, bmcp_protocol::idempotency::IdempotencyError>
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::receipt_id(&self) -> &str
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::request_digest_sha256(&self) -> &str
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::schema_id(&self) -> &str
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::schema_version(&self) -> &str
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::signature_b64u(&self) -> &str
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::tombstone_expires_at_utc(&self) -> &str
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::verify_signature(&self, &dyn bmcp_protocol::auth::EnvelopeSignatureVerifier) -> core::result::Result<(), bmcp_protocol::idempotency::IdempotencyError>
+impl core::clone::Clone for bmcp_protocol::idempotency::HIdempotencyReceipt
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::idempotency::HIdempotencyReceipt
+impl core::cmp::PartialEq for bmcp_protocol::idempotency::HIdempotencyReceipt
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::idempotency::HIdempotencyReceipt
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::idempotency::HIdempotencyReceipt
+impl core::marker::Forget for bmcp_protocol::idempotency::HIdempotencyReceipt
+impl core::marker::Freeze for bmcp_protocol::idempotency::HIdempotencyReceipt
+impl core::marker::Move for bmcp_protocol::idempotency::HIdempotencyReceipt
+impl core::marker::Send for bmcp_protocol::idempotency::HIdempotencyReceipt
+impl core::marker::Sync for bmcp_protocol::idempotency::HIdempotencyReceipt
+impl core::marker::Unpin for bmcp_protocol::idempotency::HIdempotencyReceipt
+impl core::marker::UnsafeUnpin for bmcp_protocol::idempotency::HIdempotencyReceipt
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::idempotency::HIdempotencyReceipt
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::idempotency::HIdempotencyReceipt
+impl<T, U> core::convert::Into<U> for bmcp_protocol::idempotency::HIdempotencyReceipt where U: core::convert::From<T>
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::idempotency::HIdempotencyReceipt where U: core::convert::Into<T>
+pub type bmcp_protocol::idempotency::HIdempotencyReceipt::Error = never
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::idempotency::HIdempotencyReceipt where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::idempotency::HIdempotencyReceipt::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::idempotency::HIdempotencyReceipt where T: core::clone::Clone
+pub type bmcp_protocol::idempotency::HIdempotencyReceipt::Owned = T
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::clone_into(&self, &mut T)
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::idempotency::HIdempotencyReceipt where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::idempotency::HIdempotencyReceipt where T: ?core::marker::Sized
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::idempotency::HIdempotencyReceipt where T: ?core::marker::Sized
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::idempotency::HIdempotencyReceipt where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::idempotency::HIdempotencyReceipt::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::idempotency::HIdempotencyReceipt
+pub fn bmcp_protocol::idempotency::HIdempotencyReceipt::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::idempotency::HIdempotencyReceipt
+pub type bmcp_protocol::idempotency::HIdempotencyReceipt::Output = T
+pub const bmcp_protocol::idempotency::IDEMPOTENCY_PAYLOAD_CONFLICT_CODE: &str
+pub fn bmcp_protocol::idempotency::is_valid_idempotency_key(&str) -> bool
+pub mod bmcp_protocol::jcs
+pub enum bmcp_protocol::jcs::JcsError
+pub bmcp_protocol::jcs::JcsError::NonFiniteNumber
+pub bmcp_protocol::jcs::JcsError::SerializationFailed(alloc::string::String)
+impl core::clone::Clone for bmcp_protocol::jcs::JcsError
+pub fn bmcp_protocol::jcs::JcsError::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::jcs::JcsError
+impl core::cmp::PartialEq for bmcp_protocol::jcs::JcsError
+pub fn bmcp_protocol::jcs::JcsError::eq(&self, &Self) -> bool
+impl core::error::Error for bmcp_protocol::jcs::JcsError
+impl core::fmt::Debug for bmcp_protocol::jcs::JcsError
+pub fn bmcp_protocol::jcs::JcsError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for bmcp_protocol::jcs::JcsError
+pub fn bmcp_protocol::jcs::JcsError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::jcs::JcsError
+impl core::marker::Forget for bmcp_protocol::jcs::JcsError
+impl core::marker::Freeze for bmcp_protocol::jcs::JcsError
+impl core::marker::Move for bmcp_protocol::jcs::JcsError
+impl core::marker::Send for bmcp_protocol::jcs::JcsError
+impl core::marker::Sync for bmcp_protocol::jcs::JcsError
+impl core::marker::Unpin for bmcp_protocol::jcs::JcsError
+impl core::marker::UnsafeUnpin for bmcp_protocol::jcs::JcsError
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::jcs::JcsError
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::jcs::JcsError
+impl<T, U> core::convert::Into<U> for bmcp_protocol::jcs::JcsError where U: core::convert::From<T>
+pub fn bmcp_protocol::jcs::JcsError::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::jcs::JcsError where U: core::convert::Into<T>
+pub type bmcp_protocol::jcs::JcsError::Error = never
+pub fn bmcp_protocol::jcs::JcsError::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::jcs::JcsError where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::jcs::JcsError::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::jcs::JcsError::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::jcs::JcsError where T: core::clone::Clone
+pub type bmcp_protocol::jcs::JcsError::Owned = T
+pub fn bmcp_protocol::jcs::JcsError::clone_into(&self, &mut T)
+pub fn bmcp_protocol::jcs::JcsError::to_owned(&self) -> T
+impl<T> alloc::string::ToString for bmcp_protocol::jcs::JcsError where T: core::fmt::Display + ?core::marker::Sized
+pub fn bmcp_protocol::jcs::JcsError::to_string(&self) -> alloc::string::String
+impl<T> core::any::Any for bmcp_protocol::jcs::JcsError where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::jcs::JcsError::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::jcs::JcsError where T: ?core::marker::Sized
+pub fn bmcp_protocol::jcs::JcsError::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::jcs::JcsError where T: ?core::marker::Sized
+pub fn bmcp_protocol::jcs::JcsError::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::jcs::JcsError where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::jcs::JcsError::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::jcs::JcsError
+pub fn bmcp_protocol::jcs::JcsError::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::jcs::JcsError
+pub type bmcp_protocol::jcs::JcsError::Output = T
+pub fn bmcp_protocol::jcs::canonical_sha256_hex(&serde_json::value::Value) -> core::result::Result<alloc::string::String, bmcp_protocol::jcs::JcsError>
+pub fn bmcp_protocol::jcs::cmp_utf16(&str, &str) -> core::cmp::Ordering
+pub fn bmcp_protocol::jcs::sha256_hex(&[u8]) -> alloc::string::String
+pub fn bmcp_protocol::jcs::to_canonical_string(&serde_json::value::Value) -> core::result::Result<alloc::string::String, bmcp_protocol::jcs::JcsError>
+pub fn bmcp_protocol::jcs::to_canonical_vec(&serde_json::value::Value) -> core::result::Result<alloc::vec::Vec<u8>, bmcp_protocol::jcs::JcsError>
+pub fn bmcp_protocol::jcs::write_es6_f64(f64, &mut alloc::string::String) -> core::result::Result<(), bmcp_protocol::jcs::JcsError>
 pub mod bmcp_protocol::owner_admission_entry
 pub enum bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::CounterExceedsI64Max(&'static str)
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::EntryDigestMismatch
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::EntryDigestMismatch::declared: alloc::string::String
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::EntryDigestMismatch::recomputed: alloc::string::String
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::FieldTooLong
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::FieldTooLong::field: &'static str
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::FieldTooLong::len: usize
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::FieldTooLong::max: usize
 pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::InvalidField(&'static str)
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::InvalidJson(bmcp_protocol::strict_json::StrictJsonError)
 pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::MissingField(&'static str)
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::PayloadDigestMismatch
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::PayloadDigestMismatch::declared: alloc::string::String
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::PayloadDigestMismatch::recomputed: alloc::string::String
 pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::RegistrationFieldsConflict
 pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::RootNotObject
+pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::SignatureVerificationFailed(bmcp_protocol::auth::AuthVerificationError)
 pub bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::UnknownField(alloc::string::String)
 impl core::clone::Clone for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
 pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::clone(&self) -> Self
 impl core::cmp::Eq for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
 impl core::cmp::PartialEq for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
 pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::eq(&self, &Self) -> bool
+impl core::error::Error for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
 impl core::fmt::Debug for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
 pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
 impl core::marker::Forget for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
@@ -394,6 +1243,8 @@ impl<T> alloc::borrow::ToOwned for bmcp_protocol::owner_admission_entry::OwnerAd
 pub type bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::Owned = T
 pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::clone_into(&self, &mut T)
 pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::to_owned(&self) -> T
+impl<T> alloc::string::ToString for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError where T: core::fmt::Display + ?core::marker::Sized
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::to_string(&self) -> alloc::string::String
 impl<T> core::any::Any for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError where T: 'static + ?core::marker::Sized
 pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::type_id(&self) -> core::any::TypeId
 impl<T> core::borrow::Borrow<T> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError where T: ?core::marker::Sized
@@ -406,9 +1257,126 @@ impl<T> core::convert::From<T> for bmcp_protocol::owner_admission_entry::OwnerAd
 pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::from(T) -> T
 impl<T> typenum::type_operators::Same for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError
 pub type bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError::Output = T
+pub struct bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+impl bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::admission_ref(&self) -> &str
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::coc_registration_state(&self) -> &str
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::effect_boundary(&self) -> &str
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::entry_digest(&self) -> &str
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::envelope(&self) -> &bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::message_id(&self) -> &str
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::owner_kind(&self) -> &str
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::sequence(&self) -> u64
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::terminal_state(&self) -> &str
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::verify_signature(&self, &dyn bmcp_protocol::auth::EnvelopeSignatureVerifier) -> core::result::Result<(), bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError>
+impl core::clone::Clone for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+impl core::cmp::PartialEq for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+impl core::marker::Forget for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+impl core::marker::Freeze for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+impl core::marker::Move for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+impl core::marker::Send for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+impl core::marker::Sync for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+impl core::marker::Unpin for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+impl core::marker::UnsafeUnpin for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+impl<T, U> core::convert::Into<U> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry where U: core::convert::From<T>
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry where U: core::convert::Into<T>
+pub type bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::Error = never
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry where T: core::clone::Clone
+pub type bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::Owned = T
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::clone_into(&self, &mut T)
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry where T: ?core::marker::Sized
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry where T: ?core::marker::Sized
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry
+pub type bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry::Output = T
+pub struct bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+impl bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::audience_ref(&self) -> &str
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::issuer_ref(&self) -> &str
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::key_ref(&self) -> &str
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::key_version(&self) -> u64
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::owner_authority_ref(&self) -> &str
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::payload_digest(&self) -> &str
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::purpose(&self) -> &str
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::signature_ref(&self) -> &str
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::subject_ref(&self) -> &str
+impl core::clone::Clone for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+impl core::cmp::PartialEq for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::eq(&self, &Self) -> bool
+impl core::fmt::Debug for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+impl core::marker::Forget for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+impl core::marker::Freeze for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+impl core::marker::Move for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+impl core::marker::Send for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+impl core::marker::Sync for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+impl core::marker::Unpin for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+impl core::marker::UnsafeUnpin for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+impl<T, U> core::convert::Into<U> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope where U: core::convert::From<T>
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope where U: core::convert::Into<T>
+pub type bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::Error = never
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope where T: core::clone::Clone
+pub type bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::Owned = T
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::clone_into(&self, &mut T)
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope where T: ?core::marker::Sized
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope where T: ?core::marker::Sized
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+pub fn bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope
+pub type bmcp_protocol::owner_admission_entry::OwnerAdmissionEnvelope::Output = T
+pub const bmcp_protocol::owner_admission_entry::MAX_COUNTER_VALUE: u64
+pub const bmcp_protocol::owner_admission_entry::MAX_NOT_REGISTERED_REASON_LEN: usize
+pub const bmcp_protocol::owner_admission_entry::MAX_PURPOSE_LEN: usize
+pub fn bmcp_protocol::owner_admission_entry::compute_entry_digest(&serde_json::map::Map<alloc::string::String, serde_json::value::Value>) -> core::result::Result<alloc::string::String, bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError>
+pub fn bmcp_protocol::owner_admission_entry::compute_payload_canonical(&serde_json::map::Map<alloc::string::String, serde_json::value::Value>) -> core::result::Result<(alloc::vec::Vec<u8>, alloc::string::String), bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError>
+pub fn bmcp_protocol::owner_admission_entry::parse_and_validate(&[u8]) -> core::result::Result<bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry, bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError>
 pub fn bmcp_protocol::owner_admission_entry::validate_owner_admission_entry(&serde_json::value::Value) -> core::result::Result<(), bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError>
 pub mod bmcp_protocol::storage_receipt
 pub struct bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+impl bmcp_protocol::storage_receipt::PreparedParticipantReceipt
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::declared_payload_digest(&self) -> &str
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::key_id(&self) -> &str
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::owner_authority_ref(&self) -> &str
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::payload_json_value(&self) -> serde_json::value::Value
+pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::signature(&self) -> &str
 impl core::clone::Clone for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
 pub fn bmcp_protocol::storage_receipt::PreparedParticipantReceipt::clone(&self) -> Self
 impl core::cmp::Eq for bmcp_protocol::storage_receipt::PreparedParticipantReceipt
@@ -536,6 +1504,7 @@ impl<T> typenum::type_operators::Same for bmcp_protocol::storage_receipt::Signat
 pub type bmcp_protocol::storage_receipt::SignatureEnvelope::Output = T
 pub mod bmcp_protocol::strict_json
 pub enum bmcp_protocol::strict_json::StrictJsonError
+pub bmcp_protocol::strict_json::StrictJsonError::ArrayLimitExceeded
 pub bmcp_protocol::strict_json::StrictJsonError::DepthExceeded
 pub bmcp_protocol::strict_json::StrictJsonError::DuplicateKey
 pub bmcp_protocol::strict_json::StrictJsonError::DuplicateKey::key: alloc::string::String
@@ -544,6 +1513,9 @@ pub bmcp_protocol::strict_json::StrictJsonError::InvalidEscape
 pub bmcp_protocol::strict_json::StrictJsonError::InvalidLiteral
 pub bmcp_protocol::strict_json::StrictJsonError::InvalidNumber
 pub bmcp_protocol::strict_json::StrictJsonError::InvalidUtf8
+pub bmcp_protocol::strict_json::StrictJsonError::KeyLimitExceeded
+pub bmcp_protocol::strict_json::StrictJsonError::PayloadTooLarge
+pub bmcp_protocol::strict_json::StrictJsonError::StringTooLong
 pub bmcp_protocol::strict_json::StrictJsonError::TrailingCharacters
 pub bmcp_protocol::strict_json::StrictJsonError::UnexpectedEof
 impl core::clone::Clone for bmcp_protocol::strict_json::StrictJsonError
@@ -587,7 +1559,58 @@ impl<T> core::convert::From<T> for bmcp_protocol::strict_json::StrictJsonError
 pub fn bmcp_protocol::strict_json::StrictJsonError::from(T) -> T
 impl<T> typenum::type_operators::Same for bmcp_protocol::strict_json::StrictJsonError
 pub type bmcp_protocol::strict_json::StrictJsonError::Output = T
+pub struct bmcp_protocol::strict_json::ParseLimits
+pub bmcp_protocol::strict_json::ParseLimits::max_array: usize
+pub bmcp_protocol::strict_json::ParseLimits::max_bytes: usize
+pub bmcp_protocol::strict_json::ParseLimits::max_depth: usize
+pub bmcp_protocol::strict_json::ParseLimits::max_keys: usize
+pub bmcp_protocol::strict_json::ParseLimits::max_str: usize
+impl core::clone::Clone for bmcp_protocol::strict_json::ParseLimits
+pub fn bmcp_protocol::strict_json::ParseLimits::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_protocol::strict_json::ParseLimits
+impl core::cmp::PartialEq for bmcp_protocol::strict_json::ParseLimits
+pub fn bmcp_protocol::strict_json::ParseLimits::eq(&self, &Self) -> bool
+impl core::default::Default for bmcp_protocol::strict_json::ParseLimits
+pub fn bmcp_protocol::strict_json::ParseLimits::default() -> Self
+impl core::fmt::Debug for bmcp_protocol::strict_json::ParseLimits
+pub fn bmcp_protocol::strict_json::ParseLimits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_protocol::strict_json::ParseLimits
+impl core::marker::StructuralPartialEq for bmcp_protocol::strict_json::ParseLimits
+impl core::marker::Forget for bmcp_protocol::strict_json::ParseLimits
+impl core::marker::Freeze for bmcp_protocol::strict_json::ParseLimits
+impl core::marker::Move for bmcp_protocol::strict_json::ParseLimits
+impl core::marker::Send for bmcp_protocol::strict_json::ParseLimits
+impl core::marker::Sync for bmcp_protocol::strict_json::ParseLimits
+impl core::marker::Unpin for bmcp_protocol::strict_json::ParseLimits
+impl core::marker::UnsafeUnpin for bmcp_protocol::strict_json::ParseLimits
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_protocol::strict_json::ParseLimits
+impl core::panic::unwind_safe::UnwindSafe for bmcp_protocol::strict_json::ParseLimits
+impl<T, U> core::convert::Into<U> for bmcp_protocol::strict_json::ParseLimits where U: core::convert::From<T>
+pub fn bmcp_protocol::strict_json::ParseLimits::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_protocol::strict_json::ParseLimits where U: core::convert::Into<T>
+pub type bmcp_protocol::strict_json::ParseLimits::Error = never
+pub fn bmcp_protocol::strict_json::ParseLimits::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_protocol::strict_json::ParseLimits where U: core::convert::TryFrom<T>
+pub type bmcp_protocol::strict_json::ParseLimits::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_protocol::strict_json::ParseLimits::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_protocol::strict_json::ParseLimits where T: core::clone::Clone
+pub type bmcp_protocol::strict_json::ParseLimits::Owned = T
+pub fn bmcp_protocol::strict_json::ParseLimits::clone_into(&self, &mut T)
+pub fn bmcp_protocol::strict_json::ParseLimits::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_protocol::strict_json::ParseLimits where T: 'static + ?core::marker::Sized
+pub fn bmcp_protocol::strict_json::ParseLimits::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_protocol::strict_json::ParseLimits where T: ?core::marker::Sized
+pub fn bmcp_protocol::strict_json::ParseLimits::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_protocol::strict_json::ParseLimits where T: ?core::marker::Sized
+pub fn bmcp_protocol::strict_json::ParseLimits::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_protocol::strict_json::ParseLimits where T: core::clone::Clone
+pub unsafe fn bmcp_protocol::strict_json::ParseLimits::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_protocol::strict_json::ParseLimits
+pub fn bmcp_protocol::strict_json::ParseLimits::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_protocol::strict_json::ParseLimits
+pub type bmcp_protocol::strict_json::ParseLimits::Output = T
 pub fn bmcp_protocol::strict_json::parse_strict(&[u8]) -> core::result::Result<serde_json::value::Value, bmcp_protocol::strict_json::StrictJsonError>
+pub fn bmcp_protocol::strict_json::parse_strict_with_limits(&[u8], bmcp_protocol::strict_json::ParseLimits) -> core::result::Result<serde_json::value::Value, bmcp_protocol::strict_json::StrictJsonError>
 pub mod bmcp_protocol::unified_1_2_17
 pub mod bmcp_protocol::unified_1_2_17::specs
 pub enum bmcp_protocol::unified_1_2_17::specs::AdditionalProperties
@@ -983,6 +2006,7 @@ pub fn bmcp_protocol::unified_1_2_17::specs::SchemaNode::from(T) -> T
 impl<T> typenum::type_operators::Same for bmcp_protocol::unified_1_2_17::specs::SchemaNode
 pub type bmcp_protocol::unified_1_2_17::specs::SchemaNode::Output = T
 pub const bmcp_protocol::unified_1_2_17::specs::SCHEMA_JSON: &str
+pub const bmcp_protocol::unified_1_2_17::specs::SOURCE_SCHEMA_SHA256: &str
 pub static bmcp_protocol::unified_1_2_17::specs::BRANCHES: &[bmcp_protocol::unified_1_2_17::specs::BranchSpec]
 pub static bmcp_protocol::unified_1_2_17::specs::DEF_COCPARTICIPANTMEMBER: bmcp_protocol::unified_1_2_17::specs::SchemaNode
 pub static bmcp_protocol::unified_1_2_17::specs::DEF_COMMONENVELOPE: bmcp_protocol::unified_1_2_17::specs::SchemaNode
@@ -1574,14 +2598,17 @@ pub fn bmcp_protocol::unified_1_2_17::Unified1217Error::from(T) -> T
 impl<T> typenum::type_operators::Same for bmcp_protocol::unified_1_2_17::Unified1217Error
 pub type bmcp_protocol::unified_1_2_17::Unified1217Error::Output = T
 pub struct bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
-pub bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::attempt_high_water: alloc::string::String
-pub bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::barrier_generation: alloc::string::String
-pub bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::barrier_root: alloc::string::String
-pub bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::dependency_closure_cursor: alloc::string::String
-pub bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::dependency_closure_root: alloc::string::String
-pub bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::forget_fence_generation_high_water: alloc::string::String
-pub bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::producer_registration_high_water: alloc::string::String
-pub bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::work_item_high_water: alloc::string::String
+impl bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::attempt_high_water(&self) -> &str
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::barrier_generation(&self) -> &str
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::barrier_root(&self) -> &str
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::dependency_closure_cursor(&self) -> &str
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::dependency_closure_root(&self) -> &str
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::forget_fence_generation_high_water(&self) -> &str
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::parse_strict(&[u8]) -> core::result::Result<Self, bmcp_protocol::unified_1_2_17::Unified1217Error>
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::producer_registration_high_water(&self) -> &str
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::try_from_value(&serde_json::value::Value) -> core::result::Result<Self, bmcp_protocol::unified_1_2_17::Unified1217Error>
+pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::work_item_high_water(&self) -> &str
 impl core::clone::Clone for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
 pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::clone(&self) -> Self
 impl core::cmp::Eq for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
@@ -1592,8 +2619,6 @@ pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::fmt(&self, &mut 
 impl core::marker::StructuralPartialEq for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
 impl serde_core::ser::Serialize for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
 pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
-pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
 impl core::marker::Forget for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
 impl core::marker::Freeze for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
 impl core::marker::Move for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
@@ -1625,12 +2650,12 @@ impl<T> core::clone::CloneToUninit for bmcp_protocol::unified_1_2_17::OwnerSpeci
 pub unsafe fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::clone_to_uninit(&self, *mut u8)
 impl<T> core::convert::From<T> for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
 pub fn bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::from(T) -> T
-impl<T> serde_core::de::DeserializeOwned for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD where T: for<'de> serde_core::de::Deserialize<'de>
 impl<T> typenum::type_operators::Same for bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD
 pub type bmcp_protocol::unified_1_2_17::OwnerSpecificHighWatersD::Output = T
 pub struct bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
-pub bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::branch: &'static bmcp_protocol::unified_1_2_17::specs::BranchSpec
-pub bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::value: serde_json::value::Value
+impl bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
+pub const fn bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::branch(&self) -> &'static bmcp_protocol::unified_1_2_17::specs::BranchSpec
+pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::value(&self) -> &serde_json::value::Value
 impl core::clone::Clone for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
 pub fn bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage::clone(&self) -> Self
 impl core::cmp::Eq for bmcp_protocol::unified_1_2_17::Unified1217ValidatedMessage
@@ -1807,13 +2832,17 @@ impl<T> core::convert::From<T> for bmcp_protocol::validate::EvidenceError
 pub fn bmcp_protocol::validate::EvidenceError::from(T) -> T
 impl<T> typenum::type_operators::Same for bmcp_protocol::validate::EvidenceError
 pub type bmcp_protocol::validate::EvidenceError::Output = T
+pub fn bmcp_protocol::validate::compare_rfc3339_utc(&str, &str) -> core::option::Option<core::cmp::Ordering>
+pub fn bmcp_protocol::validate::is_rfc3339_datetime_compat(&str) -> bool
 pub enum bmcp_protocol::DispatchError
 pub bmcp_protocol::DispatchError::InvalidEvidence(bmcp_protocol::validate::EvidenceError)
 pub bmcp_protocol::DispatchError::InvalidJson(bmcp_protocol::strict_json::StrictJsonError)
+pub bmcp_protocol::DispatchError::InvalidOwnerAdmissionEntry(bmcp_protocol::owner_admission_entry::OwnerAdmissionEntryError)
 pub bmcp_protocol::DispatchError::InvalidStorageReceipt(bmcp_protocol::validate::EvidenceError)
 pub bmcp_protocol::DispatchError::InvalidUnified1217(bmcp_protocol::unified_1_2_17::Unified1217Error)
 pub bmcp_protocol::DispatchError::MessageTypeNotString
 pub bmcp_protocol::DispatchError::MissingMessageType
+pub bmcp_protocol::DispatchError::RetiredLegacyAlias(&'static str)
 pub bmcp_protocol::DispatchError::RootNotObject
 pub bmcp_protocol::DispatchError::UnknownMessageType(alloc::string::String)
 impl core::clone::Clone for bmcp_protocol::DispatchError
@@ -1868,6 +2897,7 @@ pub bmcp_protocol::DispatchMessage::Jf10ITerminalDecisionObservedStructurallyUnv
 pub bmcp_protocol::DispatchMessage::Jf10PrepareIntentRegisteredStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
 pub bmcp_protocol::DispatchMessage::Jf10PreparedParticipantRegisteredStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
 pub bmcp_protocol::DispatchMessage::Jf10StorageParticipantResolvedStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
+pub bmcp_protocol::DispatchMessage::OwnerAdmissionEntry(alloc::boxed::Box<bmcp_protocol::owner_admission_entry::OwnerAdmissionEntry>)
 pub bmcp_protocol::DispatchMessage::OwnerAdmissionEntryStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
 pub bmcp_protocol::DispatchMessage::OwnerAdmissionSnapshotAttestationStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
 pub bmcp_protocol::DispatchMessage::OwnerGateReleaseAttestationStructurallyUnvalidated(bmcp_protocol::StructurallyUnvalidatedMessage)
@@ -1928,6 +2958,7 @@ impl<T> typenum::type_operators::Same for bmcp_protocol::DispatchMessage
 pub type bmcp_protocol::DispatchMessage::Output = T
 pub enum bmcp_protocol::DispatchValidationState
 pub bmcp_protocol::DispatchValidationState::RootDiscriminatorOnly
+pub bmcp_protocol::DispatchValidationState::SchemaValidatedUnverified
 pub bmcp_protocol::DispatchValidationState::SemanticallyValidated
 pub bmcp_protocol::DispatchValidationState::StructurallyParsed
 impl core::clone::Clone for bmcp_protocol::DispatchValidationState
@@ -1973,8 +3004,9 @@ pub fn bmcp_protocol::DispatchValidationState::from(T) -> T
 impl<T> typenum::type_operators::Same for bmcp_protocol::DispatchValidationState
 pub type bmcp_protocol::DispatchValidationState::Output = T
 pub struct bmcp_protocol::StructurallyUnvalidatedMessage
-pub bmcp_protocol::StructurallyUnvalidatedMessage::message_type: &'static str
-pub bmcp_protocol::StructurallyUnvalidatedMessage::value: serde_json::value::Value
+impl bmcp_protocol::StructurallyUnvalidatedMessage
+pub fn bmcp_protocol::StructurallyUnvalidatedMessage::message_type(&self) -> &'static str
+pub fn bmcp_protocol::StructurallyUnvalidatedMessage::value(&self) -> &serde_json::value::Value
 impl core::clone::Clone for bmcp_protocol::StructurallyUnvalidatedMessage
 pub fn bmcp_protocol::StructurallyUnvalidatedMessage::clone(&self) -> Self
 impl core::cmp::Eq for bmcp_protocol::StructurallyUnvalidatedMessage

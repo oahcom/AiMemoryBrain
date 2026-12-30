@@ -619,8 +619,8 @@ impl SqliteMemoryStorage {
             // Creation cannot point at a version that this operation does not persist.
             return Err(StorageError::InvalidReference);
         }
-        Self::scope_allowed(&Self::encode(&memory.scope_refs)?, scope)?;
         let scope_json = Self::encode(&memory.scope_refs)?;
+        Self::scope_allowed(&scope_json, scope)?;
         let memory_json = Self::encode(&memory)?;
         if Self::is_fenced(tx.connection(), "Memory", memory.memory_id.as_str())? {
             return Err(StorageError::Forgotten);

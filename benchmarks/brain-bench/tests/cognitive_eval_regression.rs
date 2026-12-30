@@ -1,4 +1,7 @@
-use brain_bench::cognitive_eval::run_cognitive_eval_suite;
+#[path = "../benches/cognitive_eval_harness.rs"]
+mod cognitive_eval_harness;
+
+use cognitive_eval_harness::run_cognitive_eval_suite;
 use memory_context::EVAL_SNAPSHOT_JCS_DOMAIN;
 
 #[test]

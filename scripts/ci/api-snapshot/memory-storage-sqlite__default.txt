@@ -963,6 +963,7 @@ pub fn memory_storage_sqlite::fts5::Fts5PartitionAuthority::from(T) -> T
 impl<T> typenum::type_operators::Same for memory_storage_sqlite::fts5::Fts5PartitionAuthority
 pub type memory_storage_sqlite::fts5::Fts5PartitionAuthority::Output = T
 pub struct memory_storage_sqlite::fts5::Fts5SearchHit
+pub memory_storage_sqlite::fts5::Fts5SearchHit::bm25_score: f64
 pub memory_storage_sqlite::fts5::Fts5SearchHit::content_text: alloc::string::String
 pub memory_storage_sqlite::fts5::Fts5SearchHit::memory_id: alloc::string::String
 pub memory_storage_sqlite::fts5::Fts5SearchHit::version_id: alloc::string::String
@@ -1087,9 +1088,11 @@ impl<T> typenum::type_operators::Same for memory_storage_sqlite::fts5::Fts5Searc
 pub type memory_storage_sqlite::fts5::Fts5SearchResponse::Output = T
 pub fn memory_storage_sqlite::fts5::advance_fts5_watermark_in_tx(&mut memory_storage_sqlite::uow::ActiveWriteTx<'_>, &memory_storage::watermark::IndexWatermark) -> core::result::Result<(), memory_storage::StorageError>
 pub fn memory_storage_sqlite::fts5::advance_fts5_watermark_with_authority_in_tx(&mut memory_storage_sqlite::uow::ActiveWriteTx<'_>, &memory_storage::watermark::IndexWatermark, core::option::Option<&memory_storage::watermark::IndexAuthoritySnapshot>) -> core::result::Result<(), memory_storage::StorageError>
+pub fn memory_storage_sqlite::fts5::compile_fts5_match_query(&str) -> core::result::Result<alloc::string::String, memory_storage::StorageError>
 pub fn memory_storage_sqlite::fts5::erase_and_reindex_in_tx(&mut memory_storage_sqlite::uow::ActiveWriteTx<'_>, &dyn memory_storage_sqlite::authority::DAuthorityPort, &[memory_domain::OpaqueId]) -> core::result::Result<usize, memory_storage::StorageError>
 pub fn memory_storage_sqlite::fts5::rebuild_fts5_index_in_tx(&mut memory_storage_sqlite::uow::ActiveWriteTx<'_>, &dyn memory_storage_sqlite::authority::DAuthorityPort, &str, i64, i64) -> core::result::Result<(), memory_storage::StorageError>
 pub fn memory_storage_sqlite::fts5::rebuild_fts5_index_with_authority_in_tx(&mut memory_storage_sqlite::uow::ActiveWriteTx<'_>, &dyn memory_storage_sqlite::authority::DAuthorityPort, &str, i64, i64, core::option::Option<&memory_storage::watermark::IndexAuthoritySnapshot>) -> core::result::Result<(), memory_storage::StorageError>
+pub fn memory_storage_sqlite::fts5::upsert_fts5_entry_for_partition_in_tx(&mut memory_storage_sqlite::uow::ActiveWriteTx<'_>, &dyn memory_storage_sqlite::authority::DAuthorityPort, &str, &str, &str, &str, &[memory_domain::ScopeRef]) -> core::result::Result<(), memory_storage::StorageError>
 pub fn memory_storage_sqlite::fts5::upsert_fts5_entry_in_tx(&mut memory_storage_sqlite::uow::ActiveWriteTx<'_>, &dyn memory_storage_sqlite::authority::DAuthorityPort, &str, &str, &str, &[memory_domain::ScopeRef]) -> core::result::Result<(), memory_storage::StorageError>
 pub mod memory_storage_sqlite::identity_authority
 pub enum memory_storage_sqlite::identity_authority::AuthorityLookupError
@@ -1188,6 +1191,53 @@ impl<T> core::convert::From<T> for memory_storage_sqlite::identity_authority::Id
 pub fn memory_storage_sqlite::identity_authority::IdentityStatus::from(T) -> T
 impl<T> typenum::type_operators::Same for memory_storage_sqlite::identity_authority::IdentityStatus
 pub type memory_storage_sqlite::identity_authority::IdentityStatus::Output = T
+pub enum memory_storage_sqlite::identity_authority::ScopeRequirement
+pub memory_storage_sqlite::identity_authority::ScopeRequirement::AllOf
+pub memory_storage_sqlite::identity_authority::ScopeRequirement::AnyOf
+impl core::clone::Clone for memory_storage_sqlite::identity_authority::ScopeRequirement
+pub fn memory_storage_sqlite::identity_authority::ScopeRequirement::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage_sqlite::identity_authority::ScopeRequirement
+impl core::cmp::PartialEq for memory_storage_sqlite::identity_authority::ScopeRequirement
+pub fn memory_storage_sqlite::identity_authority::ScopeRequirement::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_storage_sqlite::identity_authority::ScopeRequirement
+pub fn memory_storage_sqlite::identity_authority::ScopeRequirement::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for memory_storage_sqlite::identity_authority::ScopeRequirement
+impl core::marker::StructuralPartialEq for memory_storage_sqlite::identity_authority::ScopeRequirement
+impl core::marker::Forget for memory_storage_sqlite::identity_authority::ScopeRequirement
+impl core::marker::Freeze for memory_storage_sqlite::identity_authority::ScopeRequirement
+impl core::marker::Move for memory_storage_sqlite::identity_authority::ScopeRequirement
+impl core::marker::Send for memory_storage_sqlite::identity_authority::ScopeRequirement
+impl core::marker::Sync for memory_storage_sqlite::identity_authority::ScopeRequirement
+impl core::marker::Unpin for memory_storage_sqlite::identity_authority::ScopeRequirement
+impl core::marker::UnsafeUnpin for memory_storage_sqlite::identity_authority::ScopeRequirement
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage_sqlite::identity_authority::ScopeRequirement
+impl core::panic::unwind_safe::UnwindSafe for memory_storage_sqlite::identity_authority::ScopeRequirement
+impl<Q, K> hashbrown::Equivalent<K> for memory_storage_sqlite::identity_authority::ScopeRequirement where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn memory_storage_sqlite::identity_authority::ScopeRequirement::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for memory_storage_sqlite::identity_authority::ScopeRequirement where U: core::convert::From<T>
+pub fn memory_storage_sqlite::identity_authority::ScopeRequirement::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage_sqlite::identity_authority::ScopeRequirement where U: core::convert::Into<T>
+pub type memory_storage_sqlite::identity_authority::ScopeRequirement::Error = never
+pub fn memory_storage_sqlite::identity_authority::ScopeRequirement::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage_sqlite::identity_authority::ScopeRequirement where U: core::convert::TryFrom<T>
+pub type memory_storage_sqlite::identity_authority::ScopeRequirement::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage_sqlite::identity_authority::ScopeRequirement::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage_sqlite::identity_authority::ScopeRequirement where T: core::clone::Clone
+pub type memory_storage_sqlite::identity_authority::ScopeRequirement::Owned = T
+pub fn memory_storage_sqlite::identity_authority::ScopeRequirement::clone_into(&self, &mut T)
+pub fn memory_storage_sqlite::identity_authority::ScopeRequirement::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage_sqlite::identity_authority::ScopeRequirement where T: 'static + ?core::marker::Sized
+pub fn memory_storage_sqlite::identity_authority::ScopeRequirement::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage_sqlite::identity_authority::ScopeRequirement where T: ?core::marker::Sized
+pub fn memory_storage_sqlite::identity_authority::ScopeRequirement::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage_sqlite::identity_authority::ScopeRequirement where T: ?core::marker::Sized
+pub fn memory_storage_sqlite::identity_authority::ScopeRequirement::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage_sqlite::identity_authority::ScopeRequirement where T: core::clone::Clone
+pub unsafe fn memory_storage_sqlite::identity_authority::ScopeRequirement::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage_sqlite::identity_authority::ScopeRequirement
+pub fn memory_storage_sqlite::identity_authority::ScopeRequirement::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_storage_sqlite::identity_authority::ScopeRequirement
+pub type memory_storage_sqlite::identity_authority::ScopeRequirement::Output = T
 pub struct memory_storage_sqlite::identity_authority::AuthorizationScopeGrant
 pub memory_storage_sqlite::identity_authority::AuthorizationScopeGrant::scope_id: alloc::string::String
 impl core::clone::Clone for memory_storage_sqlite::identity_authority::AuthorizationScopeGrant
@@ -2045,6 +2095,7 @@ pub type memory_storage_sqlite::recovery_cas::CasRecoveryCoordinator<'a, C, J>::
 pub struct memory_storage_sqlite::recovery_cas::FileCasHwmCarrier
 impl memory_storage_sqlite::recovery_cas::FileCasHwmCarrier
 pub fn memory_storage_sqlite::recovery_cas::FileCasHwmCarrier::new(impl core::convert::AsRef<std::path::Path>) -> Self
+pub fn memory_storage_sqlite::recovery_cas::FileCasHwmCarrier::open_existing(impl core::convert::AsRef<std::path::Path>) -> Self
 impl memory_storage_sqlite::recovery_cas::CasHwmCarrier for memory_storage_sqlite::recovery_cas::FileCasHwmCarrier
 pub fn memory_storage_sqlite::recovery_cas::FileCasHwmCarrier::compare_and_swap(&self, u64, memory_storage_sqlite::recovery_cas::CasHwmRecord) -> core::result::Result<memory_storage_sqlite::recovery_cas::CasHwmRecord, memory_storage_sqlite::recovery_cas::CasRecoveryError>
 pub fn memory_storage_sqlite::recovery_cas::FileCasHwmCarrier::load(&self) -> core::result::Result<memory_storage_sqlite::recovery_cas::CasHwmRecord, memory_storage_sqlite::recovery_cas::CasRecoveryError>
@@ -2670,10 +2721,14 @@ pub struct memory_storage_sqlite::uow::ActiveWriteTx<'conn>
 impl memory_storage_sqlite::uow::ActiveWriteTx<'_>
 pub fn memory_storage_sqlite::uow::ActiveWriteTx<'_>::commit(self) -> core::result::Result<(), memory_storage::StorageError>
 pub fn memory_storage_sqlite::uow::ActiveWriteTx<'_>::commit_verified(self, memory_storage_sqlite::uow::CommitBoundary) -> core::result::Result<(), memory_storage_sqlite::uow::CommitBoundaryError>
+pub fn memory_storage_sqlite::uow::ActiveWriteTx<'_>::commit_version(&mut self, memory_storage::CommitRequest, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage::CommitReceipt, memory_storage::StorageError>
+pub fn memory_storage_sqlite::uow::ActiveWriteTx<'_>::commit_version_with_trust(&mut self, memory_storage::CommitRequest, memory_domain::trust::ContentTrustState, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage::CommitReceipt, memory_storage::StorageError>
+pub fn memory_storage_sqlite::uow::ActiveWriteTx<'_>::create_memory(&mut self, memory_domain::Memory, &[memory_domain::ScopeRef]) -> core::result::Result<(), memory_storage::StorageError>
 pub fn memory_storage_sqlite::uow::ActiveWriteTx<'_>::execute<P: rusqlite::params::Params>(&self, &str, P) -> rusqlite::Result<usize>
 pub fn memory_storage_sqlite::uow::ActiveWriteTx<'_>::last_insert_rowid(&self) -> i64
 pub fn memory_storage_sqlite::uow::ActiveWriteTx<'_>::query_collect<T, P, F>(&self, &str, P, F) -> rusqlite::Result<alloc::vec::Vec<T>> where P: rusqlite::params::Params, F: core::ops::function::FnMut(&rusqlite::row::Row<'_>) -> rusqlite::Result<T>
 pub fn memory_storage_sqlite::uow::ActiveWriteTx<'_>::query_row<T, P, F>(&self, &str, P, F) -> rusqlite::Result<T> where P: rusqlite::params::Params, F: core::ops::function::FnOnce(&rusqlite::row::Row<'_>) -> rusqlite::Result<T>
+pub fn memory_storage_sqlite::uow::ActiveWriteTx<'_>::upsert_fts5_entry(&mut self, &str, &str, &str, &[memory_domain::ScopeRef]) -> core::result::Result<(), memory_storage::StorageError>
 impl core::ops::drop::Drop for memory_storage_sqlite::uow::ActiveWriteTx<'_>
 pub fn memory_storage_sqlite::uow::ActiveWriteTx<'_>::drop(&mut self)
 impl memory_event_store::uow_ports::CanonicalCommitPort<memory_storage_sqlite::uow::ActiveWriteTx<'_>> for memory_storage_sqlite::uow_ports::SqliteCanonicalCommit
@@ -3010,6 +3065,7 @@ pub fn memory_storage_sqlite::vector_index::SqliteVectorIndex::connection(&self)
 pub fn memory_storage_sqlite::vector_index::SqliteVectorIndex::in_memory() -> core::result::Result<Self, memory_storage_sqlite::vector_index::VectorIndexError>
 pub fn memory_storage_sqlite::vector_index::SqliteVectorIndex::load_watermark(&self, &str) -> core::result::Result<core::option::Option<memory_storage_sqlite::vector_index::VectorWatermark>, memory_storage_sqlite::vector_index::VectorIndexError>
 pub fn memory_storage_sqlite::vector_index::SqliteVectorIndex::open(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<Self, memory_storage_sqlite::vector_index::VectorIndexError>
+pub fn memory_storage_sqlite::vector_index::SqliteVectorIndex::partition_embedding_dim(&self, &str) -> core::result::Result<core::option::Option<usize>, memory_storage_sqlite::vector_index::VectorIndexError>
 pub fn memory_storage_sqlite::vector_index::SqliteVectorIndex::search(&self, &memory_storage_sqlite::vector_index::VectorSearchQuery, &dyn memory_storage_sqlite::authority::DAuthorityPort) -> core::result::Result<alloc::vec::Vec<memory_storage_sqlite::vector_index::VectorSearchHit>, memory_storage_sqlite::vector_index::VectorIndexError>
 pub fn memory_storage_sqlite::vector_index::SqliteVectorIndex::set_watermark(&mut memory_storage_sqlite::uow::ActiveWriteTx<'_>, memory_storage_sqlite::vector_index::VectorWatermark) -> core::result::Result<(), memory_storage_sqlite::vector_index::VectorIndexError>
 pub fn memory_storage_sqlite::vector_index::SqliteVectorIndex::upsert_document(&mut memory_storage_sqlite::uow::ActiveWriteTx<'_>, &str, &memory_storage_sqlite::vector_index::VectorDocument, &dyn memory_storage_sqlite::authority::DAuthorityPort) -> core::result::Result<(), memory_storage_sqlite::vector_index::VectorIndexError>
@@ -3245,6 +3301,101 @@ pub fn memory_storage_sqlite::vector_index::VectorWatermark::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_storage_sqlite::vector_index::VectorWatermark where T: for<'de> serde_core::de::Deserialize<'de>
 impl<T> typenum::type_operators::Same for memory_storage_sqlite::vector_index::VectorWatermark
 pub type memory_storage_sqlite::vector_index::VectorWatermark::Output = T
+pub enum memory_storage_sqlite::PreparedRecoveryOutcome
+pub memory_storage_sqlite::PreparedRecoveryOutcome::Aborted
+pub memory_storage_sqlite::PreparedRecoveryOutcome::Committed
+pub memory_storage_sqlite::PreparedRecoveryOutcome::Unknown
+impl core::clone::Clone for memory_storage_sqlite::PreparedRecoveryOutcome
+pub fn memory_storage_sqlite::PreparedRecoveryOutcome::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage_sqlite::PreparedRecoveryOutcome
+impl core::cmp::PartialEq for memory_storage_sqlite::PreparedRecoveryOutcome
+pub fn memory_storage_sqlite::PreparedRecoveryOutcome::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_storage_sqlite::PreparedRecoveryOutcome
+pub fn memory_storage_sqlite::PreparedRecoveryOutcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for memory_storage_sqlite::PreparedRecoveryOutcome
+impl core::marker::StructuralPartialEq for memory_storage_sqlite::PreparedRecoveryOutcome
+impl core::marker::Forget for memory_storage_sqlite::PreparedRecoveryOutcome
+impl core::marker::Freeze for memory_storage_sqlite::PreparedRecoveryOutcome
+impl core::marker::Move for memory_storage_sqlite::PreparedRecoveryOutcome
+impl core::marker::Send for memory_storage_sqlite::PreparedRecoveryOutcome
+impl core::marker::Sync for memory_storage_sqlite::PreparedRecoveryOutcome
+impl core::marker::Unpin for memory_storage_sqlite::PreparedRecoveryOutcome
+impl core::marker::UnsafeUnpin for memory_storage_sqlite::PreparedRecoveryOutcome
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage_sqlite::PreparedRecoveryOutcome
+impl core::panic::unwind_safe::UnwindSafe for memory_storage_sqlite::PreparedRecoveryOutcome
+impl<Q, K> hashbrown::Equivalent<K> for memory_storage_sqlite::PreparedRecoveryOutcome where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn memory_storage_sqlite::PreparedRecoveryOutcome::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for memory_storage_sqlite::PreparedRecoveryOutcome where U: core::convert::From<T>
+pub fn memory_storage_sqlite::PreparedRecoveryOutcome::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage_sqlite::PreparedRecoveryOutcome where U: core::convert::Into<T>
+pub type memory_storage_sqlite::PreparedRecoveryOutcome::Error = never
+pub fn memory_storage_sqlite::PreparedRecoveryOutcome::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage_sqlite::PreparedRecoveryOutcome where U: core::convert::TryFrom<T>
+pub type memory_storage_sqlite::PreparedRecoveryOutcome::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage_sqlite::PreparedRecoveryOutcome::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage_sqlite::PreparedRecoveryOutcome where T: core::clone::Clone
+pub type memory_storage_sqlite::PreparedRecoveryOutcome::Owned = T
+pub fn memory_storage_sqlite::PreparedRecoveryOutcome::clone_into(&self, &mut T)
+pub fn memory_storage_sqlite::PreparedRecoveryOutcome::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage_sqlite::PreparedRecoveryOutcome where T: 'static + ?core::marker::Sized
+pub fn memory_storage_sqlite::PreparedRecoveryOutcome::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage_sqlite::PreparedRecoveryOutcome where T: ?core::marker::Sized
+pub fn memory_storage_sqlite::PreparedRecoveryOutcome::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage_sqlite::PreparedRecoveryOutcome where T: ?core::marker::Sized
+pub fn memory_storage_sqlite::PreparedRecoveryOutcome::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage_sqlite::PreparedRecoveryOutcome where T: core::clone::Clone
+pub unsafe fn memory_storage_sqlite::PreparedRecoveryOutcome::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage_sqlite::PreparedRecoveryOutcome
+pub fn memory_storage_sqlite::PreparedRecoveryOutcome::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_storage_sqlite::PreparedRecoveryOutcome
+pub type memory_storage_sqlite::PreparedRecoveryOutcome::Output = T
+pub enum memory_storage_sqlite::ProjectionExternalDecision
+pub memory_storage_sqlite::ProjectionExternalDecision::DenyOpaque
+pub memory_storage_sqlite::ProjectionExternalDecision::Serve
+impl core::clone::Clone for memory_storage_sqlite::ProjectionExternalDecision
+pub fn memory_storage_sqlite::ProjectionExternalDecision::clone(&self) -> Self
+impl core::cmp::Eq for memory_storage_sqlite::ProjectionExternalDecision
+impl core::cmp::PartialEq for memory_storage_sqlite::ProjectionExternalDecision
+pub fn memory_storage_sqlite::ProjectionExternalDecision::eq(&self, &Self) -> bool
+impl core::fmt::Debug for memory_storage_sqlite::ProjectionExternalDecision
+pub fn memory_storage_sqlite::ProjectionExternalDecision::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for memory_storage_sqlite::ProjectionExternalDecision
+impl core::marker::StructuralPartialEq for memory_storage_sqlite::ProjectionExternalDecision
+impl core::marker::Forget for memory_storage_sqlite::ProjectionExternalDecision
+impl core::marker::Freeze for memory_storage_sqlite::ProjectionExternalDecision
+impl core::marker::Move for memory_storage_sqlite::ProjectionExternalDecision
+impl core::marker::Send for memory_storage_sqlite::ProjectionExternalDecision
+impl core::marker::Sync for memory_storage_sqlite::ProjectionExternalDecision
+impl core::marker::Unpin for memory_storage_sqlite::ProjectionExternalDecision
+impl core::marker::UnsafeUnpin for memory_storage_sqlite::ProjectionExternalDecision
+impl core::panic::unwind_safe::RefUnwindSafe for memory_storage_sqlite::ProjectionExternalDecision
+impl core::panic::unwind_safe::UnwindSafe for memory_storage_sqlite::ProjectionExternalDecision
+impl<Q, K> hashbrown::Equivalent<K> for memory_storage_sqlite::ProjectionExternalDecision where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn memory_storage_sqlite::ProjectionExternalDecision::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for memory_storage_sqlite::ProjectionExternalDecision where U: core::convert::From<T>
+pub fn memory_storage_sqlite::ProjectionExternalDecision::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage_sqlite::ProjectionExternalDecision where U: core::convert::Into<T>
+pub type memory_storage_sqlite::ProjectionExternalDecision::Error = never
+pub fn memory_storage_sqlite::ProjectionExternalDecision::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage_sqlite::ProjectionExternalDecision where U: core::convert::TryFrom<T>
+pub type memory_storage_sqlite::ProjectionExternalDecision::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage_sqlite::ProjectionExternalDecision::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for memory_storage_sqlite::ProjectionExternalDecision where T: core::clone::Clone
+pub type memory_storage_sqlite::ProjectionExternalDecision::Owned = T
+pub fn memory_storage_sqlite::ProjectionExternalDecision::clone_into(&self, &mut T)
+pub fn memory_storage_sqlite::ProjectionExternalDecision::to_owned(&self) -> T
+impl<T> core::any::Any for memory_storage_sqlite::ProjectionExternalDecision where T: 'static + ?core::marker::Sized
+pub fn memory_storage_sqlite::ProjectionExternalDecision::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage_sqlite::ProjectionExternalDecision where T: ?core::marker::Sized
+pub fn memory_storage_sqlite::ProjectionExternalDecision::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage_sqlite::ProjectionExternalDecision where T: ?core::marker::Sized
+pub fn memory_storage_sqlite::ProjectionExternalDecision::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for memory_storage_sqlite::ProjectionExternalDecision where T: core::clone::Clone
+pub unsafe fn memory_storage_sqlite::ProjectionExternalDecision::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for memory_storage_sqlite::ProjectionExternalDecision
+pub fn memory_storage_sqlite::ProjectionExternalDecision::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_storage_sqlite::ProjectionExternalDecision
+pub type memory_storage_sqlite::ProjectionExternalDecision::Output = T
 pub enum memory_storage_sqlite::ProjectionGateReason
 pub memory_storage_sqlite::ProjectionGateReason::Corrupt
 pub memory_storage_sqlite::ProjectionGateReason::Fresh
@@ -3346,6 +3497,7 @@ pub fn memory_storage_sqlite::ProjectionState::from(T) -> T
 impl<T> typenum::type_operators::Same for memory_storage_sqlite::ProjectionState
 pub type memory_storage_sqlite::ProjectionState::Output = T
 pub enum memory_storage_sqlite::ReplicaServingDecision
+pub memory_storage_sqlite::ReplicaServingDecision::DenyForkDetected
 pub memory_storage_sqlite::ReplicaServingDecision::DenyMissingAppliedPosition
 pub memory_storage_sqlite::ReplicaServingDecision::DenyStaleCommitSequence
 pub memory_storage_sqlite::ReplicaServingDecision::DenyStaleCommitSequence::applied: u64
@@ -3740,6 +3892,39 @@ pub fn memory_storage_sqlite::AppliedPosition::from(T) -> T
 impl<T> serde_core::de::DeserializeOwned for memory_storage_sqlite::AppliedPosition where T: for<'de> serde_core::de::Deserialize<'de>
 impl<T> typenum::type_operators::Same for memory_storage_sqlite::AppliedPosition
 pub type memory_storage_sqlite::AppliedPosition::Output = T
+pub struct memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>
+impl<'a> memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>
+pub fn memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>::new(impl core::convert::AsRef<std::path::Path>, &'a memory_storage_sqlite::AnchorAuthKey) -> Self
+impl memory_storage_sqlite::MonotonicAnchorSource for memory_storage_sqlite::AuthenticatedFileAnchorSource<'_>
+pub fn memory_storage_sqlite::AuthenticatedFileAnchorSource<'_>::advance_anchor(&self, &memory_storage_sqlite::AntiRollbackAnchor) -> core::result::Result<(), memory_storage::StorageError>
+pub fn memory_storage_sqlite::AuthenticatedFileAnchorSource<'_>::read_anchor(&self) -> core::result::Result<memory_storage_sqlite::AntiRollbackAnchor, memory_storage::StorageError>
+impl<'a> core::marker::Forget for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>
+impl<'a> core::marker::Freeze for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>
+impl<'a> core::marker::Move for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>
+impl<'a> core::marker::Send for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>
+impl<'a> core::marker::Sync for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>
+impl<'a> core::marker::Unpin for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>
+impl<'a> core::marker::UnsafeUnpin for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>
+impl<'a> core::panic::unwind_safe::UnwindSafe for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>
+impl<T, U> core::convert::Into<U> for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a> where U: core::convert::From<T>
+pub fn memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a> where U: core::convert::Into<T>
+pub type memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>::Error = never
+pub fn memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a> where U: core::convert::TryFrom<T>
+pub type memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a> where T: 'static + ?core::marker::Sized
+pub fn memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a> where T: ?core::marker::Sized
+pub fn memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a> where T: ?core::marker::Sized
+pub fn memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>
+pub fn memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>::from(T) -> T
+impl<T> typenum::type_operators::Same for memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>
+pub type memory_storage_sqlite::AuthenticatedFileAnchorSource<'a>::Output = T
 pub struct memory_storage_sqlite::AuthoritativeCanonicalFence
 pub memory_storage_sqlite::AuthoritativeCanonicalFence::d_commit_cursor: u64
 pub memory_storage_sqlite::AuthoritativeCanonicalFence::d_fence_generation: u64
@@ -4126,10 +4311,14 @@ impl<T> typenum::type_operators::Same for memory_storage_sqlite::RecoveryProfile
 pub type memory_storage_sqlite::RecoveryProfile::Output = T
 pub struct memory_storage_sqlite::RecoveryReport
 pub memory_storage_sqlite::RecoveryReport::committed_sequences: alloc::vec::Vec<u64>
+pub memory_storage_sqlite::RecoveryReport::has_commit_log_gap: bool
+pub memory_storage_sqlite::RecoveryReport::integrity_ok: bool
 pub memory_storage_sqlite::RecoveryReport::lost_committed_sequences: alloc::vec::Vec<u64>
+pub memory_storage_sqlite::RecoveryReport::prepared_outcomes: alloc::vec::Vec<(alloc::string::String, memory_storage_sqlite::PreparedRecoveryOutcome)>
 pub memory_storage_sqlite::RecoveryReport::profile_satisfied: bool
 pub memory_storage_sqlite::RecoveryReport::reconciliation_steps: u64
 pub memory_storage_sqlite::RecoveryReport::recovered_sequences: alloc::vec::Vec<u64>
+pub memory_storage_sqlite::RecoveryReport::unresolved_prepared_count: u64
 impl core::clone::Clone for memory_storage_sqlite::RecoveryReport
 pub fn memory_storage_sqlite::RecoveryReport::clone(&self) -> Self
 impl core::cmp::Eq for memory_storage_sqlite::RecoveryReport
@@ -4192,25 +4381,43 @@ pub fn memory_storage_sqlite::SqliteMemoryStorage::rebuild_fts5_index(&mut self,
 pub fn memory_storage_sqlite::SqliteMemoryStorage::rebuild_fts5_index_with_authority(&mut self, &str, i64, i64, core::option::Option<&memory_storage::watermark::IndexAuthoritySnapshot>) -> core::result::Result<(), memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::search_fts5(&self, &memory_storage_sqlite::fts5::Fts5SearchRequest, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage_sqlite::fts5::Fts5SearchResponse, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::upsert_fts5_entry(&mut self, &str, &str, &str, &[memory_domain::ScopeRef]) -> core::result::Result<(), memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::upsert_fts5_entry_for_partition(&mut self, &str, &str, &str, &str, &[memory_domain::ScopeRef]) -> core::result::Result<(), memory_storage::StorageError>
+impl memory_storage_sqlite::SqliteMemoryStorage
+pub fn memory_storage_sqlite::SqliteMemoryStorage::advance_restored_watermarks_in_tx(&mut memory_storage_sqlite::uow::ActiveWriteTx<'_>, u64, u64, u64) -> core::result::Result<memory_storage_sqlite::CanonicalAuthorityWatermarks, memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::canonical_authority_watermarks(&self) -> core::result::Result<memory_storage_sqlite::CanonicalAuthorityWatermarks, memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::enforce_restored_canonical_fence_in_tx(&mut memory_storage_sqlite::uow::ActiveWriteTx<'_>, &memory_storage_sqlite::AuthoritativeCanonicalFence) -> core::result::Result<memory_storage_sqlite::CanonicalAuthorityWatermarks, memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::init_authoritative_fence_schema(&rusqlite::Connection) -> core::result::Result<(), memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::is_canonical_target_fenced(&self, memory_domain::domain_value_objects::CanonicalFenceTargetKind, &str) -> core::result::Result<bool, memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::max_canonical_commit_cursor(&self) -> core::result::Result<u64, memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::memory_ids_in_namespace_in_tx(&memory_storage_sqlite::uow::ActiveWriteTx<'_>, &str) -> core::result::Result<alloc::vec::Vec<memory_domain::OpaqueId>, memory_storage::StorageError>
 impl memory_storage_sqlite::SqliteMemoryStorage
 pub fn memory_storage_sqlite::SqliteMemoryStorage::authoritative_serving_position(&self) -> core::result::Result<memory_storage_sqlite::AppliedPosition, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::init_replica_visibility_schema(&rusqlite::Connection) -> core::result::Result<(), memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::record_replica_applied_position(&mut self, &str, memory_storage_sqlite::AppliedPosition) -> core::result::Result<(), memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::replica_applied_position(&self, &str) -> core::result::Result<core::option::Option<memory_storage_sqlite::AppliedPosition>, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::replica_serving_decision(&self, &str, memory_storage_sqlite::AppliedPosition) -> core::result::Result<memory_storage_sqlite::ReplicaServingDecision, memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::replica_serving_decision_verified(&self, &str, memory_storage_sqlite::AppliedPosition, &str, &str) -> core::result::Result<memory_storage_sqlite::ReplicaServingDecision, memory_storage::StorageError>
+impl memory_storage_sqlite::SqliteMemoryStorage
+pub fn memory_storage_sqlite::SqliteMemoryStorage::authorize_forget_strict_in_tx(&rusqlite::Connection, &str, &str, &str, u64, &[alloc::string::String], memory_storage_sqlite::identity_authority::ScopeRequirement) -> core::result::Result<(), memory_storage::StorageError>
 impl memory_storage_sqlite::SqliteMemoryStorage
 pub fn memory_storage_sqlite::SqliteMemoryStorage::begin_write(&mut self) -> core::result::Result<memory_storage_sqlite::uow::ActiveWriteTx<'_>, memory_storage::StorageError>
 impl memory_storage_sqlite::SqliteMemoryStorage
+pub fn memory_storage_sqlite::SqliteMemoryStorage::bind_effective_restore_anchor_in_tx(&mut memory_storage_sqlite::uow::ActiveWriteTx<'_>, &memory_storage_sqlite::AntiRollbackAnchor) -> core::result::Result<memory_storage_sqlite::AnchorBinding, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::bind_restore_anchor(&mut self, &memory_storage_sqlite::AntiRollbackAnchor) -> core::result::Result<memory_storage_sqlite::AnchorBinding, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::init_restore_anchor_schema(&rusqlite::Connection) -> core::result::Result<(), memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::is_restore_fenced(&self) -> core::result::Result<bool, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::physically_purge_backup_file(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<memory_storage_sqlite::BackupPurgeReceipt, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::read_anti_rollback_anchor(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<memory_storage_sqlite::AntiRollbackAnchor, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::read_authenticated_anti_rollback_anchor(impl core::convert::AsRef<std::path::Path>, &memory_storage_sqlite::AnchorAuthKey) -> core::result::Result<memory_storage_sqlite::AntiRollbackAnchor, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::restore_anchor_binding(&self) -> core::result::Result<core::option::Option<memory_storage_sqlite::AnchorBinding>, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::restore_backup_with_authenticated_gate(&mut self, impl core::convert::AsRef<std::path::Path>, impl core::convert::AsRef<std::path::Path>, &memory_storage_sqlite::AnchorAuthKey) -> core::result::Result<memory_storage_sqlite::RestoreOutcome, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::restore_backup_with_gate(&mut self, impl core::convert::AsRef<std::path::Path>, impl core::convert::AsRef<std::path::Path>) -> core::result::Result<memory_storage_sqlite::RestoreOutcome, memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::restore_backup_with_monotonic_source(&mut self, impl core::convert::AsRef<std::path::Path>, &dyn memory_storage_sqlite::MonotonicAnchorSource) -> core::result::Result<memory_storage_sqlite::RestoreOutcome, memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::set_restore_fenced(&mut self, &str) -> core::result::Result<(), memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::validate_restore_candidate(impl core::convert::AsRef<std::path::Path>, impl core::convert::AsRef<std::path::Path>) -> core::result::Result<memory_storage_sqlite::AnchorBinding, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::validate_restore_candidate_with_key(impl core::convert::AsRef<std::path::Path>, impl core::convert::AsRef<std::path::Path>, &memory_storage_sqlite::AnchorAuthKey) -> core::result::Result<memory_storage_sqlite::AnchorBinding, memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::validate_restore_candidate_with_source(impl core::convert::AsRef<std::path::Path>, &dyn memory_storage_sqlite::MonotonicAnchorSource) -> core::result::Result<memory_storage_sqlite::AnchorBinding, memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::validate_tombstone_retention_invariant(u64, u64) -> core::result::Result<(), memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::write_anti_rollback_anchor(impl core::convert::AsRef<std::path::Path>, &memory_storage_sqlite::AntiRollbackAnchor) -> core::result::Result<(), memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::write_authenticated_anti_rollback_anchor(impl core::convert::AsRef<std::path::Path>, &memory_storage_sqlite::AntiRollbackAnchor, &memory_storage_sqlite::AnchorAuthKey) -> core::result::Result<(), memory_storage::StorageError>
 impl memory_storage_sqlite::SqliteMemoryStorage
@@ -4219,19 +4426,21 @@ pub fn memory_storage_sqlite::SqliteMemoryStorage::forget_t1(&mut self, &memory_
 pub fn memory_storage_sqlite::SqliteMemoryStorage::forget_t1_authorized(&mut self, &memory_domain::OpaqueId, &str, &[memory_domain::ScopeRef], &memory_storage_sqlite::forget::ForgetAuthorization<'_>) -> core::result::Result<i64, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::forget_t2(&mut self, &memory_domain::OpaqueId, &[u8]) -> core::result::Result<memory_storage_sqlite::forget::ForgetT2Outcome, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::forget_t2_with_retry<F>(&mut self, &memory_domain::OpaqueId, &[u8], memory_storage_sqlite::forget::ForgetT2RetryPolicy, F) -> core::result::Result<memory_storage_sqlite::forget::ForgetT2RetryReport, memory_storage::StorageError> where F: core::ops::function::FnMut(&memory_storage_sqlite::forget::ForgetT2RetryAlert)
+pub fn memory_storage_sqlite::SqliteMemoryStorage::forget_version_t2(&mut self, &memory_domain::OpaqueId, &memory_domain::OpaqueId, &[u8]) -> core::result::Result<memory_storage_sqlite::forget::ForgetT2Outcome, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::init_forget_cleanup_schema(&rusqlite::Connection) -> core::result::Result<(), memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::pending_forget_cleanup(&self) -> core::result::Result<alloc::vec::Vec<memory_storage_sqlite::forget::ForgetCleanupTask>, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::retrieve(&self, memory_storage_sqlite::forget::RetrievalMode, &memory_storage_sqlite::fts5::Fts5SearchRequest, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage_sqlite::fts5::Fts5SearchResponse, memory_storage::StorageError>
 impl memory_storage_sqlite::SqliteMemoryStorage
-pub fn memory_storage_sqlite::SqliteMemoryStorage::canonical_authority_watermarks(&self) -> core::result::Result<memory_storage_sqlite::CanonicalAuthorityWatermarks, memory_storage::StorageError>
-pub fn memory_storage_sqlite::SqliteMemoryStorage::init_authoritative_fence_schema(&rusqlite::Connection) -> core::result::Result<(), memory_storage::StorageError>
-pub fn memory_storage_sqlite::SqliteMemoryStorage::is_canonical_target_fenced(&self, memory_domain::domain_value_objects::CanonicalFenceTargetKind, &str) -> core::result::Result<bool, memory_storage::StorageError>
-pub fn memory_storage_sqlite::SqliteMemoryStorage::max_canonical_commit_cursor(&self) -> core::result::Result<u64, memory_storage::StorageError>
-impl memory_storage_sqlite::SqliteMemoryStorage
 pub fn memory_storage_sqlite::SqliteMemoryStorage::canonical_commit_cursor(&self) -> core::result::Result<u64, memory_storage::StorageError>
 impl memory_storage_sqlite::SqliteMemoryStorage
+pub fn memory_storage_sqlite::SqliteMemoryStorage::db_path(&self) -> core::option::Option<&std::path::Path>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::has_table(&self, &str) -> core::result::Result<bool, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::in_memory() -> core::result::Result<Self, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::open(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<Self, memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::open_fenced(impl core::convert::AsRef<std::path::Path>, &memory_storage_sqlite::platform_fence::PlatformFence) -> core::result::Result<Self, memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::open_read_only(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<Self, memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::open_strict_local(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<Self, memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::with_read_snapshot<T, F>(&self, F) -> core::result::Result<T, memory_storage::StorageError> where F: core::ops::function::FnOnce(&Self) -> T
 impl memory_storage_sqlite::SqliteMemoryStorage
 pub fn memory_storage_sqlite::SqliteMemoryStorage::init_gid_ledger_schema(&rusqlite::Connection) -> core::result::Result<(), memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::record_participant_prepare(&mut self, &memory_storage_sqlite::ParticipantIdentity) -> core::result::Result<(), memory_storage::StorageError>
@@ -4241,6 +4450,7 @@ impl memory_storage_sqlite::SqliteMemoryStorage
 pub fn memory_storage_sqlite::SqliteMemoryStorage::init_projection_schema(&rusqlite::Connection) -> core::result::Result<(), memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::mark_projection_corrupt(&mut self, &str) -> core::result::Result<(), memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::projection_gate(&self, &str, u64, u64, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage_sqlite::ProjectionGateDecision, memory_storage::StorageError>
+pub fn memory_storage_sqlite::SqliteMemoryStorage::projection_gate_opaque(&self, &str, u64, u64, &[memory_domain::ScopeRef]) -> core::result::Result<memory_storage_sqlite::ProjectionExternalDecision, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::rebuild_projection_from_authority(&mut self, &str, u64, u64, &str, &[memory_domain::ScopeRef]) -> core::result::Result<u64, memory_storage::StorageError>
 pub fn memory_storage_sqlite::SqliteMemoryStorage::record_projection(&mut self, &str, u64, u64, u64, &str, &[memory_domain::ScopeRef]) -> core::result::Result<(), memory_storage::StorageError>
 impl memory_storage_sqlite::SqliteMemoryStorage
@@ -4338,4 +4548,11 @@ impl<T> core::convert::From<T> for memory_storage_sqlite::TerminalRecord
 pub fn memory_storage_sqlite::TerminalRecord::from(T) -> T
 impl<T> typenum::type_operators::Same for memory_storage_sqlite::TerminalRecord
 pub type memory_storage_sqlite::TerminalRecord::Output = T
+pub const memory_storage_sqlite::CURRENT_SCHEMA_VERSION: i32
+pub trait memory_storage_sqlite::MonotonicAnchorSource
+pub fn memory_storage_sqlite::MonotonicAnchorSource::advance_anchor(&self, &memory_storage_sqlite::AntiRollbackAnchor) -> core::result::Result<(), memory_storage::StorageError>
+pub fn memory_storage_sqlite::MonotonicAnchorSource::read_anchor(&self) -> core::result::Result<memory_storage_sqlite::AntiRollbackAnchor, memory_storage::StorageError>
+impl memory_storage_sqlite::MonotonicAnchorSource for memory_storage_sqlite::AuthenticatedFileAnchorSource<'_>
+pub fn memory_storage_sqlite::AuthenticatedFileAnchorSource<'_>::advance_anchor(&self, &memory_storage_sqlite::AntiRollbackAnchor) -> core::result::Result<(), memory_storage::StorageError>
+pub fn memory_storage_sqlite::AuthenticatedFileAnchorSource<'_>::read_anchor(&self) -> core::result::Result<memory_storage_sqlite::AntiRollbackAnchor, memory_storage::StorageError>
 pub fn memory_storage_sqlite::preflight_database_path(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<(), memory_storage_sqlite::SqliteDatabasePathError>

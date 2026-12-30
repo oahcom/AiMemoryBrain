@@ -1303,6 +1303,30 @@ impl AuthoritativeForgetFence {
         live: impl AsRef<Path>,
         gate: &SignedAuthorityRestoreGate,
     ) -> Result<usize, AuthoritativeFenceError> {
+        self.restore_backup_with_signed_gate_inner(backup, live, gate, None)
+    }
+
+    /// Restores a backup atomically after verifying all signed restore gate
+    /// projections and stored signatures, while persisting the monotonic
+    /// `restore_anchor_binding` inside the staging transaction prior to live
+    /// file activation.
+    pub fn restore_backup_with_signed_gate_and_anchor(
+        &self,
+        backup: impl AsRef<Path>,
+        live: impl AsRef<Path>,
+        gate: &SignedAuthorityRestoreGate,
+        anchor: &AntiRollbackAnchor,
+    ) -> Result<usize, AuthoritativeFenceError> {
+        self.restore_backup_with_signed_gate_inner(backup, live, gate, Some(anchor))
+    }
+
+    fn restore_backup_with_signed_gate_inner(
+        &self,
+        backup: impl AsRef<Path>,
+        live: impl AsRef<Path>,
+        gate: &SignedAuthorityRestoreGate,
+        anchor: Option<&AntiRollbackAnchor>,
+    ) -> Result<usize, AuthoritativeFenceError> {
         let Some(verifier) = &self.verifier else {
             return Err(AuthoritativeFenceError::NonAuthoritativeIssuer(
                 "no fence signature verifier configured",
@@ -1361,7 +1385,7 @@ impl AuthoritativeForgetFence {
                 .map(|item| item.projection.clone())
                 .collect(),
         };
-        self.restore_backup_with_gate_inner(backup, live, &unsigned_gate, None)
+        self.restore_backup_with_gate_inner(backup, live, &unsigned_gate, anchor)
     }
 
     pub fn restore_backup_with_gate(
