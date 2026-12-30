@@ -10,6 +10,7 @@ use memory_event_store_sqlite::authoritative_fence::{
 use memory_event_store_sqlite::{
     OutboxState, PayloadEventStoreExt, SqliteAdmissionLedger, SqliteEventStore,
 };
+use memory_storage_sqlite::{AntiRollbackAnchor, SqliteMemoryStorage};
 use rusqlite::{params, Connection};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -472,4 +473,173 @@ fn admission_ledger_enforces_4_stage_guards() {
         Ok::<(), AdmissionPortError>(())
     });
     res.unwrap();
+}
+
+#[test]
+fn signed_restore_with_anchor_accepts_forward_and_rejects_rollback() {
+    let dir = temp_dir("signed-restore-anchor");
+    let fence_path = dir.join("fence.sqlite");
+    let live_path = dir.join("live.sqlite");
+    let backup_path = dir.join("backup.sqlite");
+
+    let verifier = Arc::new(HmacSha256FenceVerifier::new(
+        "k-anchor-1",
+        b"signed-anchor-restore-secret-key",
+    ));
+    let fence =
+        AuthoritativeForgetFence::open_with_verifier(&fence_path, verifier.clone()).unwrap();
+
+    let ns_proj = AuthoritativeFenceProjection {
+        namespace_key: "user:alice".into(),
+        issuer: D_AUTHORITY_ISSUER.into(),
+        d_fence_generation: 3,
+        d_commit_cursor: 10,
+        i_permission_epoch: 5,
+        reason_digest: "sha256:anchor-restore-test".into(),
+    };
+    let signed_ns = SignedFenceProjection {
+        projection: ns_proj.clone(),
+        signer_key_id: verifier.key_id().into(),
+        signature: verifier.sign_namespace_fence(&ns_proj),
+    };
+    fence.apply_signed_projection(&signed_ns).unwrap();
+
+    {
+        let _storage = SqliteMemoryStorage::open(&live_path).unwrap();
+        let mut store = SqliteEventStore::open(&live_path).unwrap();
+        let s_alice = scope("alice");
+        let s_bob = scope("bob");
+        store
+            .accept_with_payload(
+                EventEnvelope {
+                    scope_refs: vec![s_alice.clone()],
+                    ..make_envelope("a1", b"alice-secret")
+                },
+                b"alice-secret",
+                &[s_alice],
+            )
+            .unwrap();
+        store
+            .accept_with_payload(
+                EventEnvelope {
+                    scope_refs: vec![s_bob.clone()],
+                    ..make_envelope("b1", b"bob-data")
+                },
+                b"bob-data",
+                &[s_bob],
+            )
+            .unwrap();
+    }
+    fs::copy(&live_path, &backup_path).unwrap();
+
+    let signed_gate = SignedAuthorityRestoreGate {
+        required_projections: vec![signed_ns.clone()],
+        required_targets: vec![],
+    };
+
+    // 1. Forward signed restore with anti-rollback anchor succeeds and persists binding.
+    let initial_anchor = AntiRollbackAnchor {
+        anchor_id: "anchor-prod-1".into(),
+        d_fence_generation: 5,
+        i_permission_epoch: 7,
+        d_commit_cursor: 20,
+    };
+    let purged = fence
+        .restore_backup_with_signed_gate_and_anchor(
+            &backup_path,
+            &live_path,
+            &signed_gate,
+            &initial_anchor,
+        )
+        .unwrap();
+    assert_eq!(purged, 1);
+
+    // Verify restore_anchor_binding was persisted inside the restored live DB.
+    {
+        let conn = Connection::open(&live_path).unwrap();
+        let (anchor_id, fence_gen, perm_epoch, commit_cursor): (String, i64, i64, i64) = conn
+            .query_row(
+                "SELECT anchor_id, d_fence_generation, i_permission_epoch, d_commit_cursor
+                 FROM restore_anchor_binding WHERE singleton = 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .unwrap();
+        assert_eq!(anchor_id, "anchor-prod-1");
+        assert_eq!(fence_gen as u64, 5);
+        assert_eq!(perm_epoch as u64, 7);
+        assert_eq!(commit_cursor as u64, 20);
+    }
+
+    // Snapshot the post-restore DB (which now carries anchor (5, 7, 20)) as next backup.
+    let anchored_backup = dir.join("anchored-backup.sqlite");
+    fs::copy(&live_path, &anchored_backup).unwrap();
+
+    // 2. Rollback attempt with a regressed anchor (d_commit_cursor 19 < 20) must be rejected.
+    let regressed_anchor = AntiRollbackAnchor {
+        anchor_id: "anchor-prod-1".into(),
+        d_fence_generation: 5,
+        i_permission_epoch: 7,
+        d_commit_cursor: 19,
+    };
+    assert!(matches!(
+        fence.restore_backup_with_signed_gate_and_anchor(
+            &anchored_backup,
+            &live_path,
+            &signed_gate,
+            &regressed_anchor,
+        ),
+        Err(AuthoritativeFenceError::Integrity(_))
+    ));
+
+    // 3. Invalid signature with valid forward anchor must be rejected before restore.
+    let mut bad_signed_ns = signed_ns.clone();
+    bad_signed_ns.signature = "00".repeat(32);
+    let bad_gate = SignedAuthorityRestoreGate {
+        required_projections: vec![bad_signed_ns],
+        required_targets: vec![],
+    };
+    let forward_anchor = AntiRollbackAnchor {
+        anchor_id: "anchor-prod-1".into(),
+        d_fence_generation: 6,
+        i_permission_epoch: 8,
+        d_commit_cursor: 25,
+    };
+    assert!(matches!(
+        fence.restore_backup_with_signed_gate_and_anchor(
+            &anchored_backup,
+            &live_path,
+            &bad_gate,
+            &forward_anchor,
+        ),
+        Err(AuthoritativeFenceError::NonAuthoritativeIssuer(_))
+    ));
+
+    // 4. Valid signed gate + forward monotonic anchor advances binding cleanly.
+    let purged_forward = fence
+        .restore_backup_with_signed_gate_and_anchor(
+            &anchored_backup,
+            &live_path,
+            &signed_gate,
+            &forward_anchor,
+        )
+        .unwrap();
+    assert_eq!(purged_forward, 0);
+
+    {
+        let conn = Connection::open(&live_path).unwrap();
+        let (fence_gen, perm_epoch, commit_cursor): (i64, i64, i64) = conn
+            .query_row(
+                "SELECT d_fence_generation, i_permission_epoch, d_commit_cursor
+                 FROM restore_anchor_binding WHERE singleton = 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(fence_gen as u64, 6);
+        assert_eq!(perm_epoch as u64, 8);
+        assert_eq!(commit_cursor as u64, 25);
+    }
+
+    let _ = fs::remove_dir_all(dir);
 }

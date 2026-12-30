@@ -51,8 +51,7 @@ pub(crate) fn migrate_event_store(conn: &mut Connection) -> Result<(), EventStor
     let combined_db_uninitialized = version == CURRENT_EVENT_STORE_VERSION
         && !table_exists(&tx, "accepted_events")
             .map_err(|_| EventStoreError::TransactionUnavailable)?
-        && table_exists(&tx, "memories")
-            .map_err(|_| EventStoreError::TransactionUnavailable)?;
+        && table_exists(&tx, "memories").map_err(|_| EventStoreError::TransactionUnavailable)?;
 
     if version < CURRENT_EVENT_STORE_VERSION || combined_db_uninitialized {
         let has_accepted = table_exists(&tx, "accepted_events")
