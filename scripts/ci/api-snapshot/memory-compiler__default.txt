@@ -412,6 +412,7 @@ pub struct memory_compiler::admission::AdmissionLedger<L: memory_event_store::ad
 impl<L: memory_event_store::admission::AdmissionLedgerPort> memory_compiler::admission::AdmissionLedger<L>
 pub fn memory_compiler::admission::AdmissionLedger<L>::authorization_decision_kind(&self, &memory_domain::authorization::AuthorizationDecisionRef) -> core::result::Result<memory_domain::authorization::AuthorizationDecisionKind, memory_compiler::admission::AuthorizationDecisionValidationError>
 pub fn memory_compiler::admission::AdmissionLedger<L>::dependencies_complete(&self, &memory_domain::OpaqueId, &memory_domain::OpaqueId) -> core::result::Result<bool, memory_compiler::admission::AdmissionError>
+pub fn memory_compiler::admission::AdmissionLedger<L>::dependencies_complete_for_work_item(&self, &memory_domain::OpaqueId, &memory_domain::OpaqueId, &memory_domain::OpaqueId) -> core::result::Result<bool, memory_compiler::admission::AdmissionError>
 pub fn memory_compiler::admission::AdmissionLedger<L>::dependency_entries_for(&self, &memory_domain::OpaqueId, &memory_domain::OpaqueId, &memory_domain::OpaqueId) -> core::result::Result<alloc::vec::Vec<(memory_compiler::admission::DependencyRegistrationRequest, memory_compiler::admission::DependencyRegistrationReceipt)>, memory_compiler::admission::AdmissionError>
 pub fn memory_compiler::admission::AdmissionLedger<L>::dependency_ledger_count(&self) -> core::result::Result<u64, memory_compiler::admission::AdmissionError>
 pub fn memory_compiler::admission::AdmissionLedger<L>::final_publication_gate(&mut self, memory_compiler::admission::PublicationGateRequest) -> core::result::Result<memory_compiler::admission::PublicationReceipt, memory_compiler::admission::AdmissionError>
@@ -1072,6 +1073,8 @@ pub fn memory_compiler::evidence::AttachmentDecision::from(T) -> T
 impl<T> typenum::type_operators::Same for memory_compiler::evidence::AttachmentDecision
 pub type memory_compiler::evidence::AttachmentDecision::Output = T
 pub enum memory_compiler::evidence::EvidenceRejection
+pub memory_compiler::evidence::EvidenceRejection::ForgottenCannotResurrect
+pub memory_compiler::evidence::EvidenceRejection::ForgottenCannotResurrect::evidence_id: memory_domain::OpaqueId
 pub memory_compiler::evidence::EvidenceRejection::IdentityConflict
 pub memory_compiler::evidence::EvidenceRejection::IdentityConflict::evidence_id: memory_domain::OpaqueId
 pub memory_compiler::evidence::EvidenceRejection::InvalidRecord(memory_domain::DomainError)
@@ -1209,9 +1212,11 @@ pub struct memory_compiler::evidence::EvidenceRegistry
 impl memory_compiler::evidence::EvidenceRegistry
 pub fn memory_compiler::evidence::EvidenceRegistry::attachment_decision(&self, &memory_domain::OpaqueId) -> memory_compiler::evidence::AttachmentDecision
 pub fn memory_compiler::evidence::EvidenceRegistry::attachment_decision_for_scopes(&self, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> memory_compiler::evidence::AttachmentDecision
+pub fn memory_compiler::evidence::EvidenceRegistry::attachment_decision_with_authority(&self, &memory_domain::OpaqueId, &[memory_domain::ScopeRef], u64, u64, bool) -> memory_compiler::evidence::AttachmentDecision
 pub fn memory_compiler::evidence::EvidenceRegistry::contains_evidence(&self, &memory_domain::OpaqueId) -> bool
 pub fn memory_compiler::evidence::EvidenceRegistry::evidence_count(&self) -> usize
 pub fn memory_compiler::evidence::EvidenceRegistry::get_evidence(&self, &memory_domain::OpaqueId) -> core::option::Option<&memory_compiler::evidence::EvidenceEntry>
+pub fn memory_compiler::evidence::EvidenceRegistry::mark_forgotten(&mut self, &memory_domain::OpaqueId) -> bool
 pub fn memory_compiler::evidence::EvidenceRegistry::new() -> Self
 pub fn memory_compiler::evidence::EvidenceRegistry::register_evidence(&mut self, memory_domain::Evidence, memory_domain::EvidenceExtension) -> memory_compiler::evidence::RegistrationOutcome
 impl core::clone::Clone for memory_compiler::evidence::EvidenceRegistry
@@ -1262,6 +1267,17 @@ pub memory_compiler::pipeline::PipelineError::EmptyContentHash::entry_id: memory
 pub memory_compiler::pipeline::PipelineError::EmptyIdentityKey
 pub memory_compiler::pipeline::PipelineError::EmptyIdentityKey::entry_id: memory_domain::OpaqueId
 pub memory_compiler::pipeline::PipelineError::InvalidBudget
+pub memory_compiler::pipeline::PipelineError::RevisionContentHashConflict
+pub memory_compiler::pipeline::PipelineError::RevisionContentHashConflict::conflicting_entry_id: memory_domain::OpaqueId
+pub memory_compiler::pipeline::PipelineError::RevisionContentHashConflict::first_entry_id: memory_domain::OpaqueId
+pub memory_compiler::pipeline::PipelineError::RevisionContentHashConflict::identity_key: alloc::string::String
+pub memory_compiler::pipeline::PipelineError::RevisionContentHashConflict::revision: u64
+pub memory_compiler::pipeline::PipelineError::TaintedRequiredCandidate
+pub memory_compiler::pipeline::PipelineError::TaintedRequiredCandidate::entry_id: memory_domain::OpaqueId
+pub memory_compiler::pipeline::PipelineError::TaintedSupersessionBlocked
+pub memory_compiler::pipeline::PipelineError::TaintedSupersessionBlocked::clean_entry_id: memory_domain::OpaqueId
+pub memory_compiler::pipeline::PipelineError::TaintedSupersessionBlocked::identity_key: alloc::string::String
+pub memory_compiler::pipeline::PipelineError::TaintedSupersessionBlocked::tainted_entry_id: memory_domain::OpaqueId
 impl core::clone::Clone for memory_compiler::pipeline::PipelineError
 pub fn memory_compiler::pipeline::PipelineError::clone(&self) -> Self
 impl core::cmp::Eq for memory_compiler::pipeline::PipelineError
@@ -1845,11 +1861,14 @@ impl<T> core::convert::From<T> for memory_compiler::producer_admission::Producer
 pub fn memory_compiler::producer_admission::ProducerRegistrationHighWater::from(T) -> T
 impl<T> typenum::type_operators::Same for memory_compiler::producer_admission::ProducerRegistrationHighWater
 pub type memory_compiler::producer_admission::ProducerRegistrationHighWater::Output = T
+pub const memory_compiler::producer_admission::ADMITTED_PRODUCER_CLASSES: &[&str]
 pub fn memory_compiler::producer_admission::decide_producer_admission(&memory_compiler::producer_admission::ProducerAdmissionInput) -> memory_compiler::producer_admission::AdmissionVerdict
+pub fn memory_compiler::producer_admission::validate_closed_world_producer_class(&str) -> memory_compiler::producer_admission::AdmissionVerdict
 pub mod memory_compiler::publication_authority
 pub struct memory_compiler::publication_authority::AdmissionPublicationAuthority<'a, R> where R: memory_event_store::admission::AdmissionLedgerPort
 impl<'a, R> memory_compiler::publication_authority::AdmissionPublicationAuthority<'a, R> where R: memory_event_store::admission::AdmissionLedgerPort
 pub fn memory_compiler::publication_authority::AdmissionPublicationAuthority<'a, R>::new(memory_compiler::admission::AdmissionLedger<R>, &'a dyn memory_storage::MemoryStorage, memory_compiler::ProducerWorkItemId, memory_domain::OpaqueId) -> Self
+pub fn memory_compiler::publication_authority::AdmissionPublicationAuthority<'a, R>::with_authority_ports(self, &'a dyn memory_compiler::publication_authority::ParticipantAdmissionPort, &'a dyn memory_compiler::publication_authority::VisibilityAuthorizationPort) -> Self
 impl<R> memory_compiler::PublicationAuthority for memory_compiler::publication_authority::AdmissionPublicationAuthority<'_, R> where R: memory_event_store::admission::AdmissionLedgerPort
 pub fn memory_compiler::publication_authority::AdmissionPublicationAuthority<'_, R>::obtain_proof(&mut self, &memory_compiler::StagedDerivative, &memory_compiler::WorkerLease) -> core::result::Result<memory_compiler::PublicationProof, memory_compiler::CompilerError>
 impl<'a, R> core::marker::Forget for memory_compiler::publication_authority::AdmissionPublicationAuthority<'a, R>
@@ -1879,6 +1898,10 @@ impl<T> core::convert::From<T> for memory_compiler::publication_authority::Admis
 pub fn memory_compiler::publication_authority::AdmissionPublicationAuthority<'a, R>::from(T) -> T
 impl<T> typenum::type_operators::Same for memory_compiler::publication_authority::AdmissionPublicationAuthority<'a, R>
 pub type memory_compiler::publication_authority::AdmissionPublicationAuthority<'a, R>::Output = T
+pub trait memory_compiler::publication_authority::ParticipantAdmissionPort
+pub fn memory_compiler::publication_authority::ParticipantAdmissionPort::is_participant_admitted(&self, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<bool, memory_compiler::CompilerError>
+pub trait memory_compiler::publication_authority::VisibilityAuthorizationPort
+pub fn memory_compiler::publication_authority::VisibilityAuthorizationPort::is_protected_visibility_authorized(&self, &memory_domain::OpaqueId, &memory_domain::OpaqueId, &[memory_domain::ScopeRef]) -> core::result::Result<bool, memory_compiler::CompilerError>
 pub enum memory_compiler::AdmissionVerdict
 pub memory_compiler::AdmissionVerdict::Invalid
 pub memory_compiler::AdmissionVerdict::Invalid::reason: &'static str
@@ -2530,7 +2553,7 @@ pub memory_compiler::MemoryCompiler::admission: memory_compiler::admission::Admi
 pub memory_compiler::MemoryCompiler::authority: A
 impl<A, L> memory_compiler::MemoryCompiler<A, L> where A: memory_compiler::PublicationAuthority, L: memory_event_store::admission::AdmissionLedgerPort
 pub fn memory_compiler::MemoryCompiler<A, L>::compile(&mut self, memory_compiler::AcceptedEvent, memory_compiler::StagingInput, memory_compiler::WorkerLease, u64, &memory_compiler::ProducerWorkItemId, &memory_domain::OpaqueId) -> core::result::Result<memory_compiler::PublishedDerivative, memory_compiler::CompilerError>
-pub fn memory_compiler::MemoryCompiler<A, L>::resume(&mut self, &memory_compiler::StageExecution, memory_compiler::StagingInput, memory_compiler::WorkerLease, u64) -> core::result::Result<memory_compiler::PublishedDerivative, memory_compiler::CompilerError>
+pub fn memory_compiler::MemoryCompiler<A, L>::resume(&mut self, &memory_compiler::StageExecution, memory_compiler::StagingInput, memory_compiler::WorkerLease, u64, &memory_compiler::ProducerWorkItemId, &memory_domain::OpaqueId) -> core::result::Result<memory_compiler::PublishedDerivative, memory_compiler::CompilerError>
 impl<A, L> core::marker::Forget for memory_compiler::MemoryCompiler<A, L>
 impl<A, L> core::marker::Freeze for memory_compiler::MemoryCompiler<A, L> where A: core::marker::Freeze, L: core::marker::Freeze
 impl<A, L> core::marker::Move for memory_compiler::MemoryCompiler<A, L>
@@ -3229,6 +3252,7 @@ impl<T> core::convert::From<T> for memory_compiler::WorkerLease
 pub fn memory_compiler::WorkerLease::from(T) -> T
 impl<T> typenum::type_operators::Same for memory_compiler::WorkerLease
 pub type memory_compiler::WorkerLease::Output = T
+pub const memory_compiler::ADMITTED_PRODUCER_CLASSES: &[&str]
 pub const memory_compiler::COMPILER_VERSION: &str
 pub const memory_compiler::PAYLOAD_CANONICALIZATION_VERSION: &str
 pub const memory_compiler::PAYLOAD_DIGEST_ALGORITHM: &str
@@ -3241,3 +3265,4 @@ pub fn memory_compiler::publication_authority::AdmissionPublicationAuthority<'_,
 pub fn memory_compiler::accepted_event_from(&impl memory_event_store::compiler_input::CompileIntent) -> core::result::Result<memory_compiler::AcceptedEvent, memory_compiler::CompilerError>
 pub fn memory_compiler::canonical_subject_digest(&memory_compiler::Provenance) -> core::result::Result<memory_domain::OpaqueId, memory_compiler::CompilerError>
 pub fn memory_compiler::decide_producer_admission(&memory_compiler::producer_admission::ProducerAdmissionInput) -> memory_compiler::producer_admission::AdmissionVerdict
+pub fn memory_compiler::validate_closed_world_producer_class(&str) -> memory_compiler::producer_admission::AdmissionVerdict

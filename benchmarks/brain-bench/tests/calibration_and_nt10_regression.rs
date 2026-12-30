@@ -42,10 +42,7 @@ fn environment_fingerprint_reports_real_sqlite_version_and_optional_model_metada
         Some("rev-2026-12-11".to_owned()),
     );
     assert_eq!(with_model.model_id.as_deref(), Some("gemini-2.5-pro"));
-    assert_eq!(
-        with_model.model_revision.as_deref(),
-        Some("rev-2026-12-11")
-    );
+    assert_eq!(with_model.model_revision.as_deref(), Some("rev-2026-12-11"));
 
     let blank_model = capture_with_model(Some("   ".to_owned()), Some(String::new()));
     assert_eq!(blank_model.model_id, None);
@@ -392,5 +389,8 @@ fn welch_satterthwaite_small_n_significance_zero_variance_and_nan_guards() {
     );
 
     // NaN must never fall through to EffectMagnitude::Large.
-    assert_eq!(classify_effect_magnitude(f64::NAN), EffectMagnitude::Negligible);
+    assert_eq!(
+        classify_effect_magnitude(f64::NAN),
+        EffectMagnitude::Negligible
+    );
 }

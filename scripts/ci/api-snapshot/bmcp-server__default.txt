@@ -3,8 +3,14 @@ pub mod bmcp_server
 pub mod bmcp_server::composition
 pub struct bmcp_server::composition::ProductionMemoryReadComposition
 impl bmcp_server::composition::ProductionMemoryReadComposition
+pub fn bmcp_server::composition::ProductionMemoryReadComposition::admission(&self) -> &bmcp_server::RuntimeAdmissionController
 pub fn bmcp_server::composition::ProductionMemoryReadComposition::handle_request(&self, &[u8], &[u8], &dyn bmcp_server::TransportAuthenticator) -> bmcp_server::RequestOutcome
+pub fn bmcp_server::composition::ProductionMemoryReadComposition::handle_request_zero_trust(&self, &[u8], &[u8], &dyn bmcp_server::TransportAuthenticator, &bmcp_server::TransportAuthPolicy) -> bmcp_server::RequestOutcome
 pub fn bmcp_server::composition::ProductionMemoryReadComposition::open(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<Self, bmcp_server::memory_read::MemoryReadPortError>
+pub fn bmcp_server::composition::ProductionMemoryReadComposition::open_with_pool_and_admission(impl core::convert::AsRef<std::path::Path>, usize, bmcp_server::AdmissionConfig) -> core::result::Result<Self, bmcp_server::memory_read::MemoryReadPortError>
+pub fn bmcp_server::composition::ProductionMemoryReadComposition::open_with_pool_size(impl core::convert::AsRef<std::path::Path>, usize) -> core::result::Result<Self, bmcp_server::memory_read::MemoryReadPortError>
+pub fn bmcp_server::composition::ProductionMemoryReadComposition::pool_size(&self) -> usize
+pub fn bmcp_server::composition::ProductionMemoryReadComposition::read_port(&self) -> &dyn bmcp_server::memory_read::MemoryReadPort
 impl core::marker::Forget for bmcp_server::composition::ProductionMemoryReadComposition
 impl !core::marker::Freeze for bmcp_server::composition::ProductionMemoryReadComposition
 impl core::marker::Move for bmcp_server::composition::ProductionMemoryReadComposition
@@ -922,6 +928,8 @@ pub enum bmcp_server::StartError
 pub bmcp_server::StartError::Bind
 pub bmcp_server::StartError::Bind::addr: alloc::string::String
 pub bmcp_server::StartError::Bind::source: core::io::error::Error
+pub bmcp_server::StartError::InsecureConfiguration
+pub bmcp_server::StartError::InsecureConfiguration::reason: alloc::string::String
 pub bmcp_server::StartError::Io(core::io::error::Error)
 impl core::error::Error for bmcp_server::StartError
 pub fn bmcp_server::StartError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
@@ -959,9 +967,13 @@ pub fn bmcp_server::StartError::from(T) -> T
 impl<T> typenum::type_operators::Same for bmcp_server::StartError
 pub type bmcp_server::StartError::Output = T
 pub enum bmcp_server::TransportAuthenticationError
+pub bmcp_server::TransportAuthenticationError::AudienceMismatch
+pub bmcp_server::TransportAuthenticationError::EpochRollback
+pub bmcp_server::TransportAuthenticationError::ExpiredCredential
 pub bmcp_server::TransportAuthenticationError::InvalidCredential
 pub bmcp_server::TransportAuthenticationError::InvalidIdentity
 pub bmcp_server::TransportAuthenticationError::MissingCredential
+pub bmcp_server::TransportAuthenticationError::ReplayedNonce
 pub bmcp_server::TransportAuthenticationError::Unavailable
 impl core::clone::Clone for bmcp_server::TransportAuthenticationError
 pub fn bmcp_server::TransportAuthenticationError::clone(&self) -> Self
@@ -1007,14 +1019,126 @@ impl<T> core::convert::From<T> for bmcp_server::TransportAuthenticationError
 pub fn bmcp_server::TransportAuthenticationError::from(T) -> T
 impl<T> typenum::type_operators::Same for bmcp_server::TransportAuthenticationError
 pub type bmcp_server::TransportAuthenticationError::Output = T
+pub enum bmcp_server::WorkloadClass
+pub bmcp_server::WorkloadClass::P0SafetyCritical
+pub bmcp_server::WorkloadClass::P1Interactive
+pub bmcp_server::WorkloadClass::P2Batch
+pub bmcp_server::WorkloadClass::P3Maintenance
+impl core::clone::Clone for bmcp_server::WorkloadClass
+pub fn bmcp_server::WorkloadClass::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::WorkloadClass
+impl core::cmp::Ord for bmcp_server::WorkloadClass
+pub fn bmcp_server::WorkloadClass::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for bmcp_server::WorkloadClass
+pub fn bmcp_server::WorkloadClass::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for bmcp_server::WorkloadClass
+pub fn bmcp_server::WorkloadClass::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for bmcp_server::WorkloadClass
+pub fn bmcp_server::WorkloadClass::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_server::WorkloadClass
+impl core::marker::StructuralPartialEq for bmcp_server::WorkloadClass
+impl core::marker::Forget for bmcp_server::WorkloadClass
+impl core::marker::Freeze for bmcp_server::WorkloadClass
+impl core::marker::Move for bmcp_server::WorkloadClass
+impl core::marker::Send for bmcp_server::WorkloadClass
+impl core::marker::Sync for bmcp_server::WorkloadClass
+impl core::marker::Unpin for bmcp_server::WorkloadClass
+impl core::marker::UnsafeUnpin for bmcp_server::WorkloadClass
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::WorkloadClass
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::WorkloadClass
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::WorkloadClass where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::WorkloadClass::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::WorkloadClass where U: core::convert::From<T>
+pub fn bmcp_server::WorkloadClass::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::WorkloadClass where U: core::convert::Into<T>
+pub type bmcp_server::WorkloadClass::Error = never
+pub fn bmcp_server::WorkloadClass::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::WorkloadClass where U: core::convert::TryFrom<T>
+pub type bmcp_server::WorkloadClass::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::WorkloadClass::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::WorkloadClass where T: core::clone::Clone
+pub type bmcp_server::WorkloadClass::Owned = T
+pub fn bmcp_server::WorkloadClass::clone_into(&self, &mut T)
+pub fn bmcp_server::WorkloadClass::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::WorkloadClass where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::WorkloadClass::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::WorkloadClass where T: ?core::marker::Sized
+pub fn bmcp_server::WorkloadClass::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::WorkloadClass where T: ?core::marker::Sized
+pub fn bmcp_server::WorkloadClass::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::WorkloadClass where T: core::clone::Clone
+pub unsafe fn bmcp_server::WorkloadClass::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::WorkloadClass
+pub fn bmcp_server::WorkloadClass::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::WorkloadClass
+pub type bmcp_server::WorkloadClass::Output = T
+pub struct bmcp_server::AdmissionConfig
+pub bmcp_server::AdmissionConfig::codel_interval_ms: u64
+pub bmcp_server::AdmissionConfig::codel_target_sojourn_ms: u64
+pub bmcp_server::AdmissionConfig::max_concurrency: usize
+pub bmcp_server::AdmissionConfig::max_per_principal: usize
+pub bmcp_server::AdmissionConfig::overload_retry_after_ms: u64
+impl core::clone::Clone for bmcp_server::AdmissionConfig
+pub fn bmcp_server::AdmissionConfig::clone(&self) -> Self
+impl core::cmp::Eq for bmcp_server::AdmissionConfig
+impl core::cmp::PartialEq for bmcp_server::AdmissionConfig
+pub fn bmcp_server::AdmissionConfig::eq(&self, &Self) -> bool
+impl core::default::Default for bmcp_server::AdmissionConfig
+pub fn bmcp_server::AdmissionConfig::default() -> Self
+impl core::fmt::Debug for bmcp_server::AdmissionConfig
+pub fn bmcp_server::AdmissionConfig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for bmcp_server::AdmissionConfig
+impl core::marker::StructuralPartialEq for bmcp_server::AdmissionConfig
+impl core::marker::Forget for bmcp_server::AdmissionConfig
+impl core::marker::Freeze for bmcp_server::AdmissionConfig
+impl core::marker::Move for bmcp_server::AdmissionConfig
+impl core::marker::Send for bmcp_server::AdmissionConfig
+impl core::marker::Sync for bmcp_server::AdmissionConfig
+impl core::marker::Unpin for bmcp_server::AdmissionConfig
+impl core::marker::UnsafeUnpin for bmcp_server::AdmissionConfig
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::AdmissionConfig
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::AdmissionConfig
+impl<Q, K> hashbrown::Equivalent<K> for bmcp_server::AdmissionConfig where Q: core::cmp::Eq + ?core::marker::Sized, K: core::borrow::Borrow<Q> + ?core::marker::Sized
+pub fn bmcp_server::AdmissionConfig::equivalent(&self, &K) -> bool
+impl<T, U> core::convert::Into<U> for bmcp_server::AdmissionConfig where U: core::convert::From<T>
+pub fn bmcp_server::AdmissionConfig::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::AdmissionConfig where U: core::convert::Into<T>
+pub type bmcp_server::AdmissionConfig::Error = never
+pub fn bmcp_server::AdmissionConfig::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::AdmissionConfig where U: core::convert::TryFrom<T>
+pub type bmcp_server::AdmissionConfig::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::AdmissionConfig::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> alloc::borrow::ToOwned for bmcp_server::AdmissionConfig where T: core::clone::Clone
+pub type bmcp_server::AdmissionConfig::Owned = T
+pub fn bmcp_server::AdmissionConfig::clone_into(&self, &mut T)
+pub fn bmcp_server::AdmissionConfig::to_owned(&self) -> T
+impl<T> core::any::Any for bmcp_server::AdmissionConfig where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::AdmissionConfig::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::AdmissionConfig where T: ?core::marker::Sized
+pub fn bmcp_server::AdmissionConfig::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::AdmissionConfig where T: ?core::marker::Sized
+pub fn bmcp_server::AdmissionConfig::borrow_mut(&mut self) -> &mut T
+impl<T> core::clone::CloneToUninit for bmcp_server::AdmissionConfig where T: core::clone::Clone
+pub unsafe fn bmcp_server::AdmissionConfig::clone_to_uninit(&self, *mut u8)
+impl<T> core::convert::From<T> for bmcp_server::AdmissionConfig
+pub fn bmcp_server::AdmissionConfig::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::AdmissionConfig
+pub type bmcp_server::AdmissionConfig::Output = T
 pub struct bmcp_server::AuthenticatedTransportIdentity
-pub bmcp_server::AuthenticatedTransportIdentity::capabilities: alloc::collections::btree::set::BTreeSet<alloc::string::String>
-pub bmcp_server::AuthenticatedTransportIdentity::principal_class: alloc::string::String
-pub bmcp_server::AuthenticatedTransportIdentity::principal_id: alloc::string::String
-pub bmcp_server::AuthenticatedTransportIdentity::scopes: alloc::collections::btree::set::BTreeSet<alloc::string::String>
-pub bmcp_server::AuthenticatedTransportIdentity::tenant_id: alloc::string::String
 impl bmcp_server::AuthenticatedTransportIdentity
+pub fn bmcp_server::AuthenticatedTransportIdentity::audience(&self) -> core::option::Option<&str>
+pub fn bmcp_server::AuthenticatedTransportIdentity::capabilities(&self) -> &alloc::collections::btree::set::BTreeSet<alloc::string::String>
+pub fn bmcp_server::AuthenticatedTransportIdentity::expires_at_epoch_ms(&self) -> core::option::Option<u64>
 pub fn bmcp_server::AuthenticatedTransportIdentity::from_verified_claims(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::iter::traits::collect::IntoIterator<Item = alloc::string::String>, impl core::iter::traits::collect::IntoIterator<Item = alloc::string::String>) -> core::result::Result<Self, bmcp_server::TransportAuthenticationError>
+pub fn bmcp_server::AuthenticatedTransportIdentity::from_verified_claims_with_context(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::iter::traits::collect::IntoIterator<Item = alloc::string::String>, impl core::iter::traits::collect::IntoIterator<Item = alloc::string::String>, core::option::Option<alloc::string::String>, core::option::Option<alloc::string::String>, core::option::Option<u64>, core::option::Option<u64>, core::option::Option<alloc::string::String>, alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>) -> core::result::Result<Self, bmcp_server::TransportAuthenticationError>
+pub fn bmcp_server::AuthenticatedTransportIdentity::issuer_ref(&self) -> core::option::Option<&str>
+pub fn bmcp_server::AuthenticatedTransportIdentity::permission_epoch(&self) -> core::option::Option<u64>
+pub fn bmcp_server::AuthenticatedTransportIdentity::principal_class(&self) -> &str
+pub fn bmcp_server::AuthenticatedTransportIdentity::principal_id(&self) -> &str
+pub fn bmcp_server::AuthenticatedTransportIdentity::request_nonce(&self) -> core::option::Option<&str>
+pub fn bmcp_server::AuthenticatedTransportIdentity::scope_bindings(&self) -> &alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>
+pub fn bmcp_server::AuthenticatedTransportIdentity::scopes(&self) -> &alloc::collections::btree::set::BTreeSet<alloc::string::String>
+pub fn bmcp_server::AuthenticatedTransportIdentity::tenant_id(&self) -> &str
 impl core::clone::Clone for bmcp_server::AuthenticatedTransportIdentity
 pub fn bmcp_server::AuthenticatedTransportIdentity::clone(&self) -> Self
 impl core::cmp::Eq for bmcp_server::AuthenticatedTransportIdentity
@@ -1254,11 +1378,45 @@ impl<T> core::convert::From<T> for bmcp_server::memory_read::ReadVerifiedRespons
 pub fn bmcp_server::memory_read::ReadVerifiedResponse::from(T) -> T
 impl<T> typenum::type_operators::Same for bmcp_server::memory_read::ReadVerifiedResponse
 pub type bmcp_server::memory_read::ReadVerifiedResponse::Output = T
+pub struct bmcp_server::ReplayGuard
+impl bmcp_server::ReplayGuard
+pub fn bmcp_server::ReplayGuard::consume_once(&self, &str) -> core::result::Result<(), bmcp_server::TransportAuthenticationError>
+pub fn bmcp_server::ReplayGuard::new(usize) -> Self
+impl core::fmt::Debug for bmcp_server::ReplayGuard
+pub fn bmcp_server::ReplayGuard::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for bmcp_server::ReplayGuard
+impl !core::marker::Freeze for bmcp_server::ReplayGuard
+impl core::marker::Move for bmcp_server::ReplayGuard
+impl core::marker::Send for bmcp_server::ReplayGuard
+impl core::marker::Sync for bmcp_server::ReplayGuard
+impl core::marker::Unpin for bmcp_server::ReplayGuard
+impl core::marker::UnsafeUnpin for bmcp_server::ReplayGuard
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::ReplayGuard
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::ReplayGuard
+impl<T, U> core::convert::Into<U> for bmcp_server::ReplayGuard where U: core::convert::From<T>
+pub fn bmcp_server::ReplayGuard::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::ReplayGuard where U: core::convert::Into<T>
+pub type bmcp_server::ReplayGuard::Error = never
+pub fn bmcp_server::ReplayGuard::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::ReplayGuard where U: core::convert::TryFrom<T>
+pub type bmcp_server::ReplayGuard::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::ReplayGuard::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for bmcp_server::ReplayGuard where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::ReplayGuard::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::ReplayGuard where T: ?core::marker::Sized
+pub fn bmcp_server::ReplayGuard::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::ReplayGuard where T: ?core::marker::Sized
+pub fn bmcp_server::ReplayGuard::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for bmcp_server::ReplayGuard
+pub fn bmcp_server::ReplayGuard::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::ReplayGuard
+pub type bmcp_server::ReplayGuard::Output = T
 pub struct bmcp_server::RunningServer
 impl bmcp_server::RunningServer
 pub fn bmcp_server::RunningServer::local_addr(&self) -> core::net::socket_addr::SocketAddr
 pub fn bmcp_server::RunningServer::shutdown(self) -> core::result::Result<(), bmcp_server::StartError>
 pub fn bmcp_server::RunningServer::start(bmcp_server::ServerConfig) -> core::result::Result<Self, bmcp_server::StartError>
+pub fn bmcp_server::RunningServer::start_with_production_composition(bmcp_server::ServerConfig, alloc::rcs::arc::Arc<dyn bmcp_server::TransportAuthenticator>, alloc::rcs::arc::Arc<dyn bmcp_server::memory_read::MemoryReadPort>, alloc::rcs::arc::Arc<bmcp_server::TransportAuthPolicy>, alloc::rcs::arc::Arc<bmcp_server::RuntimeAdmissionController>) -> core::result::Result<Self, bmcp_server::StartError>
 pub fn bmcp_server::RunningServer::start_with_tools_list_hash_enforcement(bmcp_server::ServerConfig, bool) -> core::result::Result<Self, bmcp_server::StartError>
 impl core::ops::drop::Drop for bmcp_server::RunningServer
 pub fn bmcp_server::RunningServer::drop(&mut self)
@@ -1289,6 +1447,38 @@ impl<T> core::convert::From<T> for bmcp_server::RunningServer
 pub fn bmcp_server::RunningServer::from(T) -> T
 impl<T> typenum::type_operators::Same for bmcp_server::RunningServer
 pub type bmcp_server::RunningServer::Output = T
+pub struct bmcp_server::RuntimeAdmissionController
+impl bmcp_server::RuntimeAdmissionController
+pub fn bmcp_server::RuntimeAdmissionController::is_codel_dropping(&self) -> bool
+pub fn bmcp_server::RuntimeAdmissionController::new(bmcp_server::AdmissionConfig) -> Self
+pub fn bmcp_server::RuntimeAdmissionController::record_sojourn(&self, core::time::Duration, std::time::Instant)
+impl core::marker::Forget for bmcp_server::RuntimeAdmissionController
+impl !core::marker::Freeze for bmcp_server::RuntimeAdmissionController
+impl core::marker::Move for bmcp_server::RuntimeAdmissionController
+impl core::marker::Send for bmcp_server::RuntimeAdmissionController
+impl core::marker::Sync for bmcp_server::RuntimeAdmissionController
+impl core::marker::Unpin for bmcp_server::RuntimeAdmissionController
+impl core::marker::UnsafeUnpin for bmcp_server::RuntimeAdmissionController
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::RuntimeAdmissionController
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::RuntimeAdmissionController
+impl<T, U> core::convert::Into<U> for bmcp_server::RuntimeAdmissionController where U: core::convert::From<T>
+pub fn bmcp_server::RuntimeAdmissionController::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::RuntimeAdmissionController where U: core::convert::Into<T>
+pub type bmcp_server::RuntimeAdmissionController::Error = never
+pub fn bmcp_server::RuntimeAdmissionController::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::RuntimeAdmissionController where U: core::convert::TryFrom<T>
+pub type bmcp_server::RuntimeAdmissionController::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::RuntimeAdmissionController::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for bmcp_server::RuntimeAdmissionController where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::RuntimeAdmissionController::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::RuntimeAdmissionController where T: ?core::marker::Sized
+pub fn bmcp_server::RuntimeAdmissionController::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::RuntimeAdmissionController where T: ?core::marker::Sized
+pub fn bmcp_server::RuntimeAdmissionController::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for bmcp_server::RuntimeAdmissionController
+pub fn bmcp_server::RuntimeAdmissionController::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::RuntimeAdmissionController
+pub type bmcp_server::RuntimeAdmissionController::Output = T
 pub struct bmcp_server::SearchCandidatesRequest
 pub bmcp_server::SearchCandidatesRequest::limit: u32
 pub bmcp_server::SearchCandidatesRequest::principal_id: alloc::string::String
@@ -1383,11 +1573,13 @@ pub fn bmcp_server::memory_read::SearchCandidatesResponse::from(T) -> T
 impl<T> typenum::type_operators::Same for bmcp_server::memory_read::SearchCandidatesResponse
 pub type bmcp_server::memory_read::SearchCandidatesResponse::Output = T
 pub struct bmcp_server::ServerConfig
+pub bmcp_server::ServerConfig::allow_non_loopback_bind: bool
 pub bmcp_server::ServerConfig::bind_addr: alloc::string::String
 pub bmcp_server::ServerConfig::max_concurrency: usize
 pub bmcp_server::ServerConfig::request_deadline_ms: u64
 impl bmcp_server::ServerConfig
 pub fn bmcp_server::ServerConfig::new(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn bmcp_server::ServerConfig::with_allow_non_loopback_bind(self, bool) -> Self
 pub fn bmcp_server::ServerConfig::with_max_concurrency(self, usize) -> Self
 pub fn bmcp_server::ServerConfig::with_request_deadline_ms(self, u64) -> Self
 impl core::clone::Clone for bmcp_server::ServerConfig
@@ -1476,6 +1668,45 @@ impl<T> core::convert::From<T> for bmcp_server::memory_read::TaintSetDto
 pub fn bmcp_server::memory_read::TaintSetDto::from(T) -> T
 impl<T> typenum::type_operators::Same for bmcp_server::memory_read::TaintSetDto
 pub type bmcp_server::memory_read::TaintSetDto::Output = T
+pub struct bmcp_server::TransportAuthPolicy
+pub bmcp_server::TransportAuthPolicy::expected_audience: core::option::Option<alloc::string::String>
+pub bmcp_server::TransportAuthPolicy::min_permission_epoch: core::option::Option<u64>
+pub bmcp_server::TransportAuthPolicy::replay_guard: core::option::Option<bmcp_server::ReplayGuard>
+pub bmcp_server::TransportAuthPolicy::require_expiry: bool
+pub bmcp_server::TransportAuthPolicy::require_nonce: bool
+impl bmcp_server::TransportAuthPolicy
+pub fn bmcp_server::TransportAuthPolicy::validate(&self, &bmcp_server::AuthenticatedTransportIdentity, u64) -> core::result::Result<(), bmcp_server::TransportAuthenticationError>
+impl core::default::Default for bmcp_server::TransportAuthPolicy
+pub fn bmcp_server::TransportAuthPolicy::default() -> Self
+impl core::fmt::Debug for bmcp_server::TransportAuthPolicy
+pub fn bmcp_server::TransportAuthPolicy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for bmcp_server::TransportAuthPolicy
+impl !core::marker::Freeze for bmcp_server::TransportAuthPolicy
+impl core::marker::Move for bmcp_server::TransportAuthPolicy
+impl core::marker::Send for bmcp_server::TransportAuthPolicy
+impl core::marker::Sync for bmcp_server::TransportAuthPolicy
+impl core::marker::Unpin for bmcp_server::TransportAuthPolicy
+impl core::marker::UnsafeUnpin for bmcp_server::TransportAuthPolicy
+impl core::panic::unwind_safe::RefUnwindSafe for bmcp_server::TransportAuthPolicy
+impl core::panic::unwind_safe::UnwindSafe for bmcp_server::TransportAuthPolicy
+impl<T, U> core::convert::Into<U> for bmcp_server::TransportAuthPolicy where U: core::convert::From<T>
+pub fn bmcp_server::TransportAuthPolicy::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for bmcp_server::TransportAuthPolicy where U: core::convert::Into<T>
+pub type bmcp_server::TransportAuthPolicy::Error = never
+pub fn bmcp_server::TransportAuthPolicy::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for bmcp_server::TransportAuthPolicy where U: core::convert::TryFrom<T>
+pub type bmcp_server::TransportAuthPolicy::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn bmcp_server::TransportAuthPolicy::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for bmcp_server::TransportAuthPolicy where T: 'static + ?core::marker::Sized
+pub fn bmcp_server::TransportAuthPolicy::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for bmcp_server::TransportAuthPolicy where T: ?core::marker::Sized
+pub fn bmcp_server::TransportAuthPolicy::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for bmcp_server::TransportAuthPolicy where T: ?core::marker::Sized
+pub fn bmcp_server::TransportAuthPolicy::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for bmcp_server::TransportAuthPolicy
+pub fn bmcp_server::TransportAuthPolicy::from(T) -> T
+impl<T> typenum::type_operators::Same for bmcp_server::TransportAuthPolicy
+pub type bmcp_server::TransportAuthPolicy::Output = T
 pub const bmcp_server::DEFAULT_MAX_CONCURRENCY: usize
 pub const bmcp_server::DEFAULT_REQUEST_DEADLINE_MS: u64
 pub trait bmcp_server::MemoryReadPort: core::marker::Send + core::marker::Sync
@@ -1484,5 +1715,7 @@ pub fn bmcp_server::MemoryReadPort::search_candidates(&self, bmcp_server::memory
 pub trait bmcp_server::TransportAuthenticator: core::marker::Send + core::marker::Sync
 pub fn bmcp_server::TransportAuthenticator::authenticate(&self, &[u8]) -> core::result::Result<bmcp_server::AuthenticatedTransportIdentity, bmcp_server::TransportAuthenticationError>
 pub fn bmcp_server::handle_request_body(&[u8]) -> bmcp_server::RequestOutcome
+pub fn bmcp_server::handle_request_body_with_admission(&[u8], u64, &[u8], &dyn bmcp_server::TransportAuthenticator, &bmcp_server::TransportAuthPolicy, core::option::Option<&dyn bmcp_server::memory_read::MemoryReadPort>, &bmcp_server::RuntimeAdmissionController) -> bmcp_server::RequestOutcome
+pub fn bmcp_server::handle_request_body_with_production_policy(&[u8], u64, &[u8], &dyn bmcp_server::TransportAuthenticator, &bmcp_server::TransportAuthPolicy, core::option::Option<&dyn bmcp_server::memory_read::MemoryReadPort>) -> bmcp_server::RequestOutcome
 pub fn bmcp_server::handle_request_body_with_transport_authenticator(&[u8], &[u8], &dyn bmcp_server::TransportAuthenticator) -> bmcp_server::RequestOutcome
 pub fn bmcp_server::handle_request_body_with_transport_authenticator_and_memory_port(&[u8], &[u8], &dyn bmcp_server::TransportAuthenticator, core::option::Option<&dyn bmcp_server::memory_read::MemoryReadPort>) -> bmcp_server::RequestOutcome
