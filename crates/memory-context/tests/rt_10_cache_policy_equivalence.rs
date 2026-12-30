@@ -270,7 +270,7 @@ fn lifecycle_forget_suppression_is_policy_independent() {
                 policy,
                 &identity(),
                 &budget(3, 128),
-                vec![candidate("blocked", lifecycle.clone(), vec![scope()])],
+                vec![candidate("blocked", lifecycle, vec![scope()])],
             );
 
             assert!(
